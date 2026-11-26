@@ -9,7 +9,8 @@ import {
 } from './Icons';
 
 interface TopBarProps {
-  onOpenReferral: () => void;
+  activeOrderCount: number;
+  onQuickOrders: () => void;
   onNavigateHome: () => void;
 }
 
@@ -62,17 +63,15 @@ export const TopBar: Component<TopBarProps> = (props) => {
         <button
           type="button"
           class="referral-pill"
-          aria-label="Ajak teman & raih komisi hingga $435"
-          onClick={props.onOpenReferral}
+          aria-label="Lihat orderan jasa aktif"
+          onClick={props.onQuickOrders}
         >
           <span class="referral-coin-badge">
             <CoinIcon size={15} />
           </span>
           <span class="referral-pill-text">
-            <span class="referral-pill-text-full">
-              Ajak teman &amp; raih komisi hingga{' '}
-            </span>
-            <strong>$435</strong>
+            <span class="referral-pill-text-full">Orderan jasa aktif saat ini: </span>
+            <strong>{props.activeOrderCount} Order</strong>
           </span>
         </button>
       </div>
@@ -116,8 +115,8 @@ export const TopBar: Component<TopBarProps> = (props) => {
               </Show>
             </div>
             <div class="notif-item">
-              <div class="notif-item-title">Promo domain .COM &amp; .ID</div>
-              <div>Dapatkan diskon hingga 40% untuk pendaftaran domain tahun pertama.</div>
+              <div class="notif-item-title">Orderan baru masuk (ORD-104)</div>
+              <div>Andi Pratama memesan pembuatan website Company Profile + SEO.</div>
             </div>
           </div>
         </Show>
@@ -125,8 +124,8 @@ export const TopBar: Component<TopBarProps> = (props) => {
         <Show when={openMenu() === 'profile'}>
           <div class="topbar-dropdown" role="dialog" aria-label="Menu pengguna">
             <div class="profile-summary">
-              <div class="profile-name">Akun Pengguna</div>
-              <div class="profile-email">admin@contoh-domain.id</div>
+              <div class="profile-name">Studio Tarohito</div>
+              <div class="profile-email">admin@mydashboard.id</div>
             </div>
             <button
               type="button"
@@ -151,12 +150,15 @@ export const TopBar: Component<TopBarProps> = (props) => {
             <button
               type="button"
               class="dropdown-action-btn"
-              onClick={() => setOpenMenu(null)}
+              onClick={() => {
+                setOpenMenu(null);
+                props.onQuickOrders();
+              }}
             >
               <span class="dropdown-item-icon">
                 <BillingCardIcon size={18} />
               </span>
-              <span>Tagihan &amp; Langganan</span>
+              <span>Rekap Orderan Jasa</span>
             </button>
           </div>
         </Show>

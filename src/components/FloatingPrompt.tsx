@@ -1,8 +1,11 @@
 import { Show, createSignal, type Component } from 'solid-js';
+import { formatRupiah, type DashboardStore } from '../data/dashboardStore';
+import type { NavSectionId } from './Sidebar';
 import { ArrowUpIcon, DockPanelIcon, MenuIcon, MicIcon, SparkleAgentIcon } from './Icons';
 
 interface FloatingPromptProps {
-  onSuggestAction?: (action: 'search' | 'transfer' | 'dns') => void;
+  store: DashboardStore;
+  onNavigate?: (nav: NavSectionId) => void;
   onToggleMobileMenu?: () => void;
 }
 
@@ -13,26 +16,41 @@ export const FloatingPrompt: Component<FloatingPromptProps> = (props) => {
 
   const hasText = () => query().trim().length > 0;
 
+  const buildSummary = () => {
+    const published = props.store.articles().filter((a) => a.status === 'Dipublikasi').length;
+    const drafts = props.store.articles().filter((a) => a.status === 'Draft').length;
+    const activeOrders = props.store.orders().filter((o) => o.status !== 'Selesai');
+    const totalRevenue = props.store.orders().reduce((sum, o) => sum + o.price, 0);
+    return `Ringkasan live: ${published} artikel terbit (${drafts} draft), ${props.store.projects().length} proyek portofolio, dan ${activeOrders.length} orderan jasa aktif (total nilai ${formatRupiah(totalRevenue)}).`;
+  };
+
   const handleSubmit = (e: Event) => {
     e.preventDefault();
     const text = query().trim();
     if (!text) return;
 
     const lower = text.toLowerCase();
-    if (lower.includes('transfer')) {
+    if (lower.includes('order') || lower.includes('jasa') || lower.includes('omzet') || lower.includes('klien')) {
+      const active = props.store.orders().filter((o) => o.status !== 'Selesai');
+      const total = active.reduce((sum, o) => sum + o.price, 0);
       setAssistantReply(
-        'Untuk mentransfer domain, siapkan kode EPP/Auth dari registrar lama lalu masukkan pada menu Transfer domain.',
+        `Saat ini ada ${active.length} orderan jasa aktif (Menunggu/Diproses) senilai ${formatRupiah(total)}. Halaman Orderan Jasa sudah dibuka.`,
       );
-      props.onSuggestAction?.('transfer');
-    } else if (lower.includes('dns') || lower.includes('nameserver')) {
+      props.onNavigate?.('orderan');
+    } else if (lower.includes('artikel') || lower.includes('blog') || lower.includes('draft')) {
+      const drafts = props.store.articles().filter((a) => a.status === 'Draft').length;
       setAssistantReply(
-        'Anda dapat mengelola A, CNAME, MX, dan TXT record melalui tab DNS di panel sebelah kiri.',
+        `Ada ${props.store.articles().length} artikel tersimpan (${drafts} masih Draft). Anda bisa tambah atau ubah status di halaman Artikel.`,
       );
-      props.onSuggestAction?.('dns');
+      props.onNavigate?.('artikel');
+    } else if (lower.includes('proyek') || lower.includes('porto')) {
+      const featured = props.store.projects().filter((p) => p.featured).length;
+      setAssistantReply(
+        `Tercatat ${props.store.projects().length} proyek portofolio (${featured} proyek unggulan). Membuka halaman Proyek & Porto.`,
+      );
+      props.onNavigate?.('proyek');
     } else {
-      setAssistantReply(
-        `Siap membantu terkait "${text}". Gunakan tombol "Beli domain baru" untuk memeriksa ketersediaan domain .com atau .id secara langsung.`,
-      );
+      setAssistantReply(buildSummary());
     }
     setQuery('');
   };
@@ -43,7 +61,7 @@ export const FloatingPrompt: Component<FloatingPromptProps> = (props) => {
         {(reply) => (
           <div class="ai-reply-popover" role="status">
             <div class="ai-reply-top">
-              <span>Asisten AI</span>
+              <span>Asisten Dashboard</span>
               <button
                 type="button"
                 class="ai-reply-close"
@@ -76,8 +94,8 @@ export const FloatingPrompt: Component<FloatingPromptProps> = (props) => {
           <input
             type="text"
             class="prompt-input"
-            placeholder="Tanyakan apa saja"
-            aria-label="Tanyakan apa saja kepada asisten AI"
+            placeholder="Tanyakan apa saja (mis: rekap orderan)"
+            aria-label="Tanyakan apa saja kepada asisten dashboard"
             value={query()}
             onInput={(e) => setQuery(e.currentTarget.value)}
           />
@@ -107,15 +125,9 @@ export const FloatingPrompt: Component<FloatingPromptProps> = (props) => {
             <button
               type="button"
               class="prompt-icon-btn prompt-dock-btn"
-              aria-label="Tampilkan atau sembunyikan asisten"
-              title="Panel asisten"
-              onClick={() =>
-                setAssistantReply((prev) =>
-                  prev
-                    ? null
-                    : 'Halo! Tanyakan apa saja tentang pembelian domain baru, transfer domain, atau pengaturan DNS.',
-                )
-              }
+              aria-label="Ringkasan live dashboard"
+              title="Ringkasan live"
+              onClick={() => setAssistantReply((prev) => (prev ? null : buildSummary()))}
             >
               <DockPanelIcon size={19} />
             </button>

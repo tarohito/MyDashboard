@@ -439,3 +439,145 @@ export const BillingCardIcon: Component<IconProps> = (props) => (
     <path d="M7 14.5h4" />
   </svg>
 );
+
+export const ArticleIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 20}
+    height={props.size ?? 20}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M6 4h9l4 4v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" />
+    <path d="M15 4v4h4" />
+    <path d="M8.5 12h7M8.5 16h5" />
+  </svg>
+);
+
+export const PortfolioIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 20}
+    height={props.size ?? 20}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <rect x="3" y="7" width="18" height="13" rx="2" />
+    <path d="M8.5 7V5a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 15.5 5v2" />
+    <path d="M3 12.5h18" />
+  </svg>
+);
+
+export const OrdersIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 20}
+    height={props.size ?? 20}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <rect x="5" y="4" width="14" height="17" rx="2" />
+    <path d="M9 4.5h6M9 10h6M9 14h6M9 18h3.5" />
+  </svg>
+);
+
+export const PlusIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 16}
+    height={props.size ?? 16}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+
+export const EditIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 15}
+    height={props.size ?? 15}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+  </svg>
+);
+
+export const TrashIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 15}
+    height={props.size ?? 15}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
+  </svg>
+);
+
+export const StarIcon: Component<IconProps & { filled?: boolean }> = (props) => (
+  <svg
+    width={props.size ?? 15}
+    height={props.size ?? 15}
+    viewBox="0 0 24 24"
+    fill={props.filled ? 'currentColor' : 'none'}
+    stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3z" />
+  </svg>
+);
+
+export const SearchIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 16}
+    height={props.size ?? 16}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-3.8-3.8" />
+  </svg>
+);

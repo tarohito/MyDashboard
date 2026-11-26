@@ -1,38 +1,42 @@
 import { For, Show, createSignal, onCleanup, type Component, type JSX } from 'solid-js';
 import {
   AppCubeIcon,
+  ArticleIcon,
   ChevronRightIcon,
   CloseIcon,
   DevGridPlusIcon,
   FeedbackIcon,
-  GlobeIcon,
   HomeIcon,
-  MailIcon,
   MarketingNodesIcon,
+  OrdersIcon,
+  PortfolioIcon,
   SparkleAgentIcon,
-  StoreIcon,
-  WebsiteIcon,
 } from './Icons';
 
 export type NavSectionId =
   | 'beranda'
   | 'agent'
-  | 'website'
-  | 'domain'
-  | 'email'
-  | 'layanan-lainnya'
-  | 'aplikasi-hostinger'
-  | 'marketing'
-  | 'alat-pengembang';
+  | 'artikel'
+  | 'proyek'
+  | 'orderan'
+  | 'layanan-paket'
+  | 'klien-laporan'
+  | 'pengaturan';
 
-export type DomainSubId = 'pencarian' | 'transfer' | 'dns' | 'profil-kontak';
+export type ArtikelSubId = 'semua' | 'dipublikasi' | 'draft';
+export type ProyekSubId = 'semua' | 'unggulan' | 'berjalan';
+export type OrderanSubId = 'semua' | 'diproses' | 'menunggu' | 'selesai';
 
 interface SidebarProps {
   activeNav: NavSectionId;
-  activeDomainSub: DomainSubId;
+  activeArtikelSub: ArtikelSubId;
+  activeProyekSub: ProyekSubId;
+  activeOrderanSub: OrderanSubId;
   mobileOpen: boolean;
   onSelectNav: (nav: NavSectionId) => void;
-  onSelectDomainSub: (sub: DomainSubId) => void;
+  onSelectArtikelSub: (sub: ArtikelSubId) => void;
+  onSelectProyekSub: (sub: ProyekSubId) => void;
+  onSelectOrderanSub: (sub: OrderanSubId) => void;
   onOpenFeedback: () => void;
   onCloseMobile: () => void;
 }
@@ -44,7 +48,7 @@ interface PrimaryNavItem {
 }
 
 interface AccordionGroup {
-  id: 'aplikasi-hostinger' | 'marketing' | 'alat-pengembang';
+  id: 'layanan-paket' | 'klien-laporan' | 'pengaturan';
   label: string;
   icon: () => JSX.Element;
   children: string[];
@@ -72,37 +76,48 @@ export const Sidebar: Component<SidebarProps> = (props) => {
   const primaryItems: PrimaryNavItem[] = [
     { id: 'beranda', label: 'Beranda', icon: () => <HomeIcon /> },
     { id: 'agent', label: 'Agent', icon: () => <SparkleAgentIcon /> },
-    { id: 'website', label: 'Website', icon: () => <WebsiteIcon /> },
-    { id: 'domain', label: 'Domain', icon: () => <GlobeIcon /> },
-    { id: 'email', label: 'Email', icon: () => <MailIcon /> },
-    { id: 'layanan-lainnya', label: 'Layanan lainnya', icon: () => <StoreIcon /> },
+    { id: 'artikel', label: 'Artikel', icon: () => <ArticleIcon /> },
+    { id: 'proyek', label: 'Proyek & Porto', icon: () => <PortfolioIcon /> },
+    { id: 'orderan', label: 'Orderan Jasa', icon: () => <OrdersIcon /> },
   ];
 
-  const domainSubItems: { id: DomainSubId; label: string }[] = [
-    { id: 'pencarian', label: 'Pencarian domain' },
-    { id: 'transfer', label: 'Transfer' },
-    { id: 'dns', label: 'DNS' },
-    { id: 'profil-kontak', label: 'Profil kontak' },
+  const artikelSubItems: { id: ArtikelSubId; label: string }[] = [
+    { id: 'semua', label: 'Semua artikel' },
+    { id: 'dipublikasi', label: 'Dipublikasi' },
+    { id: 'draft', label: 'Draft' },
+  ];
+
+  const proyekSubItems: { id: ProyekSubId; label: string }[] = [
+    { id: 'semua', label: 'Semua proyek' },
+    { id: 'unggulan', label: 'Unggulan' },
+    { id: 'berjalan', label: 'Sedang berjalan' },
+  ];
+
+  const orderanSubItems: { id: OrderanSubId; label: string }[] = [
+    { id: 'semua', label: 'Semua orderan' },
+    { id: 'diproses', label: 'Diproses' },
+    { id: 'menunggu', label: 'Menunggu' },
+    { id: 'selesai', label: 'Selesai' },
   ];
 
   const accordionGroups: AccordionGroup[] = [
     {
-      id: 'aplikasi-hostinger',
-      label: 'Aplikasi Hostinger',
+      id: 'layanan-paket',
+      label: 'Layanan & Paket',
       icon: () => <AppCubeIcon />,
-      children: ['Website Builder', 'Horizon AI', 'Email Bisnis'],
+      children: ['Website & App', 'UI/UX Design', 'Maintenance'],
     },
     {
-      id: 'marketing',
-      label: 'Marketing',
+      id: 'klien-laporan',
+      label: 'Klien & Laporan',
       icon: () => <MarketingNodesIcon />,
-      children: ['SEO Toolkit', 'Email Marketing', 'Analitik Pengunjung'],
+      children: ['Daftar Klien', 'Rekap Pemasukan', 'Statistik Artikel'],
     },
     {
-      id: 'alat-pengembang',
-      label: 'Alat pengembang',
+      id: 'pengaturan',
+      label: 'Pengaturan',
       icon: () => <DevGridPlusIcon />,
-      children: ['Akses SSH', 'Git Deployment', 'API & Webhook'],
+      children: ['Profil Portofolio', 'Tampilan & Radius', 'Ekspor Data'],
     },
   ];
 
@@ -142,16 +157,52 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                       <span class="nav-label">{item.label}</span>
                     </button>
 
-                    <Show when={item.id === 'domain' && props.activeNav === 'domain'}>
-                      <div class="submenu-tree" role="group" aria-label="Submenu Domain">
-                        <For each={domainSubItems}>
+                    <Show when={item.id === 'artikel' && props.activeNav === 'artikel'}>
+                      <div class="submenu-tree" role="group" aria-label="Submenu Artikel">
+                        <For each={artikelSubItems}>
                           {(sub) => (
                             <button
                               type="button"
                               class={`submenu-item ${
-                                props.activeDomainSub === sub.id ? 'is-active' : ''
+                                props.activeArtikelSub === sub.id ? 'is-active' : ''
                               }`}
-                              onClick={() => props.onSelectDomainSub(sub.id)}
+                              onClick={() => props.onSelectArtikelSub(sub.id)}
+                            >
+                              {sub.label}
+                            </button>
+                          )}
+                        </For>
+                      </div>
+                    </Show>
+
+                    <Show when={item.id === 'proyek' && props.activeNav === 'proyek'}>
+                      <div class="submenu-tree" role="group" aria-label="Submenu Proyek & Porto">
+                        <For each={proyekSubItems}>
+                          {(sub) => (
+                            <button
+                              type="button"
+                              class={`submenu-item ${
+                                props.activeProyekSub === sub.id ? 'is-active' : ''
+                              }`}
+                              onClick={() => props.onSelectProyekSub(sub.id)}
+                            >
+                              {sub.label}
+                            </button>
+                          )}
+                        </For>
+                      </div>
+                    </Show>
+
+                    <Show when={item.id === 'orderan' && props.activeNav === 'orderan'}>
+                      <div class="submenu-tree" role="group" aria-label="Submenu Orderan Jasa">
+                        <For each={orderanSubItems}>
+                          {(sub) => (
+                            <button
+                              type="button"
+                              class={`submenu-item ${
+                                props.activeOrderanSub === sub.id ? 'is-active' : ''
+                              }`}
+                              onClick={() => props.onSelectOrderanSub(sub.id)}
                             >
                               {sub.label}
                             </button>
