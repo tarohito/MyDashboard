@@ -1,0 +1,441 @@
+import type { Component } from 'solid-js';
+
+interface IconProps {
+  size?: number;
+  class?: string;
+}
+
+export const BrandLogoIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 28}
+    height={props.size ?? 28}
+    viewBox="0 0 24 24"
+    fill="none"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path
+      d="M5.5 3.5V14.2L10.2 11.4V6.3L5.5 3.5ZM18.5 9.8L13.8 12.6V17.7L18.5 20.5V9.8ZM5.5 16.5L13.8 11.6L18.5 8.8V3.5L13.8 6.3V10.1L5.5 15V20.5L10.2 17.7V13.9L5.5 16.5Z"
+      fill="currentColor"
+    />
+  </svg>
+);
+
+export const CoinIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 15}
+    height={props.size ?? 15}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="12" r="9" />
+    <path d="M14.5 9.5a2.5 2.5 0 0 0-2.5-1.5c-1.4 0-2.5.8-2.5 2s1.1 1.8 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2a2.5 2.5 0 0 1-2.5-1.5" />
+    <path d="M12 6.5v11" />
+  </svg>
+);
+
+export const BellIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 19}
+    height={props.size ?? 19}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+  </svg>
+);
+
+export const UserIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 19}
+    height={props.size ?? 19}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+  </svg>
+);
+
+export const MenuIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 20}
+    height={props.size ?? 20}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </svg>
+);
+
+export const HomeIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 20}
+    height={props.size ?? 20}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5z" />
+  </svg>
+);
+
+export const SparkleAgentIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 20}
+    height={props.size ?? 20}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3z" />
+    <path d="M5 4l.8 2.2L8 7l-2.2.8L5 10l-.8-2.2L2 7l2.2-.8L5 4z" />
+  </svg>
+);
+
+export const WebsiteIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 20}
+    height={props.size ?? 20}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <rect x="3" y="4" width="18" height="16" rx="2.5" />
+    <path d="M3 9h18" />
+    <circle cx="6.5" cy="6.5" r="0.6" fill="currentColor" />
+    <circle cx="9.2" cy="6.5" r="0.6" fill="currentColor" />
+  </svg>
+);
+
+export const GlobeIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 20}
+    height={props.size ?? 20}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="12" r="9" />
+    <ellipse cx="12" cy="12" rx="4" ry="9" />
+    <path d="M3.5 9h17M3.5 15h17" />
+  </svg>
+);
+
+export const MailIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 20}
+    height={props.size ?? 20}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M3.5 7l8.5 6 8.5-6" />
+  </svg>
+);
+
+export const StoreIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 20}
+    height={props.size ?? 20}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M4 9l1.4-4.5A1 1 0 0 1 6.35 3.8h11.3a1 1 0 0 1 .95.7L20 9" />
+    <path d="M3.5 9.2A2.5 2.5 0 0 0 8 10.6a2.5 2.5 0 0 0 4 0 2.5 2.5 0 0 0 4 0 2.5 2.5 0 0 0 4.5-1.4" />
+    <path d="M5 11.5V20h14v-8.5" />
+    <path d="M10 20v-5h4v5" />
+  </svg>
+);
+
+export const ChevronRightIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 16}
+    height={props.size ?? 16}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M9 6l6 6-6 6" />
+  </svg>
+);
+
+export const FeedbackIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 20}
+    height={props.size ?? 20}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 1 1 18 0z" />
+    <path d="M8.5 10.5h7M8.5 14h4.5" />
+  </svg>
+);
+
+export const GlobeSearchIllustration: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 104}
+    height={props.size ?? 104}
+    viewBox="0 0 88 88"
+    fill="none"
+    class={props.class}
+    aria-hidden="true"
+  >
+    {/* Background globe */}
+    <circle cx="42" cy="40" r="24" stroke="#c5cae8" stroke-width="1.6" />
+    <ellipse cx="42" cy="40" rx="11" ry="24" stroke="#c5cae8" stroke-width="1.5" />
+    <path d="M19 32h46" stroke="#c5cae8" stroke-width="1.5" />
+    <path d="M19 48h46" stroke="#c5cae8" stroke-width="1.5" />
+    <path d="M42 16v48" stroke="#c5cae8" stroke-width="1.5" />
+    {/* Magnifying glass */}
+    <circle
+      cx="52"
+      cy="51"
+      r="12"
+      fill="#ffffff"
+      fill-opacity="0.88"
+      stroke="#b7bde3"
+      stroke-width="1.8"
+    />
+    <path
+      d="M60.5 59.5L70 69"
+      stroke="#b7bde3"
+      stroke-width="2.2"
+      stroke-linecap="round"
+    />
+  </svg>
+);
+
+export const MicIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 19}
+    height={props.size ?? 19}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5 11a7 7 0 0 0 14 0" />
+    <path d="M12 18v3M9 21h6" />
+  </svg>
+);
+
+export const ArrowUpIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 18}
+    height={props.size ?? 18}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M12 19V5" />
+    <path d="M6.5 10.5L12 5l5.5 5.5" />
+  </svg>
+);
+
+export const DockPanelIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 19}
+    height={props.size ?? 19}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <rect x="4" y="4" width="16" height="16" rx="3" />
+    <path d="M10 4v16" />
+  </svg>
+);
+
+export const AppCubeIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 20}
+    height={props.size ?? 20}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <rect x="5" y="5" width="14" height="14" rx="2.5" />
+    <path d="M9.5 5v9.5H19" />
+    <path d="M5 14.5l4.5-4.5" />
+  </svg>
+);
+
+export const MarketingNodesIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 20}
+    height={props.size ?? 20}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <circle cx="6" cy="12" r="2.2" fill="currentColor" />
+    <rect x="14.5" y="5.5" width="4.5" height="3.5" rx="1" fill="currentColor" />
+    <rect x="14.5" y="15" width="4.5" height="3.5" rx="1" fill="currentColor" />
+    <path d="M8.2 11l6.3-3.5M8.2 13l6.3 3.5" />
+  </svg>
+);
+
+export const DevGridPlusIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 20}
+    height={props.size ?? 20}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <rect x="4.5" y="4.5" width="6" height="6" rx="1.4" />
+    <rect x="4.5" y="13.5" width="6" height="6" rx="1.4" />
+    <rect x="13.5" y="13.5" width="6" height="6" rx="1.4" />
+    <path d="M16.5 4.5v6M13.5 7.5h6" />
+  </svg>
+);
+
+export const CloseIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 20}
+    height={props.size ?? 20}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.9"
+    stroke-linecap="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+
+export const ShieldLockIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 19}
+    height={props.size ?? 19}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6l7-3z" />
+    <path d="M9.5 12l1.8 1.8 3.5-3.6" />
+  </svg>
+);
+
+export const BillingCardIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 19}
+    height={props.size ?? 19}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <rect x="3" y="5" width="18" height="14" rx="2.2" />
+    <path d="M3 9.5h18" />
+    <path d="M7 14.5h4" />
+  </svg>
+);

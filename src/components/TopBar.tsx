@@ -1,0 +1,166 @@
+import { Show, createSignal, onCleanup, onMount, type Component } from 'solid-js';
+import {
+  BellIcon,
+  BillingCardIcon,
+  BrandLogoIcon,
+  CoinIcon,
+  ShieldLockIcon,
+  UserIcon,
+} from './Icons';
+
+interface TopBarProps {
+  onOpenReferral: () => void;
+  onNavigateHome: () => void;
+}
+
+export const TopBar: Component<TopBarProps> = (props) => {
+  const [unreadCount, setUnreadCount] = createSignal(1);
+  const [openMenu, setOpenMenu] = createSignal<'notif' | 'profile' | null>(null);
+
+  let dropdownAreaRef: HTMLDivElement | undefined;
+
+  const toggleMenu = (target: 'notif' | 'profile') => {
+    setOpenMenu((prev) => (prev === target ? null : target));
+  };
+
+  onMount(() => {
+    const handlePointerDown = (e: PointerEvent) => {
+      if (!openMenu()) return;
+      const target = e.target as Node | null;
+      if (dropdownAreaRef && target && !dropdownAreaRef.contains(target)) {
+        setOpenMenu(null);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && openMenu()) {
+        setOpenMenu(null);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+
+    onCleanup(() => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    });
+  });
+
+  return (
+    <header class="topbar">
+      <div class="topbar-left">
+        <button
+          type="button"
+          class="brand-logo-btn"
+          aria-label="Beranda"
+          onClick={props.onNavigateHome}
+        >
+          <BrandLogoIcon size={28} />
+        </button>
+
+        <button
+          type="button"
+          class="referral-pill"
+          aria-label="Ajak teman & raih komisi hingga $435"
+          onClick={props.onOpenReferral}
+        >
+          <span class="referral-coin-badge">
+            <CoinIcon size={15} />
+          </span>
+          <span class="referral-pill-text">
+            <span class="referral-pill-text-full">
+              Ajak teman &amp; raih komisi hingga{' '}
+            </span>
+            <strong>$435</strong>
+          </span>
+        </button>
+      </div>
+
+      <div class="topbar-right" ref={dropdownAreaRef}>
+        <button
+          type="button"
+          class="topbar-icon-btn"
+          aria-label="Notifikasi"
+          aria-expanded={openMenu() === 'notif'}
+          onClick={() => toggleMenu('notif')}
+        >
+          <BellIcon />
+          <Show when={unreadCount() > 0}>
+            <span class="notif-badge">{unreadCount()}</span>
+          </Show>
+        </button>
+
+        <button
+          type="button"
+          class="topbar-icon-btn"
+          aria-label="Profil akun"
+          aria-expanded={openMenu() === 'profile'}
+          onClick={() => toggleMenu('profile')}
+        >
+          <UserIcon />
+        </button>
+
+        <Show when={openMenu() === 'notif'}>
+          <div class="topbar-dropdown" role="dialog" aria-label="Daftar notifikasi">
+            <div class="topbar-dropdown-header">
+              <span>Notifikasi</span>
+              <Show when={unreadCount() > 0}>
+                <button
+                  type="button"
+                  class="topbar-dropdown-clear"
+                  onClick={() => setUnreadCount(0)}
+                >
+                  Tandai dibaca
+                </button>
+              </Show>
+            </div>
+            <div class="notif-item">
+              <div class="notif-item-title">Promo domain .COM &amp; .ID</div>
+              <div>Dapatkan diskon hingga 40% untuk pendaftaran domain tahun pertama.</div>
+            </div>
+          </div>
+        </Show>
+
+        <Show when={openMenu() === 'profile'}>
+          <div class="topbar-dropdown" role="dialog" aria-label="Menu pengguna">
+            <div class="profile-summary">
+              <div class="profile-name">Akun Pengguna</div>
+              <div class="profile-email">admin@contoh-domain.id</div>
+            </div>
+            <button
+              type="button"
+              class="dropdown-action-btn"
+              onClick={() => setOpenMenu(null)}
+            >
+              <span class="dropdown-item-icon">
+                <UserIcon size={18} />
+              </span>
+              <span>Informasi Akun</span>
+            </button>
+            <button
+              type="button"
+              class="dropdown-action-btn"
+              onClick={() => setOpenMenu(null)}
+            >
+              <span class="dropdown-item-icon">
+                <ShieldLockIcon size={18} />
+              </span>
+              <span>Keamanan &amp; Sesi</span>
+            </button>
+            <button
+              type="button"
+              class="dropdown-action-btn"
+              onClick={() => setOpenMenu(null)}
+            >
+              <span class="dropdown-item-icon">
+                <BillingCardIcon size={18} />
+              </span>
+              <span>Tagihan &amp; Langganan</span>
+            </button>
+          </div>
+        </Show>
+      </div>
+    </header>
+  );
+};
