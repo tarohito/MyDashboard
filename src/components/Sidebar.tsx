@@ -148,47 +148,40 @@ export const Sidebar: Component<SidebarProps> = (props) => {
             </For>
           </nav>
 
-          {/* Group 2: Posts + Collapse/Expand + Quick Add (+) + Submenu with vertical guide line */}
+          {/* Group 2: Posts (unified row with chevron) + Submenu with vertical guide line */}
           <nav
             class="nav-group sidebar-section-gap mt-5 flex flex-col gap-0.5"
             aria-label="Postingan"
           >
-            <div class="posts-header-row flex items-center justify-between gap-0.5">
-              <button
-                type="button"
-                class={`${navItemClass(
-                  props.activeNav === 'posts' && props.activePostsSub === 'all',
-                )} flex-1 min-w-0`}
-                title="Posts"
-                aria-label="Posts"
-                aria-expanded={postsOpen()}
-                onClick={() => {
-                  if (props.activeNav === 'posts') {
-                    setPostsOpen((v) => !v);
-                  } else {
-                    setPostsOpen(true);
-                    props.onSelectPostsSub('all');
-                  }
-                }}
+            <button
+              type="button"
+              class={navItemClass(
+                props.activeNav === 'posts' && props.activePostsSub === 'all',
+              )}
+              title="Posts"
+              aria-label="Posts"
+              aria-expanded={postsOpen()}
+              onClick={() => {
+                if (props.activeNav === 'posts') {
+                  setPostsOpen((v) => !v);
+                } else {
+                  setPostsOpen(true);
+                  props.onSelectPostsSub('all');
+                }
+              }}
+            >
+              <span
+                class={`nav-icon inline-flex items-center justify-center w-[22px] h-[22px] shrink-0 ${
+                  props.activeNav === 'posts' && props.activePostsSub === 'all'
+                    ? 'text-[var(--text-primary)]'
+                    : 'text-[#4b4f5e] dark:text-slate-400 group-hover:text-[var(--text-primary)]'
+                }`}
               >
-                <span
-                  class={`nav-icon inline-flex items-center justify-center w-[22px] h-[22px] shrink-0 ${
-                    props.activeNav === 'posts' && props.activePostsSub === 'all'
-                      ? 'text-[var(--text-primary)]'
-                      : 'text-[#4b4f5e] dark:text-slate-400 group-hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <PostsIcon size={18} />
-                </span>
-                <span class="nav-label truncate">Posts</span>
-              </button>
-
-              <button
-                type="button"
-                class="posts-add-btn w-7 h-7 mr-1 rounded-[var(--radius-compact)] border-0 bg-transparent text-[#525866] dark:text-slate-400 inline-flex items-center justify-center shrink-0 transition-colors hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]"
-                title={postsOpen() ? 'Tutup submenu Posts' : 'Buka submenu Posts'}
-                aria-label={postsOpen() ? 'Tutup submenu Posts' : 'Buka submenu Posts'}
-                aria-expanded={postsOpen()}
+                <PostsIcon size={18} />
+              </span>
+              <span class="nav-label truncate">Posts</span>
+              <span
+                class="posts-add-btn ml-auto inline-flex items-center justify-center w-5 h-5 shrink-0 text-[#525866] dark:text-slate-400 group-hover:text-[var(--text-primary)]"
                 onClick={(e) => {
                   e.stopPropagation();
                   setPostsOpen((v) => !v);
@@ -198,8 +191,8 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                   size={15}
                   class={`transition-transform duration-150 ${postsOpen() ? 'rotate-90' : ''}`}
                 />
-              </button>
-            </div>
+              </span>
+            </button>
 
             {/* Vertical guide line alongside Drafts - Newsletters */}
             <Show when={postsOpen()}>
