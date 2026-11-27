@@ -11,7 +11,6 @@ export interface PostItem {
   slug?: string;
   content?: string;
   featuredImage?: string;
-  language?: 'ID' | 'EN';
   excerpt: string;
   tag: string;
   status: PostStatus;

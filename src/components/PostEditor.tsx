@@ -15,7 +15,6 @@ export interface PostEditorPayload {
   slug: string;
   content: string;
   featuredImage?: string;
-  language: 'ID' | 'EN';
   excerpt: string;
   tag: string;
   status: PostStatus;
@@ -51,11 +50,6 @@ const POST_ACCESS_OPTIONS: {
 }[] = [
   { value: 'Free', label: 'Free', tone: 'warn' },
   { value: 'Paid', label: 'Paid', tone: 'success' },
-];
-
-const LANGUAGE_OPTIONS: { value: 'ID' | 'EN'; label: string }[] = [
-  { value: 'ID', label: 'Indonesia (ID)' },
-  { value: 'EN', label: 'English (EN)' },
 ];
 
 const BYLINE_OPTIONS = [
@@ -98,7 +92,6 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
   const [tag, setTag] = createSignal(
     initial?.tag ?? props.tags[0]?.name ?? 'Engineering',
   );
-  const [language, setLanguage] = createSignal<'ID' | 'EN'>(initial?.language ?? 'ID');
   const [author, setAuthor] = createSignal(initial?.author ?? 'Admin');
   const [isNewsletter, setIsNewsletter] = createSignal(initial?.isNewsletter ?? true);
   const [scheduledAt, setScheduledAt] = createSignal(
@@ -141,7 +134,6 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
       slug: slug().trim() || slugify(finalTitle) || `post-${Date.now()}`,
       content: content(),
       featuredImage: featuredImage(),
-      language: language(),
       excerpt:
         excerpt().trim() ||
         contentPlainText().trim().slice(0, 140) ||
@@ -471,9 +463,9 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               </div>
             </div>
 
-            {/* Section 2: URL & bahasa */}
+            {/* Section 2: URL */}
             <div class="p-5 border-b border-[var(--border-subtle)] space-y-3.5">
-              <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">URL &amp; bahasa</h2>
+              <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">URL</h2>
 
               <label class="form-field">
                 <span>Slug</span>
@@ -488,26 +480,6 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                   }}
                 />
               </label>
-
-              <div class="flex items-center justify-between gap-3 pt-0.5">
-                <div class="inline-flex items-center gap-1">
-                  <span class="text-[12.5px] font-semibold text-[var(--text-secondary)]">
-                    Bahasa konten
-                  </span>
-                  <InfoTooltip
-                    label="Informasi Bahasa konten"
-                    text="Menentukan bahasa utama konten untuk optimasi pencarian dan aksesibilitas pembaca."
-                  />
-                </div>
-                <div class="w-[162px]">
-                  <SelectDropdown<'ID' | 'EN'>
-                    ariaLabel="Bahasa konten"
-                    value={language()}
-                    options={LANGUAGE_OPTIONS}
-                    onChange={setLanguage}
-                  />
-                </div>
-              </div>
             </div>
 
             {/* Section 3: Byline */}
