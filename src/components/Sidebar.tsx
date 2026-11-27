@@ -10,12 +10,10 @@ import {
   MarketingNodesIcon,
   OrdersIcon,
   PortfolioIcon,
-  SparkleAgentIcon,
 } from './Icons';
 
 export type NavSectionId =
   | 'beranda'
-  | 'agent'
   | 'artikel'
   | 'proyek'
   | 'orderan'
@@ -75,7 +73,6 @@ export const Sidebar: Component<SidebarProps> = (props) => {
 
   const primaryItems: PrimaryNavItem[] = [
     { id: 'beranda', label: 'Beranda', icon: () => <HomeIcon /> },
-    { id: 'agent', label: 'Agent', icon: () => <SparkleAgentIcon /> },
     { id: 'artikel', label: 'Artikel', icon: () => <ArticleIcon /> },
     { id: 'proyek', label: 'Proyek & Porto', icon: () => <PortfolioIcon /> },
     { id: 'orderan', label: 'Orderan Jasa', icon: () => <OrdersIcon /> },

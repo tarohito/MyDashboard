@@ -37,7 +37,6 @@ interface DashboardContentProps {
 
 const NAV_TITLES: Record<NavSectionId, string> = {
   beranda: 'Beranda',
-  agent: 'Asisten Agent',
   artikel: 'Artikel',
   proyek: 'Proyek & Porto',
   orderan: 'Orderan Jasa',
