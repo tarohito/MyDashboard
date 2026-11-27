@@ -1,12 +1,10 @@
-import { Show, createMemo, createSignal, onMount } from 'solid-js';
+import { Show, createSignal, onMount } from 'solid-js';
 import './App.css';
 import { TopBar } from './components/TopBar';
 import {
   Sidebar,
-  type ArtikelSubId,
   type NavSectionId,
-  type OrderanSubId,
-  type ProyekSubId,
+  type PostsSubId,
 } from './components/Sidebar';
 import { DashboardContent } from './components/DashboardContent';
 import { FloatingPrompt } from './components/FloatingPrompt';
@@ -27,18 +25,12 @@ function App() {
   const [checkingSession, setCheckingSession] = createSignal(true);
   const [securityModalOpen, setSecurityModalOpen] = createSignal(false);
 
-  const [activeNav, setActiveNav] = createSignal<NavSectionId>('beranda');
-  const [activeArtikelSub, setActiveArtikelSub] = createSignal<ArtikelSubId>('semua');
-  const [activeProyekSub, setActiveProyekSub] = createSignal<ProyekSubId>('semua');
-  const [activeOrderanSub, setActiveOrderanSub] = createSignal<OrderanSubId>('semua');
+  const [activeNav, setActiveNav] = createSignal<NavSectionId>('dashboard');
+  const [activePostsSub, setActivePostsSub] = createSignal<PostsSubId>('all');
+  const [newPostTrigger, setNewPostTrigger] = createSignal(0);
   const [mobileMenuOpen, setMobileMenuOpen] = createSignal(false);
 
-  const [feedbackModalOpen, setFeedbackModalOpen] = createSignal(false);
-  const [feedbackText, setFeedbackText] = createSignal('');
-  const [feedbackSent, setFeedbackSent] = createSignal(false);
-
   onMount(async () => {
-    // Clean up any legacy client-side auth keys
     try {
       localStorage.removeItem('mydashboard_v1_auth_email');
     } catch {
@@ -53,10 +45,6 @@ function App() {
       setCheckingSession(false);
     }
   });
-
-  const activeOrderCount = createMemo(
-    () => store.orders().filter((o) => o.status !== 'Selesai').length,
-  );
 
   const handleAuthenticated = (newSession: AuthSessionState) => {
     setSession(newSession);
@@ -74,36 +62,22 @@ function App() {
 
   const handleSelectNav = (nav: NavSectionId) => {
     setActiveNav(nav);
+    if (nav === 'posts') {
+      setActivePostsSub('all');
+    }
     setMobileMenuOpen(false);
   };
 
-  const handleSelectArtikelSub = (sub: ArtikelSubId) => {
-    setActiveNav('artikel');
-    setActiveArtikelSub(sub);
+  const handleSelectPostsSub = (sub: PostsSubId) => {
+    setActiveNav('posts');
+    setActivePostsSub(sub);
     setMobileMenuOpen(false);
   };
 
-  const handleSelectProyekSub = (sub: ProyekSubId) => {
-    setActiveNav('proyek');
-    setActiveProyekSub(sub);
+  const handleNewPostFromSidebar = () => {
+    setActiveNav('posts');
     setMobileMenuOpen(false);
-  };
-
-  const handleSelectOrderanSub = (sub: OrderanSubId) => {
-    setActiveNav('orderan');
-    setActiveOrderanSub(sub);
-    setMobileMenuOpen(false);
-  };
-
-  const handleSubmitFeedback = (e: Event) => {
-    e.preventDefault();
-    if (!feedbackText().trim()) return;
-    setFeedbackSent(true);
-    setFeedbackText('');
-    setTimeout(() => {
-      setFeedbackSent(false);
-      setFeedbackModalOpen(false);
-    }, 1300);
+    setNewPostTrigger((n) => n + 1);
   };
 
   return (
@@ -122,10 +96,11 @@ function App() {
         {(activeSession) => (
           <div class="app-shell">
             <TopBar
-              activeOrderCount={activeOrderCount()}
+              memberCount={store.totalMemberCount()}
               user={activeSession().user}
-              onQuickOrders={() => handleSelectNav('orderan')}
-              onNavigateHome={() => handleSelectNav('beranda')}
+              onQuickMembers={() => handleSelectNav('members')}
+              onQuickPosts={() => handleSelectPostsSub('scheduled')}
+              onNavigateHome={() => handleSelectNav('dashboard')}
               onOpenSecurity={() => setSecurityModalOpen(true)}
               onLogout={handleLogout}
             />
@@ -133,18 +108,12 @@ function App() {
             <div class="dashboard-frame">
               <Sidebar
                 activeNav={activeNav()}
-                activeArtikelSub={activeArtikelSub()}
-                activeProyekSub={activeProyekSub()}
-                activeOrderanSub={activeOrderanSub()}
+                activePostsSub={activePostsSub()}
+                memberCount={store.totalMemberCount()}
                 mobileOpen={mobileMenuOpen()}
                 onSelectNav={handleSelectNav}
-                onSelectArtikelSub={handleSelectArtikelSub}
-                onSelectProyekSub={handleSelectProyekSub}
-                onSelectOrderanSub={handleSelectOrderanSub}
-                onOpenFeedback={() => {
-                  setMobileMenuOpen(false);
-                  setFeedbackModalOpen(true);
-                }}
+                onSelectPostsSub={handleSelectPostsSub}
+                onNewPost={handleNewPostFromSidebar}
                 onCloseMobile={() => setMobileMenuOpen(false)}
               />
 
@@ -152,13 +121,10 @@ function App() {
                 <DashboardContent
                   store={store}
                   activeNav={activeNav()}
-                  activeArtikelSub={activeArtikelSub()}
-                  activeProyekSub={activeProyekSub()}
-                  activeOrderanSub={activeOrderanSub()}
+                  activePostsSub={activePostsSub()}
+                  newPostTrigger={newPostTrigger()}
                   onSelectNav={handleSelectNav}
-                  onSelectArtikelSub={handleSelectArtikelSub}
-                  onSelectProyekSub={handleSelectProyekSub}
-                  onSelectOrderanSub={handleSelectOrderanSub}
+                  onSelectPostsSub={handleSelectPostsSub}
                 />
 
                 <FloatingPrompt
@@ -185,48 +151,6 @@ function App() {
                   setSession(null);
                 }}
               />
-            </Show>
-
-            {/* Feedback Modal */}
-            <Show when={feedbackModalOpen()}>
-              <div class="modal-backdrop" onClick={() => setFeedbackModalOpen(false)}>
-                <div class="modal-card" onClick={(e) => e.stopPropagation()}>
-                  <div class="modal-header">
-                    <h2 class="modal-title">Beri masukan</h2>
-                    <button
-                      type="button"
-                      class="modal-close"
-                      aria-label="Tutup modal masukan"
-                      onClick={() => setFeedbackModalOpen(false)}
-                    >
-                      ×
-                    </button>
-                  </div>
-                  <form onSubmit={handleSubmitFeedback}>
-                    <p class="modal-body">
-                      Sampaikan saran atau pengalaman Anda menggunakan dashboard ini.
-                    </p>
-                    <textarea
-                      class="feedback-textarea"
-                      placeholder="Tulis masukan Anda di sini..."
-                      value={feedbackText()}
-                      onInput={(e) => setFeedbackText(e.currentTarget.value)}
-                    />
-                    <div class="modal-actions">
-                      <button
-                        type="button"
-                        class="subview-back-btn"
-                        onClick={() => setFeedbackModalOpen(false)}
-                      >
-                        Batal
-                      </button>
-                      <button type="submit" class="btn-primary">
-                        {feedbackSent() ? 'Terkirim ✓' : 'Kirim masukan'}
-                      </button>
-                    </div>
-                  </form>
-                </div>
-              </div>
             </Show>
           </div>
         )}

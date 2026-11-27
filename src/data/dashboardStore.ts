@@ -1,179 +1,264 @@
-import { createEffect, createSignal } from 'solid-js';
+import { createEffect, createMemo, createSignal } from 'solid-js';
 
-export type ArticleStatus = 'Dipublikasi' | 'Draft';
-export type ProjectStatus = 'Selesai' | 'Berjalan';
-export type OrderStatus = 'Menunggu' | 'Diproses' | 'Selesai';
+export type PostStatus = 'Draft' | 'Scheduled' | 'Published';
+export type PostAccess = 'Free' | 'Paid';
+export type PageStatus = 'Published' | 'Draft';
+export type MemberTier = 'Free' | 'Paid' | 'Complimentary';
 
-export interface ArticleItem {
+export interface PostItem {
   id: string;
   title: string;
-  category: string;
-  status: ArticleStatus;
+  excerpt: string;
+  tag: string;
+  status: PostStatus;
+  access: PostAccess;
+  isNewsletter: boolean;
+  author: string;
   views: number;
   updatedAt: string;
-  summary: string;
+  scheduledAt?: string;
 }
 
-export interface ProjectItem {
+export interface PageItem {
+  id: string;
+  title: string;
+  slug: string;
+  status: PageStatus;
+  updatedAt: string;
+}
+
+export interface TagItem {
   id: string;
   name: string;
-  client: string;
-  category: string;
-  stack: string[];
-  status: ProjectStatus;
-  featured: boolean;
-  year: string;
-  demoUrl: string;
+  slug: string;
+  description: string;
+  color: string;
 }
 
-export interface OrderItem {
+export interface MemberItem {
   id: string;
-  orderCode: string;
-  clientName: string;
-  clientContact: string;
-  serviceName: string;
-  price: number;
-  status: OrderStatus;
-  deadline: string;
-  notes: string;
+  name: string;
+  email: string;
+  tier: MemberTier;
+  openRate: number;
+  createdAt: string;
+}
+
+export interface OfferItem {
+  id: string;
+  name: string;
+  code: string;
+  discount: string;
+  tier: string;
+  redemptions: number;
+  active: boolean;
 }
 
 const STORAGE_KEYS = {
-  articles: 'mydashboard_v1_articles',
-  projects: 'mydashboard_v1_projects',
-  orders: 'mydashboard_v1_orders',
+  posts: 'ghostdash_v1_posts',
+  pages: 'ghostdash_v1_pages',
+  tags: 'ghostdash_v1_tags',
+  members: 'ghostdash_v1_members',
+  offers: 'ghostdash_v1_offers',
 } as const;
 
-const DEFAULT_ARTICLES: ArticleItem[] = [
+const BASE_HISTORICAL_MEMBERS = 13037;
+
+const DEFAULT_POSTS: PostItem[] = [
   {
-    id: 'art-1',
-    title: 'Panduan Membangun Dashboard Real-time Ringan dengan SolidJS',
-    category: 'Tutorial',
-    status: 'Dipublikasi',
-    views: 1420,
+    id: 'post-1',
+    title: 'Membangun Arsitektur Publikasi Modern yang Cepat dan Skalabel',
+    excerpt: 'Strategi optimasi pembacaan konten, caching edge, dan distribusi newsletter ke ribuan member.',
+    tag: 'Engineering',
+    status: 'Published',
+    access: 'Free',
+    isNewsletter: true,
+    author: 'Admin',
+    views: 4820,
     updatedAt: '26 Nov 2026',
-    summary: 'Perbandingan fine-grained reactivity SolidJS vs Virtual DOM untuk metrik live.',
   },
   {
-    id: 'art-2',
-    title: 'Prinsip UI/UX Thumb-Zone untuk Navigasi Mobile Modern',
-    category: 'UI/UX',
-    status: 'Dipublikasi',
-    views: 980,
+    id: 'post-2',
+    title: 'Playbook Monetisasi Membership & Tier Berbayar untuk Kreator',
+    excerpt: 'Cara merancang penawaran tahunan, trial gratis, dan konten eksklusif bagi pelanggan berbayar.',
+    tag: 'Growth',
+    status: 'Published',
+    access: 'Paid',
+    isNewsletter: true,
+    author: 'Admin',
+    views: 3190,
     updatedAt: '24 Nov 2026',
-    summary: 'Penempatan tombol aksi utama dan drawer di area jangkauan jempol.',
   },
   {
-    id: 'art-3',
-    title: 'Checklist Teknis Sebelum Meluncurkan Website Company Profile',
-    category: 'Bisnis',
+    id: 'post-3',
+    title: 'Edisi Khusus: Tren Desain Editorial & Tipografi 2027',
+    excerpt: 'Rangkuman pola tata letak majalah digital dan sistem komponen UI untuk kenyamanan membaca.',
+    tag: 'Design',
+    status: 'Scheduled',
+    access: 'Paid',
+    isNewsletter: true,
+    author: 'Admin',
+    views: 0,
+    updatedAt: '25 Nov 2026',
+    scheduledAt: '02 Des 2026 · 09:00',
+  },
+  {
+    id: 'post-4',
+    title: 'Catatan Rilis Infrastruktur & Peningkatan Performa API',
+    excerpt: 'Ringkasan peningkatan latensi, enkripsi sesi, serta alur onboarding member baru.',
+    tag: 'Product',
     status: 'Draft',
+    access: 'Free',
+    isNewsletter: false,
+    author: 'Admin',
     views: 0,
     updatedAt: '22 Nov 2026',
-    summary: 'SEO dasar, optimasi gambar, SSL, dan konfigurasi DNS sebelum go-live.',
   },
   {
-    id: 'art-4',
-    title: 'Desain Sistem Border Radius Dinamis dengan CSS Custom Properties',
-    category: 'CSS',
-    status: 'Dipublikasi',
-    views: 760,
+    id: 'post-5',
+    title: 'Panduan Segmentasi Audiens dan Automasi Email Mingguan',
+    excerpt: 'Mengelompokkan pelanggan berdasarkan tingkat keterlibatan dan topik favorit.',
+    tag: 'Newsletter',
+    status: 'Published',
+    access: 'Free',
+    isNewsletter: true,
+    author: 'Admin',
+    views: 2640,
     updatedAt: '19 Nov 2026',
-    summary: 'Cara menjaga konsistensi kelengkungan elemen dari shell luar hingga tombol.',
   },
 ];
 
-const DEFAULT_PROJECTS: ProjectItem[] = [
+const DEFAULT_PAGES: PageItem[] = [
   {
-    id: 'prj-1',
-    name: 'Portal Analitik Cek Sumas',
-    client: 'PT Sumas Digital',
-    category: 'Dashboard',
-    stack: ['SolidJS', 'TypeScript', 'SSE'],
-    status: 'Selesai',
-    featured: true,
-    year: '2026',
-    demoUrl: 'https://cek.sumas.id',
+    id: 'page-1',
+    title: 'Tentang Publikasi',
+    slug: '/about',
+    status: 'Published',
+    updatedAt: '20 Nov 2026',
   },
   {
-    id: 'prj-2',
-    name: 'Sistem POS & Kasir E-Paper',
-    client: 'Kopi Nusantara',
-    category: 'Web App',
-    stack: ['Vite', 'TypeScript', 'REST API'],
-    status: 'Selesai',
-    featured: true,
-    year: '2026',
-    demoUrl: 'https://pos.contoh.id',
+    id: 'page-2',
+    title: 'Paket Membership & Manfaat',
+    slug: '/membership',
+    status: 'Published',
+    updatedAt: '18 Nov 2026',
   },
   {
-    id: 'prj-3',
-    name: 'Company Profile Maklon Kosmetik',
-    client: 'CV Pesona Cantik',
-    category: 'Company Profile',
-    stack: ['Next.js', 'CSS Modules'],
-    status: 'Berjalan',
-    featured: false,
-    year: '2026',
-    demoUrl: 'https://maklon.contoh.id',
+    id: 'page-3',
+    title: 'Kebijakan Privasi & Ketentuan',
+    slug: '/privacy',
+    status: 'Published',
+    updatedAt: '10 Nov 2026',
   },
   {
-    id: 'prj-4',
-    name: 'Platform Undangan Digital Interaktif',
-    client: 'Studio Momen',
-    category: 'Landing Page',
-    stack: ['SolidJS', 'Cloudflare'],
-    status: 'Selesai',
-    featured: true,
-    year: '2025',
-    demoUrl: 'https://undangan.contoh.id',
+    id: 'page-4',
+    title: 'Media Kit & Kolaborasi 2027',
+    slug: '/media-kit',
+    status: 'Draft',
+    updatedAt: '25 Nov 2026',
   },
 ];
 
-const DEFAULT_ORDERS: OrderItem[] = [
+const DEFAULT_TAGS: TagItem[] = [
   {
-    id: 'ord-1',
-    orderCode: 'ORD-104',
-    clientName: 'Andi Pratama',
-    clientContact: '0812-8890-1122',
-    serviceName: 'Pembuatan Website Company Profile + SEO',
-    price: 3500000,
-    status: 'Diproses',
-    deadline: '04 Des 2026',
-    notes: 'Revisi halaman layanan & integrasi WhatsApp CTA.',
+    id: 'tag-1',
+    name: 'Engineering',
+    slug: 'engineering',
+    description: 'Artikel teknis arsitektur sistem, API, dan performa web.',
+    color: '#6366f1',
   },
   {
-    id: 'ord-2',
-    orderCode: 'ORD-103',
-    clientName: 'Sinta Wijaya',
-    clientContact: 'sinta@tokomoda.id',
-    serviceName: 'Desain UI/UX Dashboard Admin',
-    price: 2750000,
-    status: 'Menunggu',
-    deadline: '09 Des 2026',
-    notes: 'Menunggu materi brand guidelines dan daftar metrik KPI.',
+    id: 'tag-2',
+    name: 'Growth',
+    slug: 'growth',
+    description: 'Strategi pertumbuhan pembaca, konversi paid member, dan retensi.',
+    color: '#10b981',
   },
   {
-    id: 'ord-3',
-    orderCode: 'ORD-102',
-    clientName: 'Budi Santoso',
-    clientContact: '0856-3321-7789',
-    serviceName: 'Landing Page Produk & Integrasi Form Order',
-    price: 1850000,
-    status: 'Diproses',
-    deadline: '01 Des 2026',
-    notes: 'Selesai slicing responsif, tinggal uji kirim form.',
+    id: 'tag-3',
+    name: 'Design',
+    slug: 'design',
+    description: 'Sistem desain antarmuka, tipografi editorial, dan riset UX.',
+    color: '#f59e0b',
   },
   {
-    id: 'ord-4',
-    orderCode: 'ORD-101',
-    clientName: 'Rina Kusuma',
-    clientContact: 'rina@kliniksehat.id',
-    serviceName: 'Maintenance Bulanan & Optimasi Kecepatan',
-    price: 1200000,
-    status: 'Selesai',
-    deadline: '20 Nov 2026',
-    notes: 'Skor Lighthouse meningkat dari 64 ke 96.',
+    id: 'tag-4',
+    name: 'Newsletter',
+    slug: 'newsletter',
+    description: 'Edisi kurasi mingguan untuk pelanggan email.',
+    color: '#ef4444',
+  },
+  {
+    id: 'tag-5',
+    name: 'Product',
+    slug: 'product',
+    description: 'Pembaruan fitur dan catatan rilis produk.',
+    color: '#3b82f6',
+  },
+];
+
+const DEFAULT_MEMBERS: MemberItem[] = [
+  {
+    id: 'mem-1',
+    name: 'Nadia Larasati',
+    email: 'nadia@studioaksara.id',
+    tier: 'Paid',
+    openRate: 84,
+    createdAt: '26 Nov 2026',
+  },
+  {
+    id: 'mem-2',
+    name: 'Bagas Prakoso',
+    email: 'bagas.prakoso@mail.id',
+    tier: 'Paid',
+    openRate: 78,
+    createdAt: '25 Nov 2026',
+  },
+  {
+    id: 'mem-3',
+    name: 'Citra Dewi',
+    email: 'citra@mediakreatif.co',
+    tier: 'Complimentary',
+    openRate: 92,
+    createdAt: '23 Nov 2026',
+  },
+  {
+    id: 'mem-4',
+    name: 'Reza Mahendra',
+    email: 'reza.m@kantor.id',
+    tier: 'Free',
+    openRate: 61,
+    createdAt: '21 Nov 2026',
+  },
+];
+
+const DEFAULT_OFFERS: OfferItem[] = [
+  {
+    id: 'off-1',
+    name: 'Promo Akhir Tahun Tahunan',
+    code: 'YEAREND30',
+    discount: '30% off',
+    tier: 'Annual Paid',
+    redemptions: 184,
+    active: true,
+  },
+  {
+    id: 'off-2',
+    name: 'Uji Coba Member Baru 14 Hari',
+    code: 'WELCOME14',
+    discount: '14 hari gratis',
+    tier: 'Monthly Paid',
+    redemptions: 412,
+    active: true,
+  },
+  {
+    id: 'off-3',
+    name: 'Diskon Komunitas Pendidikan',
+    code: 'EDU50',
+    discount: '50% off',
+    tier: 'Annual Paid',
+    redemptions: 67,
+    active: false,
   },
 ];
 
@@ -188,116 +273,143 @@ function loadInitial<T>(key: string, fallback: T[]): T[] {
   }
 }
 
-export function formatRupiah(amount: number): string {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(amount);
+export function formatCount(value: number): string {
+  return new Intl.NumberFormat('en-US').format(value);
 }
 
 export function createDashboardStore() {
-  const [articles, setArticles] = createSignal<ArticleItem[]>(
-    loadInitial(STORAGE_KEYS.articles, DEFAULT_ARTICLES),
+  const [posts, setPosts] = createSignal<PostItem[]>(
+    loadInitial(STORAGE_KEYS.posts, DEFAULT_POSTS),
   );
-  const [projects, setProjects] = createSignal<ProjectItem[]>(
-    loadInitial(STORAGE_KEYS.projects, DEFAULT_PROJECTS),
+  const [pages, setPages] = createSignal<PageItem[]>(
+    loadInitial(STORAGE_KEYS.pages, DEFAULT_PAGES),
   );
-  const [orders, setOrders] = createSignal<OrderItem[]>(
-    loadInitial(STORAGE_KEYS.orders, DEFAULT_ORDERS),
+  const [tags, setTags] = createSignal<TagItem[]>(
+    loadInitial(STORAGE_KEYS.tags, DEFAULT_TAGS),
+  );
+  const [members, setMembers] = createSignal<MemberItem[]>(
+    loadInitial(STORAGE_KEYS.members, DEFAULT_MEMBERS),
+  );
+  const [offers, setOffers] = createSignal<OfferItem[]>(
+    loadInitial(STORAGE_KEYS.offers, DEFAULT_OFFERS),
   );
 
-  createEffect(() => {
+  const totalMemberCount = createMemo(() => BASE_HISTORICAL_MEMBERS + members().length);
+
+  const persist = <T,>(key: string, value: T) => {
     try {
-      localStorage.setItem(STORAGE_KEYS.articles, JSON.stringify(articles()));
+      localStorage.setItem(key, JSON.stringify(value));
     } catch {
       // ignore storage errors
     }
-  });
-
-  createEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.projects, JSON.stringify(projects()));
-    } catch {
-      // ignore storage errors
-    }
-  });
-
-  createEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(orders()));
-    } catch {
-      // ignore storage errors
-    }
-  });
-
-  const addArticle = (input: Omit<ArticleItem, 'id' | 'views' | 'updatedAt'>) => {
-    const item: ArticleItem = {
-      ...input,
-      id: `art-${Date.now()}`,
-      views: input.status === 'Dipublikasi' ? 1 : 0,
-      updatedAt: 'Baru saja',
-    };
-    setArticles((prev) => [item, ...prev]);
   };
 
-  const updateArticle = (id: string, patch: Partial<ArticleItem>) => {
-    setArticles((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, ...patch, updatedAt: 'Baru saja' } : a)),
+  createEffect(() => persist(STORAGE_KEYS.posts, posts()));
+  createEffect(() => persist(STORAGE_KEYS.pages, pages()));
+  createEffect(() => persist(STORAGE_KEYS.tags, tags()));
+  createEffect(() => persist(STORAGE_KEYS.members, members()));
+  createEffect(() => persist(STORAGE_KEYS.offers, offers()));
+
+  const addPost = (input: Omit<PostItem, 'id' | 'views' | 'updatedAt' | 'author'>) => {
+    const item: PostItem = {
+      ...input,
+      id: `post-${Date.now()}`,
+      author: 'Admin',
+      views: input.status === 'Published' ? 1 : 0,
+      updatedAt: 'Baru saja',
+    };
+    setPosts((prev) => [item, ...prev]);
+  };
+
+  const updatePost = (id: string, patch: Partial<PostItem>) => {
+    setPosts((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: 'Baru saja' } : p)),
     );
   };
 
-  const deleteArticle = (id: string) => {
-    setArticles((prev) => prev.filter((a) => a.id !== id));
+  const deletePost = (id: string) => {
+    setPosts((prev) => prev.filter((p) => p.id !== id));
   };
 
-  const addProject = (input: Omit<ProjectItem, 'id'>) => {
-    const item: ProjectItem = {
-      ...input,
-      id: `prj-${Date.now()}`,
-    };
-    setProjects((prev) => [item, ...prev]);
+  const addPage = (input: Omit<PageItem, 'id' | 'updatedAt'>) => {
+    const cleanSlug = input.slug.startsWith('/') ? input.slug : `/${input.slug}`;
+    setPages((prev) => [
+      { ...input, slug: cleanSlug, id: `page-${Date.now()}`, updatedAt: 'Baru saja' },
+      ...prev,
+    ]);
   };
 
-  const updateProject = (id: string, patch: Partial<ProjectItem>) => {
-    setProjects((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  const updatePage = (id: string, patch: Partial<PageItem>) => {
+    setPages((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: 'Baru saja' } : p)),
+    );
   };
 
-  const deleteProject = (id: string) => {
-    setProjects((prev) => prev.filter((p) => p.id !== id));
+  const deletePage = (id: string) => {
+    setPages((prev) => prev.filter((p) => p.id !== id));
   };
 
-  const addOrder = (input: Omit<OrderItem, 'id' | 'orderCode'>) => {
-    const nextNum = 101 + orders().length + Math.floor(Math.random() * 5);
-    const item: OrderItem = {
-      ...input,
-      id: `ord-${Date.now()}`,
-      orderCode: `ORD-${nextNum}`,
-    };
-    setOrders((prev) => [item, ...prev]);
+  const addTag = (input: Omit<TagItem, 'id'>) => {
+    setTags((prev) => [{ ...input, id: `tag-${Date.now()}` }, ...prev]);
   };
 
-  const updateOrder = (id: string, patch: Partial<OrderItem>) => {
-    setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, ...patch } : o)));
+  const deleteTag = (id: string) => {
+    setTags((prev) => prev.filter((t) => t.id !== id));
   };
 
-  const deleteOrder = (id: string) => {
-    setOrders((prev) => prev.filter((o) => o.id !== id));
+  const addMember = (input: Omit<MemberItem, 'id' | 'openRate' | 'createdAt'>) => {
+    setMembers((prev) => [
+      {
+        ...input,
+        id: `mem-${Date.now()}`,
+        openRate: 100,
+        createdAt: 'Baru saja',
+      },
+      ...prev,
+    ]);
+  };
+
+  const deleteMember = (id: string) => {
+    setMembers((prev) => prev.filter((m) => m.id !== id));
+  };
+
+  const addOffer = (input: Omit<OfferItem, 'id' | 'redemptions'>) => {
+    setOffers((prev) => [
+      { ...input, id: `off-${Date.now()}`, redemptions: 0 },
+      ...prev,
+    ]);
+  };
+
+  const toggleOffer = (id: string) => {
+    setOffers((prev) =>
+      prev.map((o) => (o.id === id ? { ...o, active: !o.active } : o)),
+    );
+  };
+
+  const deleteOffer = (id: string) => {
+    setOffers((prev) => prev.filter((o) => o.id !== id));
   };
 
   return {
-    articles,
-    projects,
-    orders,
-    addArticle,
-    updateArticle,
-    deleteArticle,
-    addProject,
-    updateProject,
-    deleteProject,
-    addOrder,
-    updateOrder,
-    deleteOrder,
+    posts,
+    pages,
+    tags,
+    members,
+    offers,
+    totalMemberCount,
+    addPost,
+    updatePost,
+    deletePost,
+    addPage,
+    updatePage,
+    deletePage,
+    addTag,
+    deleteTag,
+    addMember,
+    deleteMember,
+    addOffer,
+    toggleOffer,
+    deleteOffer,
   };
 }
 

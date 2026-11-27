@@ -1,126 +1,96 @@
-import { For, Show, createSignal, onCleanup, type Component, type JSX } from 'solid-js';
+import { For, createSignal, onCleanup, type Component, type JSX } from 'solid-js';
+import { formatCount } from '../data/dashboardStore';
 import {
-  AppCubeIcon,
-  ArticleIcon,
-  ChevronRightIcon,
   CloseIcon,
-  DevGridPlusIcon,
-  FeedbackIcon,
+  GhostProIcon,
   HomeIcon,
-  MarketingNodesIcon,
-  OrdersIcon,
-  PortfolioIcon,
+  MembersIcon,
+  PagesIcon,
+  PercentIcon,
+  PlusIcon,
+  PostsIcon,
+  TagsIcon,
+  ViewSiteIcon,
 } from './Icons';
 
 export type NavSectionId =
-  | 'beranda'
-  | 'artikel'
-  | 'proyek'
-  | 'orderan'
-  | 'layanan-paket'
-  | 'klien-laporan'
-  | 'pengaturan';
+  | 'dashboard'
+  | 'view-site'
+  | 'posts'
+  | 'pages'
+  | 'tags'
+  | 'members'
+  | 'offers'
+  | 'ghost-pro';
 
-export type ArtikelSubId = 'semua' | 'dipublikasi' | 'draft';
-export type ProyekSubId = 'semua' | 'unggulan' | 'berjalan';
-export type OrderanSubId = 'semua' | 'diproses' | 'menunggu' | 'selesai';
+export type PostsSubId =
+  | 'all'
+  | 'drafts'
+  | 'scheduled'
+  | 'published'
+  | 'free'
+  | 'paid'
+  | 'newsletters';
 
 interface SidebarProps {
   activeNav: NavSectionId;
-  activeArtikelSub: ArtikelSubId;
-  activeProyekSub: ProyekSubId;
-  activeOrderanSub: OrderanSubId;
+  activePostsSub: PostsSubId;
+  memberCount: number;
   mobileOpen: boolean;
   onSelectNav: (nav: NavSectionId) => void;
-  onSelectArtikelSub: (sub: ArtikelSubId) => void;
-  onSelectProyekSub: (sub: ProyekSubId) => void;
-  onSelectOrderanSub: (sub: OrderanSubId) => void;
-  onOpenFeedback: () => void;
+  onSelectPostsSub: (sub: PostsSubId) => void;
+  onNewPost: () => void;
   onCloseMobile: () => void;
 }
 
-interface PrimaryNavItem {
+interface NavItemDef {
   id: NavSectionId;
   label: string;
   icon: () => JSX.Element;
 }
 
-interface AccordionGroup {
-  id: 'layanan-paket' | 'klien-laporan' | 'pengaturan';
+interface PostsSubDef {
+  id: PostsSubId;
   label: string;
-  icon: () => JSX.Element;
-  children: string[];
+  dotColor?: 'yellow' | 'green' | 'red';
 }
 
 export const Sidebar: Component<SidebarProps> = (props) => {
-  const [openAccordions, setOpenAccordions] = createSignal<Record<string, boolean>>({});
-  const [activeAccordionChild, setActiveAccordionChild] = createSignal<string | null>(null);
   const [isScrolling, setIsScrolling] = createSignal(false);
-
-  let scrollHideTimer: ReturnType<typeof setTimeout> | undefined;
+  let scrollHideTimer: number | undefined;
 
   const handleSidebarScroll = () => {
     setIsScrolling(true);
-    if (scrollHideTimer) clearTimeout(scrollHideTimer);
-    scrollHideTimer = setTimeout(() => {
+    window.clearTimeout(scrollHideTimer);
+    scrollHideTimer = window.setTimeout(() => {
       setIsScrolling(false);
-    }, 900);
+    }, 700);
   };
 
   onCleanup(() => {
-    if (scrollHideTimer) clearTimeout(scrollHideTimer);
+    window.clearTimeout(scrollHideTimer);
   });
 
-  const primaryItems: PrimaryNavItem[] = [
-    { id: 'beranda', label: 'Dasbor', icon: () => <HomeIcon /> },
-    { id: 'artikel', label: 'Artikel', icon: () => <ArticleIcon /> },
-    { id: 'proyek', label: 'Proyek & Porto', icon: () => <PortfolioIcon /> },
-    { id: 'orderan', label: 'Orderan Jasa', icon: () => <OrdersIcon /> },
+  const topItems: NavItemDef[] = [
+    { id: 'dashboard', label: 'Dashboard', icon: () => <HomeIcon size={18} /> },
+    { id: 'view-site', label: 'View site', icon: () => <ViewSiteIcon size={18} /> },
   ];
 
-  const artikelSubItems: { id: ArtikelSubId; label: string }[] = [
-    { id: 'semua', label: 'Semua artikel' },
-    { id: 'dipublikasi', label: 'Dipublikasi' },
-    { id: 'draft', label: 'Draft' },
+  const postsSubItems: PostsSubDef[] = [
+    { id: 'drafts', label: 'Drafts' },
+    { id: 'scheduled', label: 'Scheduled' },
+    { id: 'published', label: 'Published' },
+    { id: 'free', label: 'Free posts', dotColor: 'yellow' },
+    { id: 'paid', label: 'Paid posts', dotColor: 'green' },
+    { id: 'newsletters', label: 'Newsletters', dotColor: 'red' },
   ];
 
-  const proyekSubItems: { id: ProyekSubId; label: string }[] = [
-    { id: 'semua', label: 'Semua proyek' },
-    { id: 'unggulan', label: 'Unggulan' },
-    { id: 'berjalan', label: 'Sedang berjalan' },
+  const middleItems: NavItemDef[] = [
+    { id: 'pages', label: 'Pages', icon: () => <PagesIcon size={18} /> },
+    { id: 'tags', label: 'Tags', icon: () => <TagsIcon size={18} /> },
+    { id: 'members', label: 'Members', icon: () => <MembersIcon size={18} /> },
+    { id: 'offers', label: 'Offers', icon: () => <PercentIcon size={18} /> },
   ];
-
-  const orderanSubItems: { id: OrderanSubId; label: string }[] = [
-    { id: 'semua', label: 'Semua orderan' },
-    { id: 'diproses', label: 'Diproses' },
-    { id: 'menunggu', label: 'Menunggu' },
-    { id: 'selesai', label: 'Selesai' },
-  ];
-
-  const accordionGroups: AccordionGroup[] = [
-    {
-      id: 'layanan-paket',
-      label: 'Layanan & Paket',
-      icon: () => <AppCubeIcon />,
-      children: ['Website & App', 'UI/UX Design', 'Maintenance'],
-    },
-    {
-      id: 'klien-laporan',
-      label: 'Klien & Laporan',
-      icon: () => <MarketingNodesIcon />,
-      children: ['Daftar Klien', 'Rekap Pemasukan', 'Statistik Artikel'],
-    },
-    {
-      id: 'pengaturan',
-      label: 'Pengaturan',
-      icon: () => <DevGridPlusIcon />,
-      children: ['Profil Portofolio', 'Tampilan & Radius', 'Ekspor Data'],
-    },
-  ];
-
-  const toggleAccordion = (id: AccordionGroup['id']) => {
-    setOpenAccordions((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
 
   return (
     <>
@@ -134,148 +104,125 @@ export const Sidebar: Component<SidebarProps> = (props) => {
           class={`sidebar-scroll ${isScrolling() ? 'is-scrolling' : ''}`}
           onScroll={handleSidebarScroll}
         >
-          <nav class="nav-group">
-            <For each={primaryItems}>
+          {/* Group 1: Dashboard & View site */}
+          <nav class="nav-group" aria-label="Navigasi atas">
+            <For each={topItems}>
               {(item) => {
                 const isActive = () => props.activeNav === item.id;
                 return (
-                  <div>
-                    <button
-                      type="button"
-                      class={`nav-item ${isActive() ? 'is-active' : ''}`}
-                      title={item.label}
-                      aria-label={item.label}
-                      onClick={() => {
-                        setActiveAccordionChild(null);
-                        props.onSelectNav(item.id);
-                      }}
-                    >
-                      <span class="nav-icon">{item.icon()}</span>
-                      <span class="nav-label">{item.label}</span>
-                    </button>
-
-                    <Show when={item.id === 'artikel' && props.activeNav === 'artikel'}>
-                      <div class="submenu-tree" role="group" aria-label="Submenu Artikel">
-                        <For each={artikelSubItems}>
-                          {(sub) => (
-                            <button
-                              type="button"
-                              class={`submenu-item ${
-                                props.activeArtikelSub === sub.id ? 'is-active' : ''
-                              }`}
-                              onClick={() => props.onSelectArtikelSub(sub.id)}
-                            >
-                              {sub.label}
-                            </button>
-                          )}
-                        </For>
-                      </div>
-                    </Show>
-
-                    <Show when={item.id === 'proyek' && props.activeNav === 'proyek'}>
-                      <div class="submenu-tree" role="group" aria-label="Submenu Proyek & Porto">
-                        <For each={proyekSubItems}>
-                          {(sub) => (
-                            <button
-                              type="button"
-                              class={`submenu-item ${
-                                props.activeProyekSub === sub.id ? 'is-active' : ''
-                              }`}
-                              onClick={() => props.onSelectProyekSub(sub.id)}
-                            >
-                              {sub.label}
-                            </button>
-                          )}
-                        </For>
-                      </div>
-                    </Show>
-
-                    <Show when={item.id === 'orderan' && props.activeNav === 'orderan'}>
-                      <div class="submenu-tree" role="group" aria-label="Submenu Orderan Jasa">
-                        <For each={orderanSubItems}>
-                          {(sub) => (
-                            <button
-                              type="button"
-                              class={`submenu-item ${
-                                props.activeOrderanSub === sub.id ? 'is-active' : ''
-                              }`}
-                              onClick={() => props.onSelectOrderanSub(sub.id)}
-                            >
-                              {sub.label}
-                            </button>
-                          )}
-                        </For>
-                      </div>
-                    </Show>
-                  </div>
+                  <button
+                    type="button"
+                    class={`nav-item ${isActive() ? 'is-active' : ''}`}
+                    title={item.label}
+                    aria-label={item.label}
+                    onClick={() => props.onSelectNav(item.id)}
+                  >
+                    <span class="nav-icon">{item.icon()}</span>
+                    <span class="nav-label">{item.label}</span>
+                  </button>
                 );
               }}
             </For>
           </nav>
 
-          <div class="sidebar-accordions">
-            <For each={accordionGroups}>
-              {(group) => {
-                const isOpen = () => Boolean(openAccordions()[group.id]);
-                const isGroupActive = () => props.activeNav === group.id;
-                return (
-                  <div>
+          {/* Group 2: Posts + Quick Add (+) + Always-visible sub-filters */}
+          <nav class="nav-group sidebar-section-gap" aria-label="Postingan">
+            <div class={`posts-header-row ${props.activeNav === 'posts' && props.activePostsSub === 'all' ? 'is-active' : ''}`}>
+              <button
+                type="button"
+                class={`nav-item posts-main-btn ${
+                  props.activeNav === 'posts' && props.activePostsSub === 'all' ? 'is-active' : ''
+                }`}
+                title="Posts"
+                aria-label="Posts"
+                onClick={() => props.onSelectPostsSub('all')}
+              >
+                <span class="nav-icon">
+                  <PostsIcon size={18} />
+                </span>
+                <span class="nav-label">Posts</span>
+              </button>
+
+              <button
+                type="button"
+                class="posts-add-btn"
+                title="Buat post baru"
+                aria-label="Buat post baru"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  props.onNewPost();
+                }}
+              >
+                <PlusIcon size={15} />
+              </button>
+            </div>
+
+            <div class="posts-submenu" role="group" aria-label="Filter Posts">
+              <For each={postsSubItems}>
+                {(sub) => {
+                  const isSubActive = () =>
+                    props.activeNav === 'posts' && props.activePostsSub === sub.id;
+                  return (
                     <button
                       type="button"
-                      class={`accordion-trigger ${isGroupActive() ? 'is-active' : ''}`}
-                      title={group.label}
-                      aria-label={group.label}
-                      aria-expanded={isOpen()}
-                      onClick={() => toggleAccordion(group.id)}
+                      class={`posts-submenu-item ${isSubActive() ? 'is-active' : ''}`}
+                      onClick={() => props.onSelectPostsSub(sub.id)}
                     >
-                      <span class="nav-icon accordion-mini-icon">{group.icon()}</span>
-                      <span class="accordion-label">{group.label}</span>
-                      <ChevronRightIcon
-                        size={16}
-                        class={`accordion-chevron ${isOpen() ? 'is-open' : ''}`}
-                      />
+                      <span class="posts-submenu-label">{sub.label}</span>
+                      {sub.dotColor && (
+                        <span
+                          class={`sidebar-dot is-${sub.dotColor}`}
+                          aria-hidden="true"
+                        />
+                      )}
                     </button>
+                  );
+                }}
+              </For>
+            </div>
+          </nav>
 
-                    <Show when={isOpen()}>
-                      <div class="accordion-list">
-                        <For each={group.children}>
-                          {(child) => (
-                            <button
-                              type="button"
-                              class={`accordion-link ${
-                                activeAccordionChild() === child ? 'is-active' : ''
-                              }`}
-                              onClick={() => {
-                                setActiveAccordionChild(child);
-                                props.onSelectNav(group.id);
-                              }}
-                            >
-                              {child}
-                            </button>
-                          )}
-                        </For>
-                      </div>
-                    </Show>
-                  </div>
+          {/* Group 3: Pages, Tags, Members (with count), Offers */}
+          <nav class="nav-group sidebar-section-gap" aria-label="Konten dan audiens">
+            <For each={middleItems}>
+              {(item) => {
+                const isActive = () => props.activeNav === item.id;
+                return (
+                  <button
+                    type="button"
+                    class={`nav-item ${isActive() ? 'is-active' : ''}`}
+                    title={item.label}
+                    aria-label={item.label}
+                    onClick={() => props.onSelectNav(item.id)}
+                  >
+                    <span class="nav-icon">{item.icon()}</span>
+                    <span class="nav-label">{item.label}</span>
+                    {item.id === 'members' && (
+                      <span class="members-count-pill">
+                        {formatCount(props.memberCount)}
+                      </span>
+                    )}
+                  </button>
                 );
               }}
             </For>
-          </div>
-        </div>
+          </nav>
 
-        <div class="sidebar-footer">
-          <button
-            type="button"
-            class="nav-item"
-            title="Beri masukan"
-            aria-label="Beri masukan"
-            onClick={props.onOpenFeedback}
-          >
-            <span class="nav-icon">
-              <FeedbackIcon />
-            </span>
-            <span class="nav-label">Beri masukan</span>
-          </button>
+          {/* Group 4: Ghost(Pro) */}
+          <nav class="nav-group sidebar-section-gap" aria-label="Layanan">
+            <button
+              type="button"
+              class={`nav-item ${props.activeNav === 'ghost-pro' ? 'is-active' : ''}`}
+              title="Ghost(Pro)"
+              aria-label="Ghost(Pro)"
+              onClick={() => props.onSelectNav('ghost-pro')}
+            >
+              <span class="nav-icon">
+                <GhostProIcon size={18} />
+              </span>
+              <span class="nav-label">Ghost(Pro)</span>
+            </button>
+          </nav>
         </div>
 
         <div class="mobile-drawer-close-wrap">

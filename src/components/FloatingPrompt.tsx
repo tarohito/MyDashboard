@@ -1,5 +1,5 @@
 import { Show, createSignal, type Component } from 'solid-js';
-import { formatRupiah, type DashboardStore } from '../data/dashboardStore';
+import { formatCount, type DashboardStore } from '../data/dashboardStore';
 import type { NavSectionId } from './Sidebar';
 import { ArrowUpIcon, DockPanelIcon, MenuIcon, MicIcon, SparkleAgentIcon } from './Icons';
 
@@ -17,11 +17,11 @@ export const FloatingPrompt: Component<FloatingPromptProps> = (props) => {
   const hasText = () => query().trim().length > 0;
 
   const buildSummary = () => {
-    const published = props.store.articles().filter((a) => a.status === 'Dipublikasi').length;
-    const drafts = props.store.articles().filter((a) => a.status === 'Draft').length;
-    const activeOrders = props.store.orders().filter((o) => o.status !== 'Selesai');
-    const totalRevenue = props.store.orders().reduce((sum, o) => sum + o.price, 0);
-    return `Ringkasan live: ${published} artikel terbit (${drafts} draft), ${props.store.projects().length} proyek portofolio, dan ${activeOrders.length} orderan jasa aktif (total nilai ${formatRupiah(totalRevenue)}).`;
+    const published = props.store.posts().filter((p) => p.status === 'Published').length;
+    const drafts = props.store.posts().filter((p) => p.status === 'Draft').length;
+    const scheduled = props.store.posts().filter((p) => p.status === 'Scheduled').length;
+    const activeOffers = props.store.offers().filter((o) => o.active).length;
+    return `Ringkasan live: ${published} post terbit (${drafts} draft, ${scheduled} terjadwal), ${formatCount(props.store.totalMemberCount())} member aktif, ${props.store.pages().length} halaman, dan ${activeOffers} offer berjalan.`;
   };
 
   const handleSubmit = (e: Event) => {
@@ -30,25 +30,29 @@ export const FloatingPrompt: Component<FloatingPromptProps> = (props) => {
     if (!text) return;
 
     const lower = text.toLowerCase();
-    if (lower.includes('order') || lower.includes('jasa') || lower.includes('omzet') || lower.includes('klien')) {
-      const active = props.store.orders().filter((o) => o.status !== 'Selesai');
-      const total = active.reduce((sum, o) => sum + o.price, 0);
+    if (lower.includes('member') || lower.includes('pelanggan') || lower.includes('subscriber')) {
       setAssistantReply(
-        `Saat ini ada ${active.length} orderan jasa aktif (Menunggu/Diproses) senilai ${formatRupiah(total)}. Halaman Orderan Jasa sudah dibuka.`,
+        `Total member terverifikasi saat ini ${formatCount(props.store.totalMemberCount())}. Membuka halaman Members.`,
       );
-      props.onNavigate?.('orderan');
-    } else if (lower.includes('artikel') || lower.includes('blog') || lower.includes('draft')) {
-      const drafts = props.store.articles().filter((a) => a.status === 'Draft').length;
+      props.onNavigate?.('members');
+    } else if (lower.includes('post') || lower.includes('draft') || lower.includes('artikel') || lower.includes('newsletter')) {
+      const drafts = props.store.posts().filter((p) => p.status === 'Draft').length;
       setAssistantReply(
-        `Ada ${props.store.articles().length} artikel tersimpan (${drafts} masih Draft). Anda bisa tambah atau ubah status di halaman Artikel.`,
+        `Tercatat ${props.store.posts().length} posts (${drafts} masih Draft). Membuka halaman Posts.`,
       );
-      props.onNavigate?.('artikel');
-    } else if (lower.includes('proyek') || lower.includes('porto')) {
-      const featured = props.store.projects().filter((p) => p.featured).length;
-      setAssistantReply(
-        `Tercatat ${props.store.projects().length} proyek portofolio (${featured} proyek unggulan). Membuka halaman Proyek & Porto.`,
-      );
-      props.onNavigate?.('proyek');
+      props.onNavigate?.('posts');
+    } else if (lower.includes('page') || lower.includes('halaman')) {
+      setAssistantReply(`Tersedia ${props.store.pages().length} halaman publikasi. Membuka halaman Pages.`);
+      props.onNavigate?.('pages');
+    } else if (lower.includes('tag') || lower.includes('kategori')) {
+      setAssistantReply(`Tersedia ${props.store.tags().length} tags aktif. Membuka halaman Tags.`);
+      props.onNavigate?.('tags');
+    } else if (lower.includes('offer') || lower.includes('promo') || lower.includes('diskon')) {
+      setAssistantReply(`Membuka halaman Offers & promo membership.`);
+      props.onNavigate?.('offers');
+    } else if (lower.includes('site') || lower.includes('preview')) {
+      setAssistantReply(`Menampilkan pratinjau situs publik.`);
+      props.onNavigate?.('view-site');
     } else {
       setAssistantReply(buildSummary());
     }
@@ -94,7 +98,7 @@ export const FloatingPrompt: Component<FloatingPromptProps> = (props) => {
           <input
             type="text"
             class="prompt-input"
-            placeholder="Tanyakan apa saja (mis: rekap orderan)"
+            placeholder="Tanyakan apa saja (mis: rekap posts atau members)"
             aria-label="Tanyakan apa saja kepada asisten dashboard"
             value={query()}
             onInput={(e) => setQuery(e.currentTarget.value)}

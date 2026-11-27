@@ -11,12 +11,14 @@ import {
   UserIcon,
 } from './Icons';
 
+import { formatCount } from '../data/dashboardStore';
 import type { AuthUser } from '../services/authClient';
 
 interface TopBarProps {
-  activeOrderCount: number;
+  memberCount: number;
   user: AuthUser;
-  onQuickOrders: () => void;
+  onQuickMembers: () => void;
+  onQuickPosts: () => void;
   onNavigateHome: () => void;
   onOpenSecurity: () => void;
   onLogout: () => void;
@@ -34,10 +36,10 @@ export const TopBar: Component<TopBarProps> = (props) => {
   const [notifications, setNotifications] = createSignal<NotificationItem[]>([
     {
       id: 'notif-1',
-      title: 'Orderan baru masuk (ORD-104)',
+      title: 'Post terjadwal siap dipublikasikan',
       description:
-        'Andi Pratama memesan pembuatan Website Company Profile + SEO dengan target selesai 04 Des 2026.',
-      actionLabel: 'Lihat Orderan',
+        'Edisi Khusus: Tren Desain Editorial & Tipografi 2027 dijadwalkan tayang 02 Des 2026.',
+      actionLabel: 'Lihat Posts',
       unread: true,
     },
   ]);
@@ -114,15 +116,15 @@ export const TopBar: Component<TopBarProps> = (props) => {
         <button
           type="button"
           class="referral-pill"
-          aria-label="Lihat orderan jasa aktif"
-          onClick={props.onQuickOrders}
+          aria-label="Lihat members aktif"
+          onClick={props.onQuickMembers}
         >
           <span class="referral-coin-badge">
             <CoinIcon size={15} />
           </span>
           <span class="referral-pill-text">
-            <span class="referral-pill-text-full">Orderan jasa aktif saat ini: </span>
-            <strong>{props.activeOrderCount} Order</strong>
+            <span class="referral-pill-text-full">Members terverifikasi saat ini: </span>
+            <strong>{formatCount(props.memberCount)} Member</strong>
           </span>
         </button>
       </div>
@@ -196,7 +198,7 @@ export const TopBar: Component<TopBarProps> = (props) => {
                           onClick={() => {
                             markOneRead(item.id);
                             setOpenMenu(null);
-                            props.onQuickOrders();
+                            props.onQuickPosts();
                           }}
                         >
                           {item.actionLabel}
@@ -278,13 +280,13 @@ export const TopBar: Component<TopBarProps> = (props) => {
               class="dropdown-action-btn"
               onClick={() => {
                 setOpenMenu(null);
-                props.onQuickOrders();
+                props.onQuickMembers();
               }}
             >
               <span class="dropdown-item-icon">
                 <BillingCardIcon size={18} />
               </span>
-              <span>Rekap Orderan Jasa</span>
+              <span>Kelola Members</span>
             </button>
             <div class="dropdown-divider" />
             <button

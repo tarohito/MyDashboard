@@ -494,6 +494,116 @@
   color: var(--text-primary);
 }
 
+.sidebar-section-gap {
+  margin-top: 20px;
+}
+
+.posts-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+}
+
+.posts-main-btn {
+  flex: 1;
+  min-width: 0;
+}
+
+.posts-add-btn {
+  width: 28px;
+  height: 28px;
+  margin-right: 4px;
+  border: none;
+  border-radius: var(--radius-compact);
+  background: transparent;
+  color: #525866;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.posts-add-btn:hover {
+  background-color: var(--sidebar-hover);
+  color: var(--text-primary);
+}
+
+.posts-submenu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+  padding-left: 33px;
+}
+
+.posts-submenu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  color: #4b4f5e;
+  font-size: 13.5px;
+  font-weight: 450;
+  text-align: left;
+  padding: 7px 12px;
+  border-radius: var(--radius-compact);
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.posts-submenu-item:hover {
+  background-color: var(--sidebar-hover);
+  color: var(--text-primary);
+}
+
+.posts-submenu-item.is-active {
+  background-color: var(--surface-white);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: var(--shadow-active-nav);
+}
+
+.posts-submenu-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-circle);
+  flex-shrink: 0;
+}
+
+.sidebar-dot.is-yellow {
+  background-color: #f59e0b;
+}
+
+.sidebar-dot.is-green {
+  background-color: #22c55e;
+}
+
+.sidebar-dot.is-red {
+  background-color: #ef4444;
+}
+
+.members-count-pill {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #6b7280;
+  background-color: #e5e7eb;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  line-height: 1.3;
+  flex-shrink: 0;
+}
+
 /* Submenu with vertical guide line */
 .submenu-tree {
   position: relative;
@@ -1842,8 +1952,12 @@ td .select-dropdown-wrap {
   }
 
   .nav-label,
-  .accordion-label {
+  .accordion-label,
+  .posts-add-btn,
+  .members-count-pill,
+  .sidebar-dot {
     opacity: 0;
+    pointer-events: none;
     transition: opacity 0.15s ease;
   }
 
@@ -1856,18 +1970,30 @@ td .select-dropdown-wrap {
 
   .sidebar:hover .nav-label,
   .sidebar:hover .accordion-label,
-  .sidebar:hover .accordion-chevron {
+  .sidebar:hover .accordion-chevron,
+  .sidebar:hover .posts-add-btn,
+  .sidebar:hover .members-count-pill,
+  .sidebar:hover .sidebar-dot {
     opacity: 1;
+    pointer-events: auto;
   }
 
   .submenu-tree,
-  .accordion-list {
+  .accordion-list,
+  .posts-submenu {
     display: none;
   }
 
   .sidebar:hover .submenu-tree,
-  .sidebar:hover .accordion-list {
+  .sidebar:hover .accordion-list,
+  .sidebar:hover .posts-submenu {
     display: flex;
+  }
+
+  .sidebar-section-gap {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #e2e4ea;
   }
 
   .sidebar-accordions {
