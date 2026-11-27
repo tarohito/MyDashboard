@@ -2580,4 +2580,124 @@ td .select-dropdown-wrap {
   border-color: rgba(248, 113, 113, 0.32);
   color: #f87171;
 }
+
+/* Tiptap Rich-Text Editor Content */
+.tiptap-content {
+  min-height: 248px;
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--text-primary);
+}
+
+.tiptap-content p {
+  margin: 0 0 0.75rem;
+}
+
+.tiptap-content p:last-child {
+  margin-bottom: 0;
+}
+
+.tiptap-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--text-muted);
+  pointer-events: none;
+  height: 0;
+}
+
+.tiptap-content h1 {
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  margin: 1.25rem 0 0.65rem;
+  color: var(--text-primary);
+}
+
+.tiptap-content h2 {
+  font-size: 1.32rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  margin: 1.1rem 0 0.55rem;
+  color: var(--text-primary);
+}
+
+.tiptap-content h3 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  margin: 0.95rem 0 0.45rem;
+  color: var(--text-primary);
+}
+
+.tiptap-content ul {
+  list-style-type: disc;
+  padding-left: 1.4rem;
+  margin: 0.5rem 0 0.9rem;
+}
+
+.tiptap-content ol {
+  list-style-type: decimal;
+  padding-left: 1.4rem;
+  margin: 0.5rem 0 0.9rem;
+}
+
+.tiptap-content li {
+  margin: 0.25rem 0;
+}
+
+.tiptap-content blockquote {
+  margin: 0.85rem 0;
+  padding: 0.4rem 0 0.4rem 1rem;
+  border-left: 3px solid var(--brand-primary);
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.tiptap-content code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.86em;
+  padding: 0.15em 0.4em;
+  border-radius: 5px;
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.tiptap-content pre {
+  margin: 0.85rem 0;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius-control);
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  overflow-x: auto;
+}
+
+.tiptap-content pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 0.85rem;
+}
+
+.tiptap-content a {
+  color: var(--brand-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tiptap-content hr {
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  margin: 1.25rem 0;
+}
+
+.tiptap-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-panel);
+  margin: 0.9rem 0;
+  border: 1px solid var(--border-subtle);
+}
 }

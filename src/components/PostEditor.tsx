@@ -7,6 +7,7 @@ import type {
 } from '../data/dashboardStore';
 import { ChevronDownIcon, DockPanelIcon, EditIcon } from './Icons';
 import { SelectDropdown } from './SelectDropdown';
+import { TiptapEditor, type OutlineHeading } from './TiptapEditor';
 
 export interface PostEditorPayload {
   title: string;
@@ -84,6 +85,8 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
   );
   const [draggingFile, setDraggingFile] = createSignal(false);
   const [content, setContent] = createSignal(initial?.content ?? '');
+  const [contentPlainText, setContentPlainText] = createSignal('');
+  const [outlineHeadings, setOutlineHeadings] = createSignal<OutlineHeading[]>([]);
   const [excerpt, setExcerpt] = createSignal(initial?.excerpt ?? '');
   const [status, setStatus] = createSignal<PostStatus>(
     initial?.status ?? props.defaultStatus ?? 'Draft',
@@ -100,96 +103,22 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
   const [scheduledAt, setScheduledAt] = createSignal(
     initial?.scheduledAt ?? '05 Des 2026 · 09:00',
   );
-  const [textAlign, setTextAlign] = createSignal<'left' | 'center' | 'right'>('left');
   const [sidebarOpen, setSidebarOpen] = createSignal(true);
   const [outlineOpen, setOutlineOpen] = createSignal(true);
   const [showAdvancedSidebar, setShowAdvancedSidebar] = createSignal(false);
-  const [history, setHistory] = createSignal<string[]>([initial?.content ?? '']);
-  const [historyIdx, setHistoryIdx] = createSignal(0);
 
   let fileInputRef: HTMLInputElement | undefined;
-  let contentRef: HTMLTextAreaElement | undefined;
+  let tiptapControls: { focusHeading: (pos: number) => void } | undefined;
 
   const tagOptions = createMemo(() =>
     props.tags.map((t) => ({ value: t.name, label: t.name, tone: 'neutral' as const })),
   );
-
-  // Extract Markdown headings (# / ## / ###) for the right Kerangka (Outline) panel
-  const outlineHeadings = createMemo(() => {
-    const lines = content().split('\n');
-    const found: { level: number; text: string }[] = [];
-    for (const line of lines) {
-      const m = line.match(/^(#{1,3})\s+(.+)/);
-      if (m) {
-        found.push({ level: m[1].length, text: m[2].trim() });
-      }
-    }
-    return found;
-  });
 
   const handleTitleInput = (value: string) => {
     setTitle(value);
     if (!slugTouched()) {
       setSlug(slugify(value));
     }
-  };
-
-  const pushContent = (next: string) => {
-    const sliced = history().slice(0, historyIdx() + 1);
-    const updated = [...sliced, next].slice(-30);
-    setHistory(updated);
-    setHistoryIdx(updated.length - 1);
-    setContent(next);
-  };
-
-  const handleUndo = () => {
-    if (historyIdx() <= 0) return;
-    const nextIdx = historyIdx() - 1;
-    setHistoryIdx(nextIdx);
-    setContent(history()[nextIdx]);
-  };
-
-  const handleRedo = () => {
-    if (historyIdx() >= history().length - 1) return;
-    const nextIdx = historyIdx() + 1;
-    setHistoryIdx(nextIdx);
-    setContent(history()[nextIdx]);
-  };
-
-  const wrapSelection = (before: string, after = before, placeholder = 'teks') => {
-    const el = contentRef;
-    const current = content();
-    if (!el) {
-      pushContent(`${current}${before}${placeholder}${after}`);
-      return;
-    }
-    const start = el.selectionStart ?? current.length;
-    const end = el.selectionEnd ?? current.length;
-    const selected = current.slice(start, end) || placeholder;
-    const next = current.slice(0, start) + before + selected + after + current.slice(end);
-    pushContent(next);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(start + before.length, start + before.length + selected.length);
-    });
-  };
-
-  const insertLinePrefix = (prefix: string, placeholder = 'Tulis di sini') => {
-    const el = contentRef;
-    const current = content();
-    if (!el) {
-      pushContent(`${current}\n${prefix}${placeholder}`);
-      return;
-    }
-    const start = el.selectionStart ?? current.length;
-    const end = el.selectionEnd ?? current.length;
-    const selected = current.slice(start, end) || placeholder;
-    const needsNewline = start > 0 && current[start - 1] !== '\n' ? '\n' : '';
-    const next = current.slice(0, start) + needsNewline + prefix + selected + current.slice(end);
-    pushContent(next);
-    requestAnimationFrame(() => {
-      el.focus();
-    });
   };
 
   const loadImageFile = (file: File | undefined) => {
@@ -214,10 +143,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
       language: language(),
       excerpt:
         excerpt().trim() ||
-        content()
-          .replace(/[#*_>`]/g, '')
-          .trim()
-          .slice(0, 140) ||
+        contentPlainText().trim().slice(0, 140) ||
         'Ringkasan singkat konten publikasi.',
       tag: tag(),
       status: status(),
@@ -234,9 +160,6 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
     if (status() === 'Scheduled') return 'Jadwalkan';
     return 'Simpan draf';
   };
-
-  const toolbarBtnClass =
-    'h-8 min-w-8 px-2 rounded-[var(--radius-compact)] text-[13px] font-medium text-[var(--text-secondary)] inline-flex items-center justify-center transition-colors hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]';
 
   return (
     <div class="flex flex-col flex-1 min-h-0 bg-[var(--canvas-bg)]">
@@ -450,227 +373,21 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               </Show>
             </div>
 
-            {/* Content + Rich Formatting Toolbar */}
+            {/* Content (Tiptap Rich-Text WYSIWYG Editor) */}
             <div class="space-y-2.5">
-              <label
-                for="editor-post-content"
-                class="block text-[13px] font-semibold text-[var(--text-primary)]"
-              >
+              <span class="block text-[13px] font-semibold text-[var(--text-primary)]">
                 Content
-              </label>
-
-              {/* Formatting Toolbar */}
-              <div
-                class="flex flex-wrap items-center gap-1 p-1.5 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]"
-                role="toolbar"
-                aria-label="Format teks"
-              >
-                <button
-                  type="button"
-                  class={`${toolbarBtnClass} font-bold`}
-                  title="Tebal (Bold)"
-                  onClick={() => wrapSelection('**', '**', 'teks tebal')}
-                >
-                  B
-                </button>
-                <button
-                  type="button"
-                  class={`${toolbarBtnClass} italic font-serif`}
-                  title="Miring (Italic)"
-                  onClick={() => wrapSelection('*', '*', 'teks miring')}
-                >
-                  I
-                </button>
-                <button
-                  type="button"
-                  class={`${toolbarBtnClass} underline`}
-                  title="Garis bawah"
-                  onClick={() => wrapSelection('<u>', '</u>', 'garis bawah')}
-                >
-                  U
-                </button>
-                <button
-                  type="button"
-                  class={`${toolbarBtnClass} line-through`}
-                  title="Coret"
-                  onClick={() => wrapSelection('~~', '~~', 'teks coret')}
-                >
-                  S
-                </button>
-                <button
-                  type="button"
-                  class={`${toolbarBtnClass} font-mono text-xs`}
-                  title="Kode inline"
-                  onClick={() => wrapSelection('`', '`', 'kode')}
-                >
-                  &lt;/&gt;
-                </button>
-
-                <span class="w-px h-5 bg-[var(--border-subtle)] mx-1" aria-hidden="true" />
-
-                <button
-                  type="button"
-                  class={toolbarBtnClass}
-                  title="Heading 2"
-                  onClick={() => insertLinePrefix('## ', 'Subjudul Bagian')}
-                >
-                  H2
-                </button>
-                <button
-                  type="button"
-                  class={toolbarBtnClass}
-                  title="Heading 3"
-                  onClick={() => insertLinePrefix('### ', 'Subjudul Kecil')}
-                >
-                  H3
-                </button>
-
-                <span class="w-px h-5 bg-[var(--border-subtle)] mx-1" aria-hidden="true" />
-
-                <button
-                  type="button"
-                  class={toolbarBtnClass}
-                  title="Daftar poin"
-                  onClick={() => insertLinePrefix('- ', 'Poin daftar')}
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-                    <line x1="9" y1="6" x2="20" y2="6" />
-                    <line x1="9" y1="12" x2="20" y2="12" />
-                    <line x1="9" y1="18" x2="20" y2="18" />
-                    <circle cx="4.5" cy="6" r="1.2" fill="currentColor" />
-                    <circle cx="4.5" cy="12" r="1.2" fill="currentColor" />
-                    <circle cx="4.5" cy="18" r="1.2" fill="currentColor" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  class={toolbarBtnClass}
-                  title="Daftar bernomor"
-                  onClick={() => insertLinePrefix('1. ', 'Langkah pertama')}
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-                    <line x1="10" y1="6" x2="20" y2="6" />
-                    <line x1="10" y1="12" x2="20" y2="12" />
-                    <line x1="10" y1="18" x2="20" y2="18" />
-                    <path d="M4 6h1v4" />
-                    <path d="M4 10h2" />
-                    <path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  class={toolbarBtnClass}
-                  title="Kutipan"
-                  onClick={() => insertLinePrefix('> ', 'Kutipan penting')}
-                >
-                  &ldquo;&rdquo;
-                </button>
-                <button
-                  type="button"
-                  class={toolbarBtnClass}
-                  title="Tautan"
-                  onClick={() => wrapSelection('[', '](https://)', 'teks tautan')}
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                  </svg>
-                </button>
-
-                <span class="w-px h-5 bg-[var(--border-subtle)] mx-1" aria-hidden="true" />
-
-                <button
-                  type="button"
-                  class={`${toolbarBtnClass} ${
-                    textAlign() === 'left'
-                      ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300'
-                      : ''
-                  }`}
-                  title="Rata kiri"
-                  onClick={() => setTextAlign('left')}
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-                    <line x1="3" y1="6" x2="21" y2="6" />
-                    <line x1="3" y1="12" x2="15" y2="12" />
-                    <line x1="3" y1="18" x2="18" y2="18" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  class={`${toolbarBtnClass} ${
-                    textAlign() === 'center'
-                      ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300'
-                      : ''
-                  }`}
-                  title="Rata tengah"
-                  onClick={() => setTextAlign('center')}
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-                    <line x1="3" y1="6" x2="21" y2="6" />
-                    <line x1="6" y1="12" x2="18" y2="12" />
-                    <line x1="4" y1="18" x2="20" y2="18" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  class={`${toolbarBtnClass} ${
-                    textAlign() === 'right'
-                      ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300'
-                      : ''
-                  }`}
-                  title="Rata kanan"
-                  onClick={() => setTextAlign('right')}
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-                    <line x1="3" y1="6" x2="21" y2="6" />
-                    <line x1="9" y1="12" x2="21" y2="12" />
-                    <line x1="6" y1="18" x2="21" y2="18" />
-                  </svg>
-                </button>
-
-                <span class="w-px h-5 bg-[var(--border-subtle)] mx-1" aria-hidden="true" />
-
-                <button
-                  type="button"
-                  class={toolbarBtnClass}
-                  title="Urungkan (Undo)"
-                  disabled={historyIdx() <= 0}
-                  onClick={handleUndo}
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-                    <path d="M9 14 4 9l5-5" />
-                    <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  class={toolbarBtnClass}
-                  title="Ulangi (Redo)"
-                  disabled={historyIdx() >= history().length - 1}
-                  onClick={handleRedo}
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-                    <path d="m15 14 5-5-5-5" />
-                    <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
-                  </svg>
-                </button>
-              </div>
-
-              {/* Writing Surface */}
-              <textarea
-                ref={contentRef}
-                id="editor-post-content"
-                rows={12}
-                class={`w-full min-h-[260px] p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[14px] leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none resize-y transition-colors focus:border-[var(--brand-primary)] ${
-                  textAlign() === 'center'
-                    ? 'text-center'
-                    : textAlign() === 'right'
-                      ? 'text-right'
-                      : 'text-left'
-                }`}
-                placeholder="Mulai menulis, atau gunakan tombol format di atas (mis. ## Judul Bagian)..."
-                value={content()}
-                onInput={(e) => pushContent(e.currentTarget.value)}
+              </span>
+              <TiptapEditor
+                initialContent={initial?.content ?? ''}
+                onChange={(html, plainText) => {
+                  setContent(html);
+                  setContentPlainText(plainText);
+                }}
+                onHeadingsChange={setOutlineHeadings}
+                onReady={(controls) => {
+                  tiptapControls = controls;
+                }}
               />
             </div>
 
@@ -836,14 +553,18 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                     </p>
                   }
                 >
-                  <ul class="space-y-1.5 text-xs text-[var(--text-secondary)]">
+                  <ul class="space-y-1 text-xs text-[var(--text-secondary)]">
                     <For each={outlineHeadings()}>
                       {(heading) => (
-                        <li
-                          class="truncate"
-                          style={{ 'padding-left': `${(heading.level - 1) * 10}px` }}
-                        >
-                          {heading.text}
+                        <li>
+                          <button
+                            type="button"
+                            class="w-full text-left py-1 rounded-[var(--radius-compact)] truncate hover:text-[var(--text-primary)] hover:bg-[var(--sidebar-hover)] transition-colors px-1.5"
+                            style={{ 'padding-left': `${(heading.level - 1) * 10 + 6}px` }}
+                            onClick={() => tiptapControls?.focusHeading(heading.pos)}
+                          >
+                            {heading.text}
+                          </button>
                         </li>
                       )}
                     </For>
