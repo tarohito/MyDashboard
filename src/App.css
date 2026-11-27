@@ -1774,35 +1774,75 @@
 
 .login-masonry {
   position: absolute;
-  inset: -40px 24px -20px;
+  inset: 0 24px;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 24px;
   pointer-events: none;
   user-select: none;
   opacity: 0.92;
+  overflow: hidden;
 }
 
 .masonry-col {
+  height: 100%;
+  overflow: hidden;
+}
+
+.masonry-track {
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+}
+
+.masonry-group {
   display: flex;
   flex-direction: column;
   gap: 24px;
+  padding-bottom: 24px;
 }
 
-.masonry-col-1 {
-  transform: translateY(-28px);
+.track-down {
+  animation: marquee-down 46s linear infinite;
 }
 
-.masonry-col-2 {
-  transform: translateY(22px);
+.track-up {
+  animation: marquee-up 48s linear infinite;
 }
 
-.masonry-col-3 {
-  transform: translateY(34px);
+.track-down-slow {
+  animation: marquee-down 54s linear infinite;
 }
 
-.masonry-col-4 {
-  transform: translateY(-42px);
+.track-up-slow {
+  animation: marquee-up 52s linear infinite;
+}
+
+@keyframes marquee-down {
+  0% {
+    transform: translate3d(0, -50%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes marquee-up {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track-down,
+  .track-up,
+  .track-down-slow,
+  .track-up-slow {
+    animation: none;
+  }
 }
 
 .masonry-tile {

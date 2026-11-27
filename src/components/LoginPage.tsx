@@ -33,70 +33,111 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
 
   return (
     <div class="login-page">
-      {/* Background Masonry Showcase */}
+      {/* Background Masonry Showcase (alternating slow vertical marquee) */}
       <div class="login-masonry" aria-hidden="true">
         <div class="masonry-col masonry-col-1">
-          <div class="masonry-tile tile-dark-quote">
-            <span class="tile-badge">ARTIKEL</span>
-            <p class="tile-quote">
-              “Membangun sistem konten dan portofolio yang ringan dengan SolidJS.”
-            </p>
-            <span class="tile-meta">STUDIO TAROHITO</span>
-          </div>
-          <div class="masonry-tile tile-warm-art">
-            <span class="tile-brand-word">MyDashboard</span>
-          </div>
-          <div class="masonry-tile tile-dark-quote">
-            <p class="tile-quote">
-              Semua artikel, proyek portofolio, dan pencatatan orderan jasa kini tersusun dalam satu ruang kerja.
-            </p>
-            <span class="tile-meta">RINGKASAN LIVE</span>
+          <div class="masonry-track track-down">
+            {[0, 1].map(() => (
+              <div class="masonry-group">
+                <div class="masonry-tile tile-dark-quote">
+                  <span class="tile-badge">ARTIKEL</span>
+                  <p class="tile-quote">
+                    “Membangun sistem konten dan portofolio yang ringan dengan SolidJS.”
+                  </p>
+                  <span class="tile-meta">STUDIO TAROHITO</span>
+                </div>
+                <div class="masonry-tile tile-warm-art">
+                  <span class="tile-brand-word">MyDashboard</span>
+                </div>
+                <div class="masonry-tile tile-dark-quote">
+                  <p class="tile-quote">
+                    Semua artikel, proyek portofolio, dan pencatatan orderan jasa kini tersusun dalam satu ruang kerja.
+                  </p>
+                  <span class="tile-meta">RINGKASAN LIVE</span>
+                </div>
+                <div class="masonry-tile tile-brand-purple">
+                  <span class="tile-badge">REALTIME</span>
+                  <p class="tile-quote">Update instan tanpa reload halaman.</p>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 
         <div class="masonry-col masonry-col-2">
-          <div class="masonry-tile tile-cream">
-            <span class="tile-cream-title">Porto &amp; Klien</span>
-            <span class="tile-cream-sub">Showcase proyek unggulan</span>
-          </div>
-          <div class="masonry-tile tile-brand-purple">
-            <BrandLogoIcon size={40} />
-            <span class="tile-purple-label">SolidJS UI</span>
-          </div>
-          <div class="masonry-tile tile-dark-card">
-            <span class="tile-meta">ORDERAN JASA</span>
-            <p class="tile-quote">4 Proyek Aktif · Terpantau</p>
+          <div class="masonry-track track-up">
+            {[0, 1].map(() => (
+              <div class="masonry-group">
+                <div class="masonry-tile tile-cream">
+                  <span class="tile-cream-title">Porto &amp; Klien</span>
+                  <span class="tile-cream-sub">Showcase proyek unggulan</span>
+                </div>
+                <div class="masonry-tile tile-brand-purple">
+                  <BrandLogoIcon size={40} />
+                  <span class="tile-purple-label">SolidJS UI</span>
+                </div>
+                <div class="masonry-tile tile-dark-card">
+                  <span class="tile-meta">ORDERAN JASA</span>
+                  <p class="tile-quote">4 Proyek Aktif · Terpantau</p>
+                </div>
+                <div class="masonry-tile tile-teal-art">
+                  <span class="tile-teal-pill">Dashboard</span>
+                  <span class="tile-teal-pill">CMS</span>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 
         <div class="masonry-col masonry-col-3">
-          <div class="masonry-tile tile-dark-card">
-            <span class="tile-badge">CMS</span>
-            <p class="tile-quote">Kelola Draft &amp; Publikasi Artikel dalam sekali klik.</p>
-          </div>
-          <div class="masonry-tile tile-stripe-accent">
-            <span class="tile-brand-word">Design System</span>
-          </div>
-          <div class="masonry-tile tile-dark-quote">
-            <span class="tile-meta">CONSISTENT RADIUS</span>
+          <div class="masonry-track track-down-slow">
+            {[0, 1].map(() => (
+              <div class="masonry-group">
+                <div class="masonry-tile tile-dark-card">
+                  <span class="tile-badge">CMS</span>
+                  <p class="tile-quote">Kelola Draft &amp; Publikasi Artikel dalam sekali klik.</p>
+                </div>
+                <div class="masonry-tile tile-stripe-accent">
+                  <span class="tile-brand-word">Design System</span>
+                </div>
+                <div class="masonry-tile tile-dark-quote">
+                  <span class="tile-badge">UI / UX</span>
+                  <p class="tile-quote">Skala rounded dinamis &amp; konsisten di setiap halaman.</p>
+                  <span class="tile-meta">CONSISTENT RADIUS</span>
+                </div>
+                <div class="masonry-tile tile-cream">
+                  <span class="tile-cream-title">Artikel Live</span>
+                  <span class="tile-cream-sub">Terbit &amp; draft terorganisir</span>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 
         <div class="masonry-col masonry-col-4">
-          <div class="masonry-tile tile-dark-quote">
-            <p class="tile-quote">
-              Catatan orderan jasa, nominal, dan deadline klien tercatat rapi tanpa spreadsheet terpisah.
-            </p>
-            <span class="tile-meta">MANAJEMEN ORDER</span>
-          </div>
-          <div class="masonry-tile tile-teal-art">
-            <span class="tile-teal-pill">Web App</span>
-            <span class="tile-teal-pill">UI/UX</span>
-            <span class="tile-teal-pill">SEO</span>
-          </div>
-          <div class="masonry-tile tile-dark-card">
-            <span class="tile-badge">2026</span>
-            <p class="tile-quote">Studio Portofolio &amp; Layanan Jasa Digital</p>
+          <div class="masonry-track track-up-slow">
+            {[0, 1].map(() => (
+              <div class="masonry-group">
+                <div class="masonry-tile tile-dark-quote">
+                  <p class="tile-quote">
+                    Catatan orderan jasa, nominal, dan deadline klien tercatat rapi tanpa spreadsheet terpisah.
+                  </p>
+                  <span class="tile-meta">MANAJEMEN ORDER</span>
+                </div>
+                <div class="masonry-tile tile-teal-art">
+                  <span class="tile-teal-pill">Web App</span>
+                  <span class="tile-teal-pill">UI/UX</span>
+                  <span class="tile-teal-pill">SEO</span>
+                </div>
+                <div class="masonry-tile tile-dark-card">
+                  <span class="tile-badge">2026</span>
+                  <p class="tile-quote">Studio Portofolio &amp; Layanan Jasa Digital</p>
+                </div>
+                <div class="masonry-tile tile-warm-art">
+                  <span class="tile-brand-word">Porto Studio</span>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>
