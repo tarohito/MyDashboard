@@ -11,6 +11,7 @@ import { FloatingPrompt } from './components/FloatingPrompt';
 import { LoginPage } from './components/LoginPage';
 import { SecurityModal } from './components/SecurityModal';
 import { createDashboardStore } from './data/dashboardStore';
+import { createThemeController } from './data/themeStore';
 import {
   fetchCurrentSession,
   logoutSession,
@@ -19,6 +20,7 @@ import {
 
 function App() {
   const store = createDashboardStore();
+  const { theme, setTheme } = createThemeController();
 
   // Session state kept strictly in memory (never in localStorage); cookie is HttpOnly
   const [session, setSession] = createSignal<AuthSessionState | null>(null);
@@ -98,6 +100,8 @@ function App() {
             <TopBar
               memberCount={store.totalMemberCount()}
               user={activeSession().user}
+              theme={theme()}
+              onChangeTheme={setTheme}
               onQuickMembers={() => handleSelectNav('members')}
               onQuickPosts={() => handleSelectPostsSub('scheduled')}
               onNavigateHome={() => handleSelectNav('dashboard')}

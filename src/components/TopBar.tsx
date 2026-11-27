@@ -5,18 +5,25 @@ import {
   BrandLogoIcon,
   CoinIcon,
   LogoutIcon,
+  MonitorIcon,
+  MoonIcon,
   MoreVerticalIcon,
   OrdersIcon,
   ShieldLockIcon,
+  SunIcon,
+  ThemeContrastIcon,
   UserIcon,
 } from './Icons';
 
 import { formatCount } from '../data/dashboardStore';
+import type { ThemePreference } from '../data/themeStore';
 import type { AuthUser } from '../services/authClient';
 
 interface TopBarProps {
   memberCount: number;
   user: AuthUser;
+  theme: ThemePreference;
+  onChangeTheme: (theme: ThemePreference) => void;
   onQuickMembers: () => void;
   onQuickPosts: () => void;
   onNavigateHome: () => void;
@@ -288,6 +295,51 @@ export const TopBar: Component<TopBarProps> = (props) => {
               </span>
               <span>Kelola Members</span>
             </button>
+
+            <div class="theme-menu-row">
+              <div class="theme-menu-label">
+                <span class="dropdown-item-icon">
+                  <ThemeContrastIcon size={18} />
+                </span>
+                <span>Tema</span>
+              </div>
+              <div class="theme-segmented" role="radiogroup" aria-label="Pilih tema tampilan">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={props.theme === 'light'}
+                  aria-label="Tema terang"
+                  title="Terang"
+                  class={`theme-seg-btn ${props.theme === 'light' ? 'is-active' : ''}`}
+                  onClick={() => props.onChangeTheme('light')}
+                >
+                  <SunIcon size={15} />
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={props.theme === 'dark'}
+                  aria-label="Tema gelap"
+                  title="Gelap"
+                  class={`theme-seg-btn ${props.theme === 'dark' ? 'is-active' : ''}`}
+                  onClick={() => props.onChangeTheme('dark')}
+                >
+                  <MoonIcon size={15} />
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={props.theme === 'system'}
+                  aria-label="Ikuti tema sistem"
+                  title="Sistem"
+                  class={`theme-seg-btn ${props.theme === 'system' ? 'is-active' : ''}`}
+                  onClick={() => props.onChangeTheme('system')}
+                >
+                  <MonitorIcon size={15} />
+                </button>
+              </div>
+            </div>
+
             <div class="dropdown-divider" />
             <button
               type="button"
