@@ -2069,19 +2069,23 @@ td .select-dropdown-wrap {
 }
 
 .track-down {
-  animation: marquee-down 95s linear infinite;
+  animation: marquee-down 76s linear infinite;
+  animation-delay: -12s;
 }
 
 .track-up {
-  animation: marquee-up 100s linear infinite;
+  animation: marquee-up 118s linear infinite;
+  animation-delay: -28s;
 }
 
 .track-down-slow {
-  animation: marquee-down 112s linear infinite;
+  animation: marquee-down 142s linear infinite;
+  animation-delay: -45s;
 }
 
 .track-up-slow {
-  animation: marquee-up 106s linear infinite;
+  animation: marquee-up 84s linear infinite;
+  animation-delay: -19s;
 }
 
 @keyframes marquee-down {
