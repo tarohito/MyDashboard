@@ -111,7 +111,7 @@ function App() {
       when={!checkingSession()}
       fallback={
         <div class="login-page">
-          <div class="auth-checking-pill">Memeriksa sesi aman...</div>
+          <div class="auth-checking-pill">Memuat...</div>
         </div>
       }
     >

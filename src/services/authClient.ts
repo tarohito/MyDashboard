@@ -127,7 +127,6 @@ export function revokeSessionById(
 export function setupTotpTwoFactor(csrfToken: string): Promise<{
   secret: string;
   otpauthUrl: string;
-  previewCode: string;
 }> {
   return requestJson('/api/auth/2fa/setup', {
     method: 'POST',

@@ -397,7 +397,7 @@ app.use('/api/auth/*', async (c, next) => {
 
 const requireOrigin = async (c, next) => {
   if (!isSameOrigin(c)) {
-    return c.json({ error: 'Origin tidak diizinkan.' }, 403);
+    return c.json({ error: 'Permintaan ditolak.' }, 403);
   }
   await next();
 };
@@ -413,18 +413,18 @@ const requireAuth = async (c, next) => {
 
 const requireCsrf = async (c, next) => {
   if (!isSameOrigin(c)) {
-    return c.json({ error: 'Origin tidak diizinkan.' }, 403);
+    return c.json({ error: 'Permintaan ditolak.' }, 403);
   }
   const auth = c.get('auth');
   const headerToken = c.req.header('x-csrf-token');
   if (!headerToken || !safeEqualStrings(headerToken, auth.session.csrfToken)) {
-    return c.json({ error: 'CSRF token tidak valid atau kedaluwarsa.' }, 403);
+    return c.json({ error: 'Permintaan tidak sah atau sesi berakhir.' }, 403);
   }
   await next();
 };
 
 // --- Routes ---
-app.get('/api/health', (c) => c.json({ ok: true, framework: 'hono' }));
+app.get('/api/health', (c) => c.json({ ok: true }));
 
 app.get('/api/auth/me', requireAuth, (c) => {
   const { auth } = c.var;
@@ -680,9 +680,8 @@ app.post('/api/auth/2fa/setup', requireAuth, requireCsrf, (c) => {
 
   const label = encodeURIComponent(`MyDashboard:${auth.user.email}`);
   const otpauthUrl = `otpauth://totp/${label}?secret=${secret}&issuer=MyDashboard&algorithm=SHA1&digits=6&period=30`;
-  const previewCode = computeTotpAt(secret, Math.floor(Date.now() / 1000 / 30));
 
-  return c.json({ secret, otpauthUrl, previewCode });
+  return c.json({ secret, otpauthUrl });
 });
 
 app.post('/api/auth/2fa/enable', requireAuth, requireCsrf, async (c) => {

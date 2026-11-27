@@ -29,7 +29,6 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
   const [totpSetup, setTotpSetup] = createSignal<{
     secret: string;
     otpauthUrl: string;
-    previewCode: string;
   } | null>(null);
   const [totpCode, setTotpCode] = createSignal('');
   const [disablePassword, setDisablePassword] = createSignal('');
@@ -71,7 +70,7 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
       await logoutAllSessions(props.csrfToken);
       props.onLoggedOut();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal keluar dari semua sesi.');
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal keluar dari semua perangkat.');
     } finally {
       setBusy(false);
     }
@@ -86,7 +85,7 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
       setTotpSetup(setup);
       setTotpCode('');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal memulai setup 2FA.');
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal memulai pengaturan.');
     } finally {
       setBusy(false);
     }
@@ -101,9 +100,9 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
       props.onUserUpdated(res.user);
       setTotpSetup(null);
       setTotpCode('');
-      setStatusMsg('Autentikasi 2 Faktor (TOTP) berhasil diaktifkan.');
+      setStatusMsg('Verifikasi dua langkah berhasil diaktifkan.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Kode 2FA tidak valid.');
+      setErrorMsg(err instanceof Error ? err.message : 'Kode verifikasi tidak valid.');
     } finally {
       setBusy(false);
     }
@@ -117,9 +116,9 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
       const res = await disableTotpTwoFactor(disablePassword(), props.csrfToken);
       props.onUserUpdated(res.user);
       setDisablePassword('');
-      setStatusMsg('Autentikasi 2 Faktor dinonaktifkan.');
+      setStatusMsg('Verifikasi dua langkah dinonaktifkan.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal menonaktifkan 2FA.');
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal menonaktifkan verifikasi.');
     } finally {
       setBusy(false);
     }
@@ -139,7 +138,7 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
         <div class="modal-header">
           <div style={{ display: 'flex', 'align-items': 'center', gap: '8px' }}>
             <ShieldLockIcon size={20} />
-            <h2 class="modal-title">Keamanan &amp; Sesi Aktif</h2>
+            <h2 class="modal-title">Keamanan &amp; Sesi</h2>
           </div>
           <button
             type="button"
@@ -167,10 +166,10 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
           )}
         </Show>
 
-        {/* Section: 2FA TOTP */}
+        {/* Section: Verifikasi Dua Langkah */}
         <div class="security-section">
           <div class="section-card-head" style={{ 'margin-bottom': '8px' }}>
-            <span class="table-primary-text">Autentikasi 2 Faktor (TOTP)</span>
+            <span class="table-primary-text">Verifikasi Dua Langkah</span>
             <span
               class={`status-pill ${props.user.totpEnabled ? 'is-success' : 'is-neutral'}`}
             >
@@ -186,7 +185,7 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
                 fallback={
                   <div class="security-inline-row">
                     <p class="table-sub-text" style={{ margin: 0, flex: 1 }}>
-                      Tambahkan lapisan kode 6-digit TOTP (Google Authenticator / Authy) saat login.
+                      Tambahkan kode 6-digit dari aplikasi autentikator saat masuk ke akun.
                     </p>
                     <button
                       type="button"
@@ -194,7 +193,7 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
                       disabled={busy()}
                       onClick={handleStart2fa}
                     >
-                      Aktifkan 2FA
+                      Aktifkan
                     </button>
                   </div>
                 }
@@ -202,11 +201,8 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
                 {(setup) => (
                   <form class="modal-form" onSubmit={handleEnable2fa}>
                     <div class="referral-copy-box" style={{ 'flex-direction': 'column', 'align-items': 'flex-start' }}>
-                      <span class="table-sub-text">Kunci Secret Base32 (masukkan ke app autentikator):</span>
+                      <span class="table-sub-text">Kunci Pengaturan (masukkan ke aplikasi autentikator):</span>
                       <code>{setup().secret}</code>
-                      <span class="table-sub-text">
-                        Kode uji aktif saat ini: <strong>{setup().previewCode}</strong>
-                      </span>
                     </div>
                     <div class="domain-search-row" style={{ 'margin-bottom': 0 }}>
                       <input
@@ -231,7 +227,7 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
               <input
                 type="password"
                 class="domain-input"
-                placeholder="Konfirmasi kata sandi untuk nonaktifkan 2FA"
+                placeholder="Konfirmasi kata sandi Anda"
                 value={disablePassword()}
                 onInput={(e) => setDisablePassword(e.currentTarget.value)}
               />
@@ -245,7 +241,7 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
         {/* Section: Active Sessions */}
         <div class="security-section" style={{ 'margin-top': '14px' }}>
           <div class="section-card-head" style={{ 'margin-bottom': '8px' }}>
-            <span class="table-primary-text">Sesi Login Aktif (HttpOnly Cookie)</span>
+            <span class="table-primary-text">Perangkat &amp; Sesi Aktif</span>
             <button
               type="button"
               class="btn-link-inline"

@@ -244,9 +244,6 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
             <BrandLogoIcon size={20} />
           </span>
           <span class="login-brand-name">MyDashboard</span>
-          <span class="tag-pill" style={{ 'margin-left': 'auto' }}>
-            HttpOnly · 2FA
-          </span>
         </div>
 
         <Switch>
@@ -287,7 +284,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                   </button>
                 </div>
                 <span class="login-helper-text">
-                  Dilindungi scrypt KDF, HttpOnly cookie &amp; proteksi brute-force.
+                  Minimal 8 karakter untuk menjaga keamanan akun Anda.
                 </span>
               </label>
 
@@ -304,7 +301,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                 class="btn-primary login-submit-btn"
                 disabled={submitting()}
               >
-                <span>{submitting() ? 'Memverifikasi...' : 'Masuk'}</span>
+                <span>{submitting() ? 'Memproses...' : 'Masuk'}</span>
                 <span aria-hidden="true">→</span>
               </button>
 
@@ -383,7 +380,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                   </button>
                 </div>
                 <span class="login-helper-text">
-                  Minimal 8 karakter, hindari kata sandi umum.
+                  Minimal 8 karakter, gunakan kombinasi huruf dan angka.
                 </span>
               </label>
 
@@ -400,7 +397,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                 class="btn-primary login-submit-btn"
                 disabled={submitting()}
               >
-                <span>{submitting() ? 'Mendaftarkan...' : 'Daftar & Masuk'}</span>
+                <span>{submitting() ? 'Memproses...' : 'Daftar & Masuk'}</span>
                 <span aria-hidden="true">→</span>
               </button>
             </form>
@@ -424,17 +421,17 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
             <div style={{ display: 'flex', 'align-items': 'center', gap: '8px', 'margin-bottom': '8px' }}>
               <ShieldLockIcon size={22} />
               <h1 class="login-heading" style={{ margin: 0 }}>
-                Verifikasi 2FA.
+                Verifikasi Keamanan.
               </h1>
             </div>
 
             <form class="login-form" onSubmit={handleTwoFactorSubmit} novalidate>
               <p class="login-helper-text" style={{ margin: '0 0 4px', 'font-size': '13px' }}>
-                Masukkan kode 6-digit dari aplikasi autentikator Anda untuk menyelesaikan login.
+                Masukkan kode 6-digit dari aplikasi autentikator Anda untuk melanjutkan.
               </p>
 
               <label class="form-field">
-                <span>Kode Autentikator (TOTP)</span>
+                <span>Kode Verifikasi</span>
                 <input
                   type="text"
                   inputmode="numeric"
@@ -460,7 +457,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                 class="btn-primary login-submit-btn"
                 disabled={submitting()}
               >
-                <span>{submitting() ? 'Memverifikasi...' : 'Verifikasi & Masuk'}</span>
+                <span>{submitting() ? 'Memproses...' : 'Verifikasi & Masuk'}</span>
                 <span aria-hidden="true">→</span>
               </button>
 
