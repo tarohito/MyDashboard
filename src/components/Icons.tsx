@@ -672,3 +672,18 @@ export const CheckIcon: Component<IconProps> = (props) => (
     <path d="M5 12.5l4.5 4.5L19 7.5" />
   </svg>
 );
+
+export const MoreVerticalIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 16}
+    height={props.size ?? 16}
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="5.5" r="1.6" />
+    <circle cx="12" cy="12" r="1.6" />
+    <circle cx="12" cy="18.5" r="1.6" />
+  </svg>
+);

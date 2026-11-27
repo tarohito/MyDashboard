@@ -1,10 +1,12 @@
-import { Show, createSignal, onCleanup, onMount, type Component } from 'solid-js';
+import { For, Show, createMemo, createSignal, onCleanup, onMount, type Component } from 'solid-js';
 import {
   BellIcon,
   BillingCardIcon,
   BrandLogoIcon,
   CoinIcon,
   LogoutIcon,
+  MoreVerticalIcon,
+  OrdersIcon,
   ShieldLockIcon,
   UserIcon,
 } from './Icons';
@@ -17,14 +19,55 @@ interface TopBarProps {
   onLogout: () => void;
 }
 
+interface NotificationItem {
+  id: string;
+  title: string;
+  description: string;
+  actionLabel: string;
+  unread: boolean;
+}
+
 export const TopBar: Component<TopBarProps> = (props) => {
-  const [unreadCount, setUnreadCount] = createSignal(1);
+  const [notifications, setNotifications] = createSignal<NotificationItem[]>([
+    {
+      id: 'notif-1',
+      title: 'Orderan baru masuk (ORD-104)',
+      description:
+        'Andi Pratama memesan pembuatan Website Company Profile + SEO dengan target selesai 04 Des 2026.',
+      actionLabel: 'Lihat Orderan',
+      unread: true,
+    },
+  ]);
+
   const [openMenu, setOpenMenu] = createSignal<'notif' | 'profile' | null>(null);
+  const [openCardMenuId, setOpenCardMenuId] = createSignal<string | null>(null);
 
   let dropdownAreaRef: HTMLDivElement | undefined;
 
+  const unreadCount = createMemo(
+    () => notifications().filter((n) => n.unread).length,
+  );
+
   const toggleMenu = (target: 'notif' | 'profile') => {
+    setOpenCardMenuId(null);
     setOpenMenu((prev) => (prev === target ? null : target));
+  };
+
+  const markAllRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+    setOpenCardMenuId(null);
+  };
+
+  const markOneRead = (id: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, unread: false } : n)),
+    );
+    setOpenCardMenuId(null);
+  };
+
+  const dismissOne = (id: string) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+    setOpenCardMenuId(null);
   };
 
   onMount(() => {
@@ -33,12 +76,14 @@ export const TopBar: Component<TopBarProps> = (props) => {
       const target = e.target as Node | null;
       if (dropdownAreaRef && target && !dropdownAreaRef.contains(target)) {
         setOpenMenu(null);
+        setOpenCardMenuId(null);
       }
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && openMenu()) {
         setOpenMenu(null);
+        setOpenCardMenuId(null);
       }
     };
 
@@ -82,7 +127,7 @@ export const TopBar: Component<TopBarProps> = (props) => {
       <div class="topbar-right" ref={dropdownAreaRef}>
         <button
           type="button"
-          class="topbar-icon-btn"
+          class={`topbar-icon-btn ${openMenu() === 'notif' ? 'is-active' : ''}`}
           aria-label="Notifikasi"
           aria-expanded={openMenu() === 'notif'}
           onClick={() => toggleMenu('notif')}
@@ -95,7 +140,7 @@ export const TopBar: Component<TopBarProps> = (props) => {
 
         <button
           type="button"
-          class="topbar-icon-btn"
+          class={`topbar-icon-btn ${openMenu() === 'profile' ? 'is-active' : ''}`}
           aria-label="Profil akun"
           aria-expanded={openMenu() === 'profile'}
           onClick={() => toggleMenu('profile')}
@@ -104,23 +149,95 @@ export const TopBar: Component<TopBarProps> = (props) => {
         </button>
 
         <Show when={openMenu() === 'notif'}>
-          <div class="topbar-dropdown" role="dialog" aria-label="Daftar notifikasi">
-            <div class="topbar-dropdown-header">
-              <span>Notifikasi</span>
+          <div class="topbar-dropdown notif-dropdown" role="dialog" aria-label="Notifikasi">
+            <div class="notif-dropdown-header">
+              <span class="notif-dropdown-title">Notifikasi</span>
               <Show when={unreadCount() > 0}>
                 <button
                   type="button"
                   class="topbar-dropdown-clear"
-                  onClick={() => setUnreadCount(0)}
+                  onClick={markAllRead}
                 >
-                  Tandai dibaca
+                  Tandai semua sudah dibaca
                 </button>
               </Show>
             </div>
-            <div class="notif-item">
-              <div class="notif-item-title">Orderan baru masuk (ORD-104)</div>
-              <div>Andi Pratama memesan pembuatan website Company Profile + SEO.</div>
-            </div>
+
+            <Show
+              when={notifications().length > 0}
+              fallback={
+                <div class="notif-card notif-empty">
+                  <span>Semua notifikasi sudah ditangani.</span>
+                </div>
+              }
+            >
+              <div class="notif-card-list">
+                <For each={notifications()}>
+                  {(item) => (
+                    <div class="notif-card">
+                      <div class="notif-card-icon">
+                        <OrdersIcon size={18} />
+                      </div>
+
+                      <div class="notif-card-body">
+                        <div class="notif-card-title-row">
+                          <Show when={item.unread}>
+                            <span class="notif-unread-dot" aria-label="Belum dibaca" />
+                          </Show>
+                          <span class="notif-card-title">{item.title}</span>
+                        </div>
+                        <p class="notif-card-desc">{item.description}</p>
+                        <button
+                          type="button"
+                          class="notif-card-cta"
+                          onClick={() => {
+                            markOneRead(item.id);
+                            setOpenMenu(null);
+                            props.onQuickOrders();
+                          }}
+                        >
+                          {item.actionLabel}
+                        </button>
+                      </div>
+
+                      <div class="notif-card-menu-wrap">
+                        <button
+                          type="button"
+                          class="notif-more-btn"
+                          aria-label="Opsi notifikasi"
+                          onClick={() =>
+                            setOpenCardMenuId((prev) => (prev === item.id ? null : item.id))
+                          }
+                        >
+                          <MoreVerticalIcon size={16} />
+                        </button>
+
+                        <Show when={openCardMenuId() === item.id}>
+                          <div class="notif-card-popover">
+                            <Show when={item.unread}>
+                              <button
+                                type="button"
+                                class="dropdown-action-btn"
+                                onClick={() => markOneRead(item.id)}
+                              >
+                                Tandai dibaca
+                              </button>
+                            </Show>
+                            <button
+                              type="button"
+                              class="dropdown-action-btn is-danger"
+                              onClick={() => dismissOne(item.id)}
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                        </Show>
+                      </div>
+                    </div>
+                  )}
+                </For>
+              </div>
+            </Show>
           </div>
         </Show>
 
