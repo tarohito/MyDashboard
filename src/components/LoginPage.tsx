@@ -14,8 +14,8 @@ interface LoginPageProps {
 export const LoginPage: Component<LoginPageProps> = (props) => {
   const [mode, setMode] = createSignal<'login' | 'register' | '2fa'>('login');
   const [name, setName] = createSignal('');
-  const [email, setEmail] = createSignal('admin@mydashboard.id');
-  const [password, setPassword] = createSignal('Studio#2026!Secure');
+  const [email, setEmail] = createSignal('');
+  const [password, setPassword] = createSignal('');
   const [showPassword, setShowPassword] = createSignal(false);
 
   const [challengeToken, setChallengeToken] = createSignal('');
@@ -248,15 +248,15 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
 
         <Switch>
           <Match when={mode() === 'login'}>
-            <h1 class="login-heading">Masuk ke Dasbor.</h1>
+            <h1 class="login-heading">Masuk ke akun Anda</h1>
 
             <form class="login-form" onSubmit={handleLoginSubmit} novalidate>
               <label class="form-field">
-                <span>Alamat email</span>
+                <span>Email</span>
                 <input
                   type="email"
                   class="domain-input login-input"
-                  placeholder="admin@mydashboard.id"
+                  placeholder="nama@email.com"
                   autocomplete="email"
                   value={email()}
                   onInput={(e) => setEmail(e.currentTarget.value)}
@@ -283,9 +283,6 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                     {showPassword() ? <EyeOffIcon size={17} /> : <EyeIcon size={17} />}
                   </button>
                 </div>
-                <span class="login-helper-text">
-                  Minimal 8 karakter untuk menjaga keamanan akun Anda.
-                </span>
               </label>
 
               <Show when={errorMsg()}>
@@ -302,7 +299,6 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                 disabled={submitting()}
               >
                 <span>{submitting() ? 'Memproses...' : 'Masuk'}</span>
-                <span aria-hidden="true">→</span>
               </button>
 
               <button
@@ -311,7 +307,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                 disabled={submitting()}
                 onClick={handleDemoLogin}
               >
-                Masuk Cepat (Akun Demo)
+                Masuk dengan Akun Demo
               </button>
             </form>
 
@@ -326,21 +322,21 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                   setMode('register');
                 }}
               >
-                Daftar akun baru
+                Daftar
               </button>
             </p>
           </Match>
 
           <Match when={mode() === 'register'}>
-            <h1 class="login-heading">Buat Akun Baru.</h1>
+            <h1 class="login-heading">Buat akun baru</h1>
 
             <form class="login-form" onSubmit={handleRegisterSubmit} novalidate>
               <label class="form-field">
-                <span>Nama lengkap / Studio</span>
+                <span>Nama lengkap</span>
                 <input
                   type="text"
                   class="domain-input login-input"
-                  placeholder="Contoh: Studio Tarohito"
+                  placeholder="Masukkan nama lengkap"
                   autocomplete="name"
                   value={name()}
                   onInput={(e) => setName(e.currentTarget.value)}
@@ -348,11 +344,11 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
               </label>
 
               <label class="form-field">
-                <span>Alamat email</span>
+                <span>Email</span>
                 <input
                   type="email"
                   class="domain-input login-input"
-                  placeholder="nama@domain.id"
+                  placeholder="nama@email.com"
                   autocomplete="email"
                   value={email()}
                   onInput={(e) => setEmail(e.currentTarget.value)}
@@ -380,7 +376,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                   </button>
                 </div>
                 <span class="login-helper-text">
-                  Minimal 8 karakter, gunakan kombinasi huruf dan angka.
+                  Minimal 8 karakter.
                 </span>
               </label>
 
@@ -397,8 +393,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                 class="btn-primary login-submit-btn"
                 disabled={submitting()}
               >
-                <span>{submitting() ? 'Memproses...' : 'Daftar & Masuk'}</span>
-                <span aria-hidden="true">→</span>
+                <span>{submitting() ? 'Memproses...' : 'Daftar'}</span>
               </button>
             </form>
 
@@ -412,7 +407,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                   setMode('login');
                 }}
               >
-                Kembali ke Login
+                Masuk
               </button>
             </p>
           </Match>
@@ -421,17 +416,17 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
             <div style={{ display: 'flex', 'align-items': 'center', gap: '8px', 'margin-bottom': '8px' }}>
               <ShieldLockIcon size={22} />
               <h1 class="login-heading" style={{ margin: 0 }}>
-                Verifikasi Keamanan.
+                Verifikasi dua langkah
               </h1>
             </div>
 
             <form class="login-form" onSubmit={handleTwoFactorSubmit} novalidate>
               <p class="login-helper-text" style={{ margin: '0 0 4px', 'font-size': '13px' }}>
-                Masukkan kode 6-digit dari aplikasi autentikator Anda untuk melanjutkan.
+                Masukkan 6 digit kode verifikasi dari aplikasi autentikator Anda.
               </p>
 
               <label class="form-field">
-                <span>Kode Verifikasi</span>
+                <span>Kode verifikasi</span>
                 <input
                   type="text"
                   inputmode="numeric"
@@ -457,8 +452,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                 class="btn-primary login-submit-btn"
                 disabled={submitting()}
               >
-                <span>{submitting() ? 'Memproses...' : 'Verifikasi & Masuk'}</span>
-                <span aria-hidden="true">→</span>
+                <span>{submitting() ? 'Memproses...' : 'Konfirmasi'}</span>
               </button>
 
               <button
@@ -469,7 +463,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                   setMode('login');
                 }}
               >
-                ← Kembali
+                Kembali
               </button>
             </form>
           </Match>
