@@ -409,7 +409,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
-          <Show when={props.activeNav === 'dashboard' || props.activeNav === 'posts'}>
+          <Show when={props.activeNav === 'posts'}>
             <button type="button" class="btn-primary" onClick={openNewPostModal}>
               <PlusIcon size={16} />
               <span>New post</span>
@@ -451,14 +451,10 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               aria-label="Ringkasan publikasi blog"
               class="relative overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]"
             >
-              {/* Soft right-side lavender/violet gradient wash */}
+              {/* Smooth right-to-left linear gradient wash */}
               <div
                 aria-hidden="true"
-                class="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#e8e3ff]/80 dark:to-[#673de6]/20"
-              />
-              <div
-                aria-hidden="true"
-                class="pointer-events-none absolute -top-24 right-0 w-[440px] h-[280px] rounded-full bg-[#cfc5ff]/45 dark:bg-[#825ef6]/20 blur-3xl"
+                class="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#dfd8ff]/85 via-[#f1edff]/40 to-transparent dark:from-[#673de6]/25 dark:via-[#673de6]/8 dark:to-transparent"
               />
 
               <div class="relative flex flex-col md:flex-row items-stretch justify-between gap-6 px-6 py-6 sm:px-8 sm:py-7 min-h-[196px]">
