@@ -171,7 +171,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
             type="button"
             class="w-8 h-8 rounded-[var(--radius-compact)] text-[var(--text-secondary)] inline-flex items-center justify-center transition-colors hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]"
             aria-label="Kembali ke daftar posts"
-            title="Kembali ke Posts"
+            data-tooltip="Kembali ke Posts"
             onClick={props.onCancel}
           >
             <svg
@@ -231,7 +231,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                 : 'bg-[var(--surface-card)] text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)]'
             }`}
             aria-label={sidebarOpen() ? 'Sembunyikan panel kanan' : 'Tampilkan panel kanan'}
-            title={sidebarOpen() ? 'Sembunyikan panel kanan' : 'Tampilkan panel kanan'}
+            data-tooltip={sidebarOpen() ? 'Sembunyikan panel kanan' : 'Tampilkan panel kanan'}
             onClick={() => setSidebarOpen((v) => !v)}
           >
             <DockPanelIcon size={17} />

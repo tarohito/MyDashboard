@@ -545,7 +545,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                               class={`w-2 h-2 rounded-full shrink-0 ${
                                 post.access === 'Paid' ? 'bg-green-500' : 'bg-amber-500'
                               }`}
-                              title={post.access}
+                              data-tooltip={post.access}
                             />
                             <strong class="text-[13.5px] font-semibold text-[var(--text-primary)] truncate">
                               {post.title}
@@ -763,7 +763,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                             class={`w-2 h-2 rounded-full shrink-0 ${
                               post.access === 'Paid' ? 'bg-green-500' : 'bg-amber-500'
                             }`}
-                            title={post.access}
+                            data-tooltip={post.access}
                           />
                           <h3 class="text-[14.5px] font-semibold text-[var(--text-primary)]">
                             {post.title}
@@ -805,7 +805,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                         <button
                           type="button"
                           class={iconBtnClass}
-                          title="Edit post"
+                          data-tooltip="Edit post"
                           aria-label="Edit post"
                           onClick={() => openEditPostModal(post)}
                         >
@@ -814,7 +814,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                         <button
                           type="button"
                           class={dangerIconBtnClass}
-                          title="Hapus post"
+                          data-tooltip="Hapus post"
                           aria-label="Hapus post"
                           onClick={() => props.store.deletePost(post.id)}
                         >
@@ -867,7 +867,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                         <button
                           type="button"
                           class={iconBtnClass}
-                          title="Edit halaman"
+                          data-tooltip="Edit halaman"
                           aria-label="Edit halaman"
                           onClick={() => openEditPageModal(page)}
                         >
@@ -876,7 +876,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                         <button
                           type="button"
                           class={dangerIconBtnClass}
-                          title="Hapus halaman"
+                          data-tooltip="Hapus halaman"
                           aria-label="Hapus halaman"
                           onClick={() => props.store.deletePage(page.id)}
                         >
@@ -938,7 +938,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                       <button
                         type="button"
                         class={dangerIconBtnClass}
-                        title="Hapus tag"
+                        data-tooltip="Hapus tag"
                         aria-label="Hapus tag"
                         onClick={() => props.store.deleteTag(tag.id)}
                       >
@@ -1034,7 +1034,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                           <button
                             type="button"
                             class={dangerIconBtnClass}
-                            title="Hapus member"
+                            data-tooltip="Hapus member"
                             aria-label="Hapus member"
                             onClick={() => props.store.deleteMember(member.id)}
                           >
@@ -1099,7 +1099,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                           <button
                             type="button"
                             class={dangerIconBtnClass}
-                            title="Hapus offer"
+                            data-tooltip="Hapus offer"
                             aria-label="Hapus offer"
                             onClick={() => props.store.deleteOffer(offer.id)}
                           >

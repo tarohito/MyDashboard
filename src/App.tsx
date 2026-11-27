@@ -7,6 +7,7 @@ import {
   type PostsSubId,
 } from './components/Sidebar';
 import { DashboardContent } from './components/DashboardContent';
+import { GlobalTooltipHost } from './components/GlobalTooltipHost';
 import { MenuIcon } from './components/Icons';
 import { LoginPage } from './components/LoginPage';
 import { SecurityModal } from './components/SecurityModal';
@@ -159,6 +160,8 @@ function App() {
                 }}
               />
             </Show>
+
+            <GlobalTooltipHost />
           </div>
         )}
       </Show>

@@ -296,7 +296,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={`${btnClass(isActive('bold'))} font-bold`}
-          title="Tebal (Ctrl+B)"
+          data-tooltip="Tebal (Ctrl+B)"
           onClick={() => editor()?.chain().focus().toggleBold().run()}
         >
           B
@@ -304,7 +304,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={`${btnClass(isActive('italic'))} italic font-serif`}
-          title="Miring (Ctrl+I)"
+          data-tooltip="Miring (Ctrl+I)"
           onClick={() => editor()?.chain().focus().toggleItalic().run()}
         >
           I
@@ -312,7 +312,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={`${btnClass(isActive('underline'))} underline`}
-          title="Garis bawah (Ctrl+U)"
+          data-tooltip="Garis bawah (Ctrl+U)"
           onClick={() => editor()?.chain().focus().toggleUnderline().run()}
         >
           U
@@ -320,7 +320,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={`${btnClass(isActive('strike'))} line-through`}
-          title="Coret"
+          data-tooltip="Coret"
           onClick={() => editor()?.chain().focus().toggleStrike().run()}
         >
           S
@@ -328,7 +328,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={`${btnClass(isActive('code'))} font-mono text-xs`}
-          title="Kode inline"
+          data-tooltip="Kode inline"
           onClick={() => editor()?.chain().focus().toggleCode().run()}
         >
           &lt;/&gt;
@@ -339,7 +339,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={btnClass(isActive('heading', { level: 1 }))}
-          title="Heading 1"
+          data-tooltip="Heading 1"
           onClick={() => editor()?.chain().focus().toggleHeading({ level: 1 }).run()}
         >
           H1
@@ -347,7 +347,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={btnClass(isActive('heading', { level: 2 }))}
-          title="Heading 2"
+          data-tooltip="Heading 2"
           onClick={() => editor()?.chain().focus().toggleHeading({ level: 2 }).run()}
         >
           H2
@@ -355,7 +355,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={btnClass(isActive('heading', { level: 3 }))}
-          title="Heading 3"
+          data-tooltip="Heading 3"
           onClick={() => editor()?.chain().focus().toggleHeading({ level: 3 }).run()}
         >
           H3
@@ -366,7 +366,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={btnClass(isActive('bulletList'))}
-          title="Daftar poin"
+          data-tooltip="Daftar poin"
           onClick={() => editor()?.chain().focus().toggleBulletList().run()}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
@@ -381,7 +381,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={btnClass(isActive('orderedList'))}
-          title="Daftar bernomor"
+          data-tooltip="Daftar bernomor"
           onClick={() => editor()?.chain().focus().toggleOrderedList().run()}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
@@ -396,7 +396,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={btnClass(isActive('blockquote'))}
-          title="Kutipan"
+          data-tooltip="Kutipan"
           onClick={() => editor()?.chain().focus().toggleBlockquote().run()}
         >
           &ldquo;&rdquo;
@@ -404,7 +404,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={btnClass(isActive('codeBlock'))}
-          title="Blok kode"
+          data-tooltip="Blok kode"
           onClick={() => editor()?.chain().focus().toggleCodeBlock().run()}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
@@ -416,7 +416,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={btnClass(false)}
-          title="Sisipkan gambar"
+          data-tooltip="Sisipkan gambar"
           onClick={() => imageInputRef?.click()}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
@@ -428,7 +428,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={btnClass(isActive('link'))}
-          title="Sisipkan tautan"
+          data-tooltip="Sisipkan tautan"
           onClick={() => {
             const currentHref = editor()?.getAttributes('link').href ?? '';
             setLinkUrl(currentHref);
@@ -446,7 +446,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={btnClass(isActive('textAlign', { textAlign: 'left' }))}
-          title="Rata kiri"
+          data-tooltip="Rata kiri"
           onClick={() => editor()?.chain().focus().setTextAlign('left').run()}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
@@ -458,7 +458,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={btnClass(isActive('textAlign', { textAlign: 'center' }))}
-          title="Rata tengah"
+          data-tooltip="Rata tengah"
           onClick={() => editor()?.chain().focus().setTextAlign('center').run()}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
@@ -470,7 +470,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={btnClass(isActive('textAlign', { textAlign: 'right' }))}
-          title="Rata kanan"
+          data-tooltip="Rata kanan"
           onClick={() => editor()?.chain().focus().setTextAlign('right').run()}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
@@ -485,7 +485,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={`${btnClass(false)} disabled:opacity-40`}
-          title="Urungkan (Ctrl+Z)"
+          data-tooltip="Urungkan (Ctrl+Z)"
           disabled={!canUndo()}
           onClick={() => editor()?.chain().focus().undo().run()}
         >
@@ -497,7 +497,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={`${btnClass(false)} disabled:opacity-40`}
-          title="Ulangi (Ctrl+Shift+Z)"
+          data-tooltip="Ulangi (Ctrl+Shift+Z)"
           disabled={!canRedo()}
           onClick={() => editor()?.chain().focus().redo().run()}
         >

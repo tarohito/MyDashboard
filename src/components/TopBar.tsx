@@ -313,7 +313,7 @@ export const TopBar: Component<TopBarProps> = (props) => {
                   role="radio"
                   aria-checked={props.theme === 'light'}
                   aria-label="Tema terang"
-                  title="Terang"
+                  data-tooltip="Terang"
                   class={`w-7 h-[26px] p-0 border-0 rounded-full inline-flex items-center justify-center transition-all duration-150 ${
                     props.theme === 'light'
                       ? 'bg-[var(--surface-white)] dark:bg-[#252b3b] text-[var(--text-primary)] dark:text-slate-50 shadow-xs'
@@ -328,7 +328,7 @@ export const TopBar: Component<TopBarProps> = (props) => {
                   role="radio"
                   aria-checked={props.theme === 'dark'}
                   aria-label="Tema gelap"
-                  title="Gelap"
+                  data-tooltip="Gelap"
                   class={`w-7 h-[26px] p-0 border-0 rounded-full inline-flex items-center justify-center transition-all duration-150 ${
                     props.theme === 'dark'
                       ? 'bg-[var(--surface-white)] dark:bg-[#252b3b] text-[var(--text-primary)] dark:text-slate-50 shadow-xs'
@@ -343,7 +343,7 @@ export const TopBar: Component<TopBarProps> = (props) => {
                   role="radio"
                   aria-checked={props.theme === 'system'}
                   aria-label="Ikuti tema sistem"
-                  title="Sistem"
+                  data-tooltip="Sistem"
                   class={`w-7 h-[26px] p-0 border-0 rounded-full inline-flex items-center justify-center transition-all duration-150 ${
                     props.theme === 'system'
                       ? 'bg-[var(--surface-white)] dark:bg-[#252b3b] text-[var(--text-primary)] dark:text-slate-50 shadow-xs'
