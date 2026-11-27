@@ -2399,29 +2399,41 @@ td .select-dropdown-wrap {
   color: var(--brand-primary);
 }
 
-@media (max-width: 1024px) {
+@media (min-width: 641px) and (max-width: 1024px) {
   .login-masonry {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    inset: 0 18px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
   }
 
-  .masonry-col-3,
   .masonry-col-4 {
     display: none;
   }
 }
 
 @media (max-width: 640px) {
-  .login-masonry {
-    grid-template-columns: 1fr;
-    opacity: 0.45;
+  .login-page {
+    padding: 0;
+    background-color: var(--surface-white);
+    align-items: stretch;
+    justify-content: flex-start;
   }
 
-  .masonry-col-2 {
+  .login-masonry,
+  .login-vignette {
     display: none;
   }
 
   .login-card {
-    padding: 20px;
+    max-width: none;
+    width: 100%;
+    min-height: 100dvh;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 32px 20px 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
 }
