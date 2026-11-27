@@ -240,17 +240,17 @@ const DEFAULT_OFFERS: OfferItem[] = [
     id: 'off-1',
     name: 'Promo Akhir Tahun Tahunan',
     code: 'YEAREND30',
-    discount: '30% off',
-    tier: 'Annual Paid',
+    discount: 'Diskon 30%',
+    tier: 'Tahunan Berbayar',
     redemptions: 184,
     active: true,
   },
   {
     id: 'off-2',
-    name: 'Uji Coba Member Baru 14 Hari',
+    name: 'Uji Coba Anggota Baru 14 Hari',
     code: 'WELCOME14',
     discount: '14 hari gratis',
-    tier: 'Monthly Paid',
+    tier: 'Bulanan Berbayar',
     redemptions: 412,
     active: true,
   },
@@ -258,8 +258,8 @@ const DEFAULT_OFFERS: OfferItem[] = [
     id: 'off-3',
     name: 'Diskon Komunitas Pendidikan',
     code: 'EDU50',
-    discount: '50% off',
-    tier: 'Annual Paid',
+    discount: 'Diskon 50%',
+    tier: 'Tahunan Berbayar',
     redemptions: 67,
     active: false,
   },
@@ -277,7 +277,7 @@ function loadInitial<T>(key: string, fallback: T[]): T[] {
 }
 
 export function formatCount(value: number): string {
-  return new Intl.NumberFormat('en-US').format(value);
+  return new Intl.NumberFormat('id-ID').format(value);
 }
 
 export function createDashboardStore() {

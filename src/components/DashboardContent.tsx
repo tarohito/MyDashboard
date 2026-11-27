@@ -42,35 +42,35 @@ interface DashboardContentProps {
 }
 
 const NAV_TITLES: Record<NavSectionId, string> = {
-  dashboard: 'Dashboard',
-  'view-site': 'View site',
-  posts: 'Posts',
-  pages: 'Pages',
-  tags: 'Tags',
-  members: 'Members',
-  offers: 'Offers',
-  'ghost-pro': 'Ghost(Pro)',
+  dashboard: 'Dasbor',
+  'view-site': 'Lihat Situs',
+  posts: 'Postingan',
+  pages: 'Halaman',
+  tags: 'Kategori',
+  members: 'Anggota',
+  offers: 'Promo',
+  'ghost-pro': 'Paket Pro',
 };
 
 const NAV_SUBTITLES: Record<NavSectionId, string> = {
-  dashboard: 'Ringkasan publikasi, pertumbuhan member, dan performa konten terbaru.',
+  dashboard: 'Ringkasan publikasi, pertumbuhan anggota, dan performa konten terbaru.',
   'view-site': 'Pratinjau langsung tampilan halaman publik situs Anda.',
-  posts: 'Kelola draft, jadwal tayang, publikasi bebas, konten berbayar, dan newsletter.',
-  pages: 'Kelola halaman statis seperti Tentang, Membership, dan Kebijakan.',
+  posts: 'Kelola draf, jadwal terbit, postingan gratis, konten berbayar, dan buletin.',
+  pages: 'Kelola halaman statis seperti Tentang, Keanggotaan, dan Kebijakan.',
   tags: 'Organisasi topik konten dan pengelompokan artikel publikasi.',
-  members: 'Pantau pelanggan newsletter, tingkat keterbukaan email, dan tier member.',
-  offers: 'Atur kode promo, diskon paket tahunan, dan uji coba gratis member.',
-  'ghost-pro': 'Status paket langganan publikasi, kuota member, dan preferensi antarmuka.',
+  members: 'Pantau pelanggan buletin, rasio buka email, dan paket anggota.',
+  offers: 'Atur kode promo, diskon paket tahunan, dan uji coba gratis anggota.',
+  'ghost-pro': 'Status paket langganan publikasi, kuota anggota, dan preferensi antarmuka.',
 };
 
 const POSTS_SUB_LABELS: Record<PostsSubId, string> = {
-  all: 'All posts',
-  drafts: 'Drafts',
-  scheduled: 'Scheduled',
-  published: 'Published',
-  free: 'Free posts',
-  paid: 'Paid posts',
-  newsletters: 'Newsletters',
+  all: 'Semua Postingan',
+  drafts: 'Draf',
+  scheduled: 'Dijadwalkan',
+  published: 'Terbit',
+  free: 'Postingan Gratis',
+  paid: 'Postingan Berbayar',
+  newsletters: 'Buletin',
 };
 
 const POST_STATUS_OPTIONS: {
@@ -78,9 +78,9 @@ const POST_STATUS_OPTIONS: {
   label: string;
   tone: 'success' | 'brand' | 'neutral';
 }[] = [
-  { value: 'Published', label: 'Published', tone: 'success' },
-  { value: 'Scheduled', label: 'Scheduled', tone: 'brand' },
-  { value: 'Draft', label: 'Draft', tone: 'neutral' },
+  { value: 'Published', label: 'Terbit', tone: 'success' },
+  { value: 'Scheduled', label: 'Dijadwalkan', tone: 'brand' },
+  { value: 'Draft', label: 'Draf', tone: 'neutral' },
 ];
 
 const PAGE_STATUS_OPTIONS: {
@@ -88,8 +88,8 @@ const PAGE_STATUS_OPTIONS: {
   label: string;
   tone: 'success' | 'neutral';
 }[] = [
-  { value: 'Published', label: 'Published', tone: 'success' },
-  { value: 'Draft', label: 'Draft', tone: 'neutral' },
+  { value: 'Published', label: 'Terbit', tone: 'success' },
+  { value: 'Draft', label: 'Draf', tone: 'neutral' },
 ];
 
 const MEMBER_TIER_OPTIONS: {
@@ -97,10 +97,22 @@ const MEMBER_TIER_OPTIONS: {
   label: string;
   tone: 'neutral' | 'success' | 'brand';
 }[] = [
-  { value: 'Free', label: 'Free', tone: 'neutral' },
-  { value: 'Paid', label: 'Paid', tone: 'success' },
-  { value: 'Complimentary', label: 'Complimentary', tone: 'brand' },
+  { value: 'Free', label: 'Gratis', tone: 'neutral' },
+  { value: 'Paid', label: 'Berbayar', tone: 'success' },
+  { value: 'Complimentary', label: 'Khusus', tone: 'brand' },
 ];
+
+function postStatusLabel(status: PostStatus): string {
+  if (status === 'Published') return 'Terbit';
+  if (status === 'Scheduled') return 'Dijadwalkan';
+  return 'Draf';
+}
+
+function memberTierLabel(tier: MemberTier): string {
+  if (tier === 'Paid') return 'Berbayar';
+  if (tier === 'Complimentary') return 'Khusus';
+  return 'Gratis';
+}
 
 function badgeToneClass(tone: 'success' | 'brand' | 'neutral'): string {
   if (tone === 'success') {
@@ -412,38 +424,38 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           <Show when={props.activeNav === 'posts'}>
             <button type="button" class="btn-primary" onClick={openNewPostModal}>
               <PlusIcon size={16} />
-              <span>New post</span>
+              <span>Tulis Postingan</span>
             </button>
           </Show>
           <Show when={props.activeNav === 'pages'}>
             <button type="button" class="btn-primary" onClick={openNewPageModal}>
               <PlusIcon size={16} />
-              <span>New page</span>
+              <span>Buat Halaman</span>
             </button>
           </Show>
           <Show when={props.activeNav === 'tags'}>
             <button type="button" class="btn-primary" onClick={() => setTagModalOpen(true)}>
               <PlusIcon size={16} />
-              <span>New tag</span>
+              <span>Tambah Kategori</span>
             </button>
           </Show>
           <Show when={props.activeNav === 'members'}>
             <button type="button" class="btn-primary" onClick={() => setMemberModalOpen(true)}>
               <PlusIcon size={16} />
-              <span>New member</span>
+              <span>Tambah Anggota</span>
             </button>
           </Show>
           <Show when={props.activeNav === 'offers'}>
             <button type="button" class="btn-primary" onClick={() => setOfferModalOpen(true)}>
               <PlusIcon size={16} />
-              <span>New offer</span>
+              <span>Buat Promo</span>
             </button>
           </Show>
         </div>
       </div>
 
       <Switch>
-        {/* 1. DASHBOARD */}
+        {/* 1. DASBOR */}
         <Match when={props.activeNav === 'dashboard'}>
           <div class="space-y-5">
             {/* Editorial Blog Hero Banner */}
@@ -464,7 +476,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     Tulis &amp; publikasikan artikel berikutnya
                   </h2>
                   <p class="text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
-                    Kelola draf tulisan, kirim newsletter ke pembaca setia, dan pantau performa blog Anda di satu tempat.
+                    Kelola draf tulisan, kirim buletin ke pembaca setia, dan pantau performa blog Anda di satu tempat.
                   </p>
                   <div class="flex flex-wrap items-center gap-2.5 pt-1">
                     <button
@@ -480,7 +492,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                       class="subview-back-btn"
                       onClick={() => props.onSelectPostsSub('all')}
                     >
-                      Kelola posts
+                      Kelola postingan
                     </button>
                   </div>
                 </div>
@@ -498,7 +510,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   {/* Back Posts preview card */}
                   <div class="absolute left-7 right-0 -bottom-7 rounded-t-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-md p-4 space-y-2.5">
                     <div class="text-[12.5px] font-semibold text-[var(--text-primary)]">
-                      Posts
+                      Postingan
                     </div>
 
                     {/* Row 1 */}
@@ -512,12 +524,12 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                             Editorial &rsquo;26
                           </div>
                           <div class="text-[10px] text-[var(--text-muted)]">
-                            Published today
+                            Terbit hari ini
                           </div>
                         </div>
                       </div>
                       <div class="text-right shrink-0 pl-2 border-l border-[var(--border-subtle)]">
-                        <div class="text-[9.5px] text-[var(--text-muted)]">Open rate</div>
+                        <div class="text-[9.5px] text-[var(--text-muted)]">Rasio buka</div>
                         <div class="text-[11.5px] font-bold text-[var(--text-primary)]">68%</div>
                       </div>
                     </div>
@@ -585,7 +597,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   <MembersIcon size={22} />
                 </span>
                 <div class="flex flex-col gap-1 min-w-0">
-                  <span class="text-xs font-medium text-[var(--text-muted)]">Total Members</span>
+                  <span class="text-xs font-medium text-[var(--text-muted)]">Total Anggota</span>
                   <strong class="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
                     {formatCount(props.store.totalMemberCount())}
                   </strong>
@@ -602,12 +614,12 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   <PostsIcon size={22} />
                 </span>
                 <div class="flex flex-col gap-1 min-w-0">
-                  <span class="text-xs font-medium text-[var(--text-muted)]">Published Posts</span>
+                  <span class="text-xs font-medium text-[var(--text-muted)]">Postingan Terbit</span>
                   <strong class="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
                     {publishedPosts().length}
                   </strong>
                   <span class="text-xs text-[var(--text-secondary)]">
-                    {draftPostsCount()} draft · {scheduledPostsCount()} scheduled
+                    {draftPostsCount()} draf · {scheduledPostsCount()} terjadwal
                   </span>
                 </div>
               </button>
@@ -638,7 +650,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   <PercentIcon size={22} />
                 </span>
                 <div class="flex flex-col gap-1 min-w-0">
-                  <span class="text-xs font-medium text-[var(--text-muted)]">Active Offers</span>
+                  <span class="text-xs font-medium text-[var(--text-muted)]">Promo Aktif</span>
                   <strong class="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
                     {activeOffersCount()}
                   </strong>
@@ -690,7 +702,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                                     : 'neutral',
                               )}`}
                             >
-                              {post.status}
+                              {postStatusLabel(post.status)}
                             </span>
                             <span>•</span>
                             <span>{post.updatedAt}</span>
@@ -702,17 +714,17 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 </div>
               </section>
 
-              <section class={`${cardSurfaceClass} space-y-4`} aria-label="Member terbaru">
+              <section class={`${cardSurfaceClass} space-y-4`} aria-label="Aktivitas anggota">
                 <div class="flex items-center justify-between gap-3">
                   <h2 class="text-[15.5px] font-semibold text-[var(--text-primary)]">
-                    Aktivitas Member
+                    Aktivitas Anggota
                   </h2>
                   <button
                     type="button"
                     class={textLinkBtnClass}
                     onClick={() => props.onSelectNav('members')}
                   >
-                    Kelola member
+                    Kelola anggota
                   </button>
                 </div>
 
@@ -735,10 +747,10 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                                     : 'neutral',
                               )}`}
                             >
-                              {member.tier}
+                              {memberTierLabel(member.tier)}
                             </span>
                             <span>•</span>
-                            <span>Open rate {member.openRate}%</span>
+                            <span>Rasio buka {member.openRate}%</span>
                           </div>
                         </div>
                       </div>
@@ -750,7 +762,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           </div>
         </Match>
 
-        {/* 2. VIEW SITE */}
+        {/* 2. LIHAT SITUS */}
         <Match when={props.activeNav === 'view-site'}>
           <section class={`${cardSurfaceClass} space-y-4`} aria-label="Pratinjau Situs Publik">
             <div class="flex flex-wrap items-start justify-between gap-3">
@@ -768,14 +780,14 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   class="subview-back-btn"
                   onClick={() => props.onSelectNav('pages')}
                 >
-                  Kelola Pages
+                  Kelola Halaman
                 </button>
                 <button
                   type="button"
                   class="btn-primary"
                   onClick={() => props.onSelectPostsSub('published')}
                 >
-                  Kelola Published
+                  Kelola Postingan Terbit
                 </button>
               </div>
             </div>
@@ -807,7 +819,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                             post.access === 'Paid' ? 'brand' : 'success',
                           )}`}
                         >
-                          {post.access}
+                          {post.access === 'Paid' ? 'Berbayar' : 'Gratis'}
                         </span>
                       </div>
                       <h3 class="text-[14.5px] font-semibold text-[var(--text-primary)] leading-snug">
@@ -831,9 +843,9 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           </section>
         </Match>
 
-        {/* 3. POSTS (+ Drafts / Scheduled / Published / Free / Paid / Newsletters) */}
+        {/* 3. POSTINGAN */}
         <Match when={props.activeNav === 'posts'}>
-          <section class={`${cardSurfaceClass} space-y-4`} aria-label="Daftar Posts">
+          <section class={`${cardSurfaceClass} space-y-4`} aria-label="Daftar Postingan">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div class="relative flex-1 min-w-[220px] max-w-md">
                 <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] inline-flex">
@@ -842,7 +854,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 <input
                   type="search"
                   class="domain-input !pl-9"
-                  placeholder="Cari judul, tag, atau ringkasan post..."
+                  placeholder="Cari judul, kategori, atau ringkasan postingan..."
                   value={postQuery()}
                   onInput={(e) => setPostQuery(e.currentTarget.value)}
                 />
@@ -851,13 +863,13 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               <div class="flex flex-wrap items-center gap-2">
                 <For
                   each={[
-                    { id: 'all' as PostsSubId, label: 'All' },
-                    { id: 'drafts' as PostsSubId, label: 'Drafts' },
-                    { id: 'scheduled' as PostsSubId, label: 'Scheduled' },
-                    { id: 'published' as PostsSubId, label: 'Published' },
-                    { id: 'free' as PostsSubId, label: 'Free posts' },
-                    { id: 'paid' as PostsSubId, label: 'Paid posts' },
-                    { id: 'newsletters' as PostsSubId, label: 'Newsletters' },
+                    { id: 'all' as PostsSubId, label: 'Semua' },
+                    { id: 'drafts' as PostsSubId, label: 'Draf' },
+                    { id: 'scheduled' as PostsSubId, label: 'Dijadwalkan' },
+                    { id: 'published' as PostsSubId, label: 'Terbit' },
+                    { id: 'free' as PostsSubId, label: 'Gratis' },
+                    { id: 'paid' as PostsSubId, label: 'Berbayar' },
+                    { id: 'newsletters' as PostsSubId, label: 'Buletin' },
                   ]}
                 >
                   {(chip) => (
@@ -877,7 +889,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               when={filteredPosts().length > 0}
               fallback={
                 <div class="py-10 px-4 text-center rounded-[var(--radius-panel)] border border-dashed border-[var(--border-subtle)] text-sm text-[var(--text-muted)]">
-                  Tidak ada post pada filter ini. Klik &ldquo;New post&rdquo; untuk membuat konten baru.
+                  Tidak ada postingan pada filter ini. Klik &ldquo;Tulis Postingan&rdquo; untuk membuat artikel baru.
                 </div>
               }
             >
@@ -901,20 +913,20 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                               class={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeToneClass('neutral')}`}
                             >
                               <span class="w-1.5 h-1.5 rounded-full bg-red-500" />
-                              Newsletter
+                              Buletin
                             </span>
                           </Show>
                         </div>
                         <p class="text-[12.5px] text-[var(--text-secondary)]">{post.excerpt}</p>
                         <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
-                          <span>{post.access} access</span>
+                          <span>Akses {post.access === 'Paid' ? 'berbayar' : 'gratis'}</span>
                           <span>•</span>
                           <span>{formatCount(post.views)} pembaca</span>
                           <span>•</span>
                           <span>
                             {post.status === 'Scheduled' && post.scheduledAt
-                              ? `Tayang ${post.scheduledAt}`
-                              : `Update ${post.updatedAt}`}
+                              ? `Terbit ${post.scheduledAt}`
+                              : `Diperbarui ${post.updatedAt}`}
                           </span>
                         </div>
                       </div>
@@ -922,7 +934,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                       <div class="flex items-center gap-2 shrink-0">
                         <SelectDropdown<PostStatus>
                           variant="pill"
-                          ariaLabel={`Status post ${post.title}`}
+                          ariaLabel={`Status postingan ${post.title}`}
                           value={post.status}
                           options={POST_STATUS_OPTIONS}
                           onChange={(nextStatus) =>
@@ -932,8 +944,8 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                         <button
                           type="button"
                           class={iconBtnClass}
-                          data-tooltip="Edit post"
-                          aria-label="Edit post"
+                          data-tooltip="Edit postingan"
+                          aria-label="Edit postingan"
                           onClick={() => openEditPostModal(post)}
                         >
                           <EditIcon />
@@ -941,8 +953,8 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                         <button
                           type="button"
                           class={dangerIconBtnClass}
-                          data-tooltip="Hapus post"
-                          aria-label="Hapus post"
+                          data-tooltip="Hapus postingan"
+                          aria-label="Hapus postingan"
                           onClick={() => props.store.deletePost(post.id)}
                         >
                           <TrashIcon />
@@ -1040,7 +1052,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                       <span
                         class={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeToneClass('neutral')}`}
                       >
-                        {count()} posts
+                        {count()} postingan
                       </span>
                     </div>
 
@@ -1060,13 +1072,13 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                           props.onSelectPostsSub('all');
                         }}
                       >
-                        Lihat posts
+                        Lihat postingan
                       </button>
                       <button
                         type="button"
                         class={dangerIconBtnClass}
-                        data-tooltip="Hapus tag"
-                        aria-label="Hapus tag"
+                        data-tooltip="Hapus kategori"
+                        aria-label="Hapus kategori"
                         onClick={() => props.store.deleteTag(tag.id)}
                       >
                         <TrashIcon />
@@ -1079,9 +1091,9 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           </div>
         </Match>
 
-        {/* 6. MEMBERS */}
+        {/* 6. ANGGOTA */}
         <Match when={props.activeNav === 'members'}>
-          <section class={`${cardSurfaceClass} space-y-4`} aria-label="Daftar Members">
+          <section class={`${cardSurfaceClass} space-y-4`} aria-label="Daftar Anggota">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div class="relative flex-1 min-w-[220px] max-w-md">
                 <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] inline-flex">
@@ -1090,7 +1102,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 <input
                   type="search"
                   class="domain-input !pl-9"
-                  placeholder="Cari nama atau email member..."
+                  placeholder="Cari nama atau email anggota..."
                   value={memberQuery()}
                   onInput={(e) => setMemberQuery(e.currentTarget.value)}
                 />
@@ -1102,10 +1114,10 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 </span>
                 <For
                   each={[
-                    { id: 'ALL' as const, label: 'All' },
-                    { id: 'Free' as const, label: 'Free' },
-                    { id: 'Paid' as const, label: 'Paid' },
-                    { id: 'Complimentary' as const, label: 'Complimentary' },
+                    { id: 'ALL' as const, label: 'Semua' },
+                    { id: 'Free' as const, label: 'Gratis' },
+                    { id: 'Paid' as const, label: 'Berbayar' },
+                    { id: 'Complimentary' as const, label: 'Khusus' },
                   ]}
                 >
                   {(chip) => (
@@ -1125,9 +1137,9 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               <table class="w-full border-collapse text-left text-[13px]">
                 <thead>
                   <tr class="bg-[var(--surface-subtle)] border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                    <th class="px-4 py-3">Member</th>
-                    <th class="px-4 py-3">Tier</th>
-                    <th class="px-4 py-3">Email Open Rate</th>
+                    <th class="px-4 py-3">Anggota</th>
+                    <th class="px-4 py-3">Paket</th>
+                    <th class="px-4 py-3">Rasio Buka Email</th>
                     <th class="px-4 py-3">Bergabung</th>
                     <th class="px-4 py-3 text-right">Aksi</th>
                   </tr>
@@ -1152,7 +1164,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                                   : 'neutral',
                             )}`}
                           >
-                            {member.tier}
+                            {memberTierLabel(member.tier)}
                           </span>
                         </td>
                         <td class="px-4 py-3 text-[var(--text-secondary)]">{member.openRate}%</td>
@@ -1161,8 +1173,8 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                           <button
                             type="button"
                             class={dangerIconBtnClass}
-                            data-tooltip="Hapus member"
-                            aria-label="Hapus member"
+                            data-tooltip="Hapus anggota"
+                            aria-label="Hapus anggota"
                             onClick={() => props.store.deleteMember(member.id)}
                           >
                             <TrashIcon />
@@ -1177,16 +1189,16 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           </section>
         </Match>
 
-        {/* 7. OFFERS */}
+        {/* 7. PROMO */}
         <Match when={props.activeNav === 'offers'}>
-          <section class={cardSurfaceClass} aria-label="Daftar Offers">
+          <section class={cardSurfaceClass} aria-label="Daftar Promo">
             <div class="overflow-x-auto rounded-[var(--radius-panel)] border border-[var(--border-subtle)]">
               <table class="w-full border-collapse text-left text-[13px]">
                 <thead>
                   <tr class="bg-[var(--surface-subtle)] border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                     <th class="px-4 py-3">Nama Promo</th>
                     <th class="px-4 py-3">Kode</th>
-                    <th class="px-4 py-3">Diskon / Trial</th>
+                    <th class="px-4 py-3">Diskon / Uji Coba</th>
                     <th class="px-4 py-3">Penukaran</th>
                     <th class="px-4 py-3">Status</th>
                     <th class="px-4 py-3 text-right">Aksi</th>
@@ -1219,15 +1231,15 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                             )}`}
                             onClick={() => props.store.toggleOffer(offer.id)}
                           >
-                            {offer.active ? 'Active' : 'Archived'}
+                            {offer.active ? 'Aktif' : 'Nonaktif'}
                           </button>
                         </td>
                         <td class="px-4 py-3 text-right">
                           <button
                             type="button"
                             class={dangerIconBtnClass}
-                            data-tooltip="Hapus offer"
-                            aria-label="Hapus offer"
+                            data-tooltip="Hapus promo"
+                            aria-label="Hapus promo"
                             onClick={() => props.store.deleteOffer(offer.id)}
                           >
                             <TrashIcon />
@@ -1242,38 +1254,38 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           </section>
         </Match>
 
-        {/* 8. GHOST(PRO) */}
+        {/* 8. PAKET PRO */}
         <Match when={props.activeNav === 'ghost-pro'}>
           <div class="space-y-4">
-            <section class={`${cardSurfaceClass} space-y-4`} aria-label="Status Ghost(Pro)">
+            <section class={`${cardSurfaceClass} space-y-4`} aria-label="Status Paket Pro">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="space-y-1">
                   <h2 class="text-[15.5px] font-semibold text-[var(--text-primary)]">
-                    Ghost(Pro) Workspace
+                    Ruang Kerja Paket Pro
                   </h2>
                   <p class="text-xs text-[var(--text-secondary)]">
-                    Paket langganan aktif dengan pengiriman newsletter terkelola dan kuota hingga 25,000 member.
+                    Paket langganan aktif dengan pengiriman buletin terkelola dan kuota hingga 25.000 anggota.
                   </p>
                 </div>
                 <span
                   class={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${badgeToneClass('success')}`}
                 >
                   <StarIcon size={13} filled />
-                  Active Plan
+                  Paket Aktif
                 </span>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div class="flex flex-col gap-1 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
-                  <span class="text-xs font-medium text-[var(--text-muted)]">Kapasitas Member</span>
+                  <span class="text-xs font-medium text-[var(--text-muted)]">Kapasitas Anggota</span>
                   <strong class="text-2xl font-bold text-[var(--text-primary)]">
                     {formatCount(props.store.totalMemberCount())}
                   </strong>
-                  <span class="text-xs text-[var(--text-secondary)]">Dari kuota 25,000 member</span>
+                  <span class="text-xs text-[var(--text-secondary)]">Dari kuota 25.000 anggota</span>
                 </div>
                 <div class="flex flex-col gap-1 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
                   <span class="text-xs font-medium text-[var(--text-muted)]">Pengiriman Email</span>
-                  <strong class="text-2xl font-bold text-[var(--text-primary)]">99.8%</strong>
+                  <strong class="text-2xl font-bold text-[var(--text-primary)]">99,8%</strong>
                   <span class="text-xs text-[var(--text-secondary)]">Reputasi pengirim optimal</span>
                 </div>
                 <div class="flex flex-col gap-1 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
@@ -1284,14 +1296,14 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               </div>
             </section>
 
-            <section class={`${cardSurfaceClass} space-y-4`} aria-label="Skala Rounded Antarmuka">
+            <section class={`${cardSurfaceClass} space-y-4`} aria-label="Skala Sudut Antarmuka">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="space-y-1">
                   <h2 class="text-[15.5px] font-semibold text-[var(--text-primary)]">
-                    Skala Rounded Antarmuka
+                    Skala Sudut Antarmuka
                   </h2>
                   <p class="text-xs text-[var(--text-secondary)]">
-                    Sesuaikan <code>--radius-base</code> untuk mengatur lengkungan kartu dan kontrol secara langsung.
+                    Geser pengatur di bawah untuk menyesuaikan tingkat kelengkungan kartu dan tombol secara langsung.
                   </p>
                 </div>
                 <span class={tagPillClass}>{radiusBase()}px</span>
@@ -1299,8 +1311,8 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
 
               <div class="flex flex-col gap-2.5 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
                 <label for="radius-slider" class="text-xs text-[var(--text-secondary)]">
-                  Radius dasar: <strong class="text-[var(--text-primary)]">{radiusBase()}px</strong>{' '}
-                  (Shell: {Math.round(radiusBase() * 2.2)}px · Card: {Math.round(radiusBase() * 1.8)}px)
+                  Sudut dasar: <strong class="text-[var(--text-primary)]">{radiusBase()}px</strong>{' '}
+                  (Bingkai: {Math.round(radiusBase() * 2.2)}px · Kartu: {Math.round(radiusBase() * 1.8)}px)
                 </label>
                 <input
                   id="radius-slider"
@@ -1318,16 +1330,16 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         </Match>
       </Switch>
 
-      {/* MODAL: NEW / EDIT PAGE */}
+      {/* MODAL: BUAT / EDIT HALAMAN */}
       <Show when={pageModalOpen()}>
         <div class="modal-backdrop" onClick={() => setPageModalOpen(false)}>
           <div class="modal-card modal-card-wide" onClick={(e) => e.stopPropagation()}>
             <div class="modal-header">
-              <h2 class="modal-title">{editingPageId() ? 'Edit Page' : 'Buat Page Baru'}</h2>
+              <h2 class="modal-title">{editingPageId() ? 'Edit Halaman' : 'Buat Halaman Baru'}</h2>
               <button
                 type="button"
                 class="modal-close"
-                aria-label="Tutup modal page"
+                aria-label="Tutup modal halaman"
                 onClick={() => setPageModalOpen(false)}
               >
                 ×
@@ -1347,7 +1359,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               </label>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label class="form-field">
-                  <span>URL Slug</span>
+                  <span>Alamat URL</span>
                   <input
                     type="text"
                     class="domain-input"
@@ -1359,7 +1371,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 <label class="form-field">
                   <span>Status</span>
                   <SelectDropdown<PageStatus>
-                    ariaLabel="Status Page"
+                    ariaLabel="Status Halaman"
                     value={pageStatus()}
                     options={PAGE_STATUS_OPTIONS}
                     onChange={setPageStatus}
@@ -1375,7 +1387,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   Batal
                 </button>
                 <button type="submit" class="btn-primary">
-                  Simpan Page
+                  Simpan Halaman
                 </button>
               </div>
             </form>
@@ -1383,16 +1395,16 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         </div>
       </Show>
 
-      {/* MODAL: NEW TAG */}
+      {/* MODAL: TAMBAH KATEGORI */}
       <Show when={tagModalOpen()}>
         <div class="modal-backdrop" onClick={() => setTagModalOpen(false)}>
           <div class="modal-card modal-card-wide" onClick={(e) => e.stopPropagation()}>
             <div class="modal-header">
-              <h2 class="modal-title">Buat Tag Baru</h2>
+              <h2 class="modal-title">Tambah Kategori Baru</h2>
               <button
                 type="button"
                 class="modal-close"
-                aria-label="Tutup modal tag"
+                aria-label="Tutup modal kategori"
                 onClick={() => setTagModalOpen(false)}
               >
                 ×
@@ -1401,22 +1413,22 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
             <form class="flex flex-col gap-4" onSubmit={handleSaveTag}>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label class="form-field">
-                  <span>Nama Tag</span>
+                  <span>Nama Kategori</span>
                   <input
                     type="text"
                     class="domain-input"
                     required
-                    placeholder="Contoh: Case Study"
+                    placeholder="Contoh: Studi Kasus"
                     value={tagName()}
                     onInput={(e) => setTagName(e.currentTarget.value)}
                   />
                 </label>
                 <label class="form-field">
-                  <span>Slug</span>
+                  <span>Alamat URL</span>
                   <input
                     type="text"
                     class="domain-input"
-                    placeholder="case-study"
+                    placeholder="studi-kasus"
                     value={tagSlug()}
                     onInput={(e) => setTagSlug(e.currentTarget.value)}
                   />
@@ -1426,7 +1438,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 <span>Deskripsi</span>
                 <textarea
                   class="feedback-textarea"
-                  placeholder="Deskripsi singkat tag ini..."
+                  placeholder="Deskripsi singkat kategori ini..."
                   value={tagDescription()}
                   onInput={(e) => setTagDescription(e.currentTarget.value)}
                 />
@@ -1449,7 +1461,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   Batal
                 </button>
                 <button type="submit" class="btn-primary">
-                  Simpan Tag
+                  Simpan Kategori
                 </button>
               </div>
             </form>
@@ -1457,16 +1469,16 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         </div>
       </Show>
 
-      {/* MODAL: NEW MEMBER */}
+      {/* MODAL: TAMBAH ANGGOTA */}
       <Show when={memberModalOpen()}>
         <div class="modal-backdrop" onClick={() => setMemberModalOpen(false)}>
           <div class="modal-card modal-card-wide" onClick={(e) => e.stopPropagation()}>
             <div class="modal-header">
-              <h2 class="modal-title">Tambah Member Baru</h2>
+              <h2 class="modal-title">Tambah Anggota Baru</h2>
               <button
                 type="button"
                 class="modal-close"
-                aria-label="Tutup modal member"
+                aria-label="Tutup modal anggota"
                 onClick={() => setMemberModalOpen(false)}
               >
                 ×
@@ -1480,7 +1492,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     type="text"
                     class="domain-input"
                     required
-                    placeholder="Nama member"
+                    placeholder="Nama anggota"
                     value={memberName()}
                     onInput={(e) => setMemberName(e.currentTarget.value)}
                   />
@@ -1491,16 +1503,16 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     type="email"
                     class="domain-input"
                     required
-                    placeholder="member@email.com"
+                    placeholder="anggota@email.com"
                     value={memberEmail()}
                     onInput={(e) => setMemberEmail(e.currentTarget.value)}
                   />
                 </label>
               </div>
               <label class="form-field">
-                <span>Tier Membership</span>
+                <span>Paket Keanggotaan</span>
                 <SelectDropdown<MemberTier>
-                  ariaLabel="Tier Membership"
+                  ariaLabel="Paket Keanggotaan"
                   value={memberTier()}
                   options={MEMBER_TIER_OPTIONS}
                   onChange={setMemberTier}
@@ -1515,7 +1527,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   Batal
                 </button>
                 <button type="submit" class="btn-primary">
-                  Tambah Member
+                  Tambah Anggota
                 </button>
               </div>
             </form>
@@ -1523,16 +1535,16 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         </div>
       </Show>
 
-      {/* MODAL: NEW OFFER */}
+      {/* MODAL: BUAT PROMO */}
       <Show when={offerModalOpen()}>
         <div class="modal-backdrop" onClick={() => setOfferModalOpen(false)}>
           <div class="modal-card modal-card-wide" onClick={(e) => e.stopPropagation()}>
             <div class="modal-header">
-              <h2 class="modal-title">Buat Offer Baru</h2>
+              <h2 class="modal-title">Buat Promo Baru</h2>
               <button
                 type="button"
                 class="modal-close"
-                aria-label="Tutup modal offer"
+                aria-label="Tutup modal promo"
                 onClick={() => setOfferModalOpen(false)}
               >
                 ×
@@ -1557,7 +1569,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     type="text"
                     class="domain-input"
                     required
-                    placeholder="EARLYBIRD25"
+                    placeholder="PROMO25"
                     value={offerCode()}
                     onInput={(e) => setOfferCode(e.currentTarget.value)}
                   />
@@ -1565,7 +1577,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label class="form-field">
-                  <span>Diskon / Benefit</span>
+                  <span>Diskon / Manfaat</span>
                   <input
                     type="text"
                     class="domain-input"
@@ -1574,7 +1586,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   />
                 </label>
                 <label class="form-field">
-                  <span>Target Tier</span>
+                  <span>Target Paket</span>
                   <input
                     type="text"
                     class="domain-input"
@@ -1592,7 +1604,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   Batal
                 </button>
                 <button type="submit" class="btn-primary">
-                  Simpan Offer
+                  Simpan Promo
                 </button>
               </div>
             </form>

@@ -339,7 +339,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={btnClass(isActive('heading', { level: 1 }))}
-          data-tooltip="Heading 1"
+          data-tooltip="Judul Besar"
           onClick={() => editor()?.chain().focus().toggleHeading({ level: 1 }).run()}
         >
           H1
@@ -347,7 +347,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={btnClass(isActive('heading', { level: 2 }))}
-          data-tooltip="Heading 2"
+          data-tooltip="Subjudul"
           onClick={() => editor()?.chain().focus().toggleHeading({ level: 2 }).run()}
         >
           H2
@@ -355,7 +355,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <button
           type="button"
           class={btnClass(isActive('heading', { level: 3 }))}
-          data-tooltip="Heading 3"
+          data-tooltip="Subjudul Kecil"
           onClick={() => editor()?.chain().focus().toggleHeading({ level: 3 }).run()}
         >
           H3

@@ -73,24 +73,24 @@ export const Sidebar: Component<SidebarProps> = (props) => {
   });
 
   const topItems: NavItemDef[] = [
-    { id: 'dashboard', label: 'Dashboard', icon: () => <HomeIcon size={18} /> },
-    { id: 'view-site', label: 'View site', icon: () => <ViewSiteIcon size={18} /> },
+    { id: 'dashboard', label: 'Dasbor', icon: () => <HomeIcon size={18} /> },
+    { id: 'view-site', label: 'Lihat situs', icon: () => <ViewSiteIcon size={18} /> },
   ];
 
   const postsSubItems: PostsSubDef[] = [
-    { id: 'drafts', label: 'Drafts' },
-    { id: 'scheduled', label: 'Scheduled' },
-    { id: 'published', label: 'Published' },
-    { id: 'free', label: 'Free posts', dotClass: 'bg-amber-500' },
-    { id: 'paid', label: 'Paid posts', dotClass: 'bg-green-500' },
-    { id: 'newsletters', label: 'Newsletters', dotClass: 'bg-red-500' },
+    { id: 'drafts', label: 'Draf' },
+    { id: 'scheduled', label: 'Dijadwalkan' },
+    { id: 'published', label: 'Terbit' },
+    { id: 'free', label: 'Postingan gratis', dotClass: 'bg-amber-500' },
+    { id: 'paid', label: 'Postingan berbayar', dotClass: 'bg-green-500' },
+    { id: 'newsletters', label: 'Buletin', dotClass: 'bg-red-500' },
   ];
 
   const middleItems: NavItemDef[] = [
-    { id: 'pages', label: 'Pages', icon: () => <PagesIcon size={18} /> },
-    { id: 'tags', label: 'Tags', icon: () => <TagsIcon size={18} /> },
-    { id: 'members', label: 'Members', icon: () => <MembersIcon size={18} /> },
-    { id: 'offers', label: 'Offers', icon: () => <PercentIcon size={18} /> },
+    { id: 'pages', label: 'Halaman', icon: () => <PagesIcon size={18} /> },
+    { id: 'tags', label: 'Kategori', icon: () => <TagsIcon size={18} /> },
+    { id: 'members', label: 'Anggota', icon: () => <MembersIcon size={18} /> },
+    { id: 'offers', label: 'Promo', icon: () => <PercentIcon size={18} /> },
   ];
 
   const navItemClass = (active: boolean) =>
@@ -153,7 +153,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                 class={navItemClass(
                   props.activeNav === 'posts' && props.activePostsSub === 'all',
                 )}
-                aria-label="Posts"
+                aria-label="Postingan"
                 aria-expanded={postsOpen()}
                 onClick={() => {
                   if (props.activeNav === 'posts') {
@@ -173,7 +173,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                 >
                   <PostsIcon size={18} />
                 </span>
-                <span class="nav-label truncate">Posts</span>
+                <span class="nav-label truncate">Postingan</span>
                 <span
                   class="posts-add-btn ml-auto inline-flex items-center justify-center w-5 h-5 shrink-0 text-[#525866] dark:text-slate-400 group-hover:text-[var(--text-primary)]"
                   onClick={(e) => {
@@ -188,12 +188,12 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                 </span>
               </button>
 
-              {/* Vertical guide line alongside Drafts - Newsletters */}
+              {/* Vertical guide line alongside Draf - Buletin */}
               <Show when={postsOpen()}>
                 <div
                   class="posts-submenu my-1 ml-[23px] pl-3.5 border-l border-[var(--tree-line)] flex-col gap-0.5"
                   role="group"
-                  aria-label="Filter Posts"
+                  aria-label="Filter Postingan"
                 >
                   <For each={postsSubItems}>
                     {(sub) => {
@@ -224,7 +224,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
               </Show>
             </div>
 
-            {/* Pages, Tags, Members, Offers */}
+            {/* Halaman, Kategori, Anggota, Promo */}
             <For each={middleItems}>
               {(item) => {
                 const isActive = () => props.activeNav === item.id;
@@ -255,11 +255,11 @@ export const Sidebar: Component<SidebarProps> = (props) => {
               }}
             </For>
 
-            {/* Ghost(Pro) */}
+            {/* Paket Pro */}
             <button
               type="button"
               class={navItemClass(props.activeNav === 'ghost-pro')}
-              aria-label="Ghost(Pro)"
+              aria-label="Paket Pro"
               onClick={() => props.onSelectNav('ghost-pro')}
             >
               <span
@@ -271,7 +271,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
               >
                 <GhostProIcon size={18} />
               </span>
-              <span class="nav-label truncate">Ghost(Pro)</span>
+              <span class="nav-label truncate">Paket Pro</span>
             </button>
           </nav>
         </div>

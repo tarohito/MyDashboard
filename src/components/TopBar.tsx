@@ -43,10 +43,10 @@ export const TopBar: Component<TopBarProps> = (props) => {
   const [notifications, setNotifications] = createSignal<NotificationItem[]>([
     {
       id: 'notif-1',
-      title: 'Post terjadwal siap dipublikasikan',
+      title: 'Postingan terjadwal siap diterbitkan',
       description:
-        'Edisi Khusus: Tren Desain Editorial & Tipografi 2027 dijadwalkan tayang 02 Des 2026.',
-      actionLabel: 'Lihat Posts',
+        'Edisi Khusus: Tren Desain Editorial & Tipografi 2027 dijadwalkan terbit 02 Des 2026.',
+      actionLabel: 'Lihat Postingan',
       unread: true,
     },
   ]);
@@ -123,15 +123,15 @@ export const TopBar: Component<TopBarProps> = (props) => {
         <button
           type="button"
           class="referral-pill"
-          aria-label="Lihat members aktif"
+          aria-label="Lihat anggota aktif"
           onClick={props.onQuickMembers}
         >
           <span class="referral-coin-badge">
             <CoinIcon size={15} />
           </span>
           <span class="referral-pill-text">
-            <span class="referral-pill-text-full">Members terverifikasi saat ini: </span>
-            <strong>{formatCount(props.memberCount)} Member</strong>
+            <span class="referral-pill-text-full">Anggota terverifikasi saat ini: </span>
+            <strong>{formatCount(props.memberCount)} Anggota</strong>
           </span>
         </button>
       </div>
@@ -293,7 +293,7 @@ export const TopBar: Component<TopBarProps> = (props) => {
               <span class="dropdown-item-icon">
                 <BillingCardIcon size={18} />
               </span>
-              <span>Kelola Members</span>
+              <span>Kelola Anggota</span>
             </button>
 
             <div class="flex items-center justify-between gap-2.5 pl-3 pr-1.5 py-1.5 mt-0.5">
