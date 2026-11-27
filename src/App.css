@@ -919,7 +919,7 @@
   border: none;
   border-radius: var(--radius-circle);
   background: transparent;
-  color: #4b5563;
+  color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -927,7 +927,7 @@
 }
 
 .prompt-icon-btn:hover {
-  background-color: #f3f4f6;
+  background-color: var(--sidebar-hover);
   color: var(--text-primary);
 }
 
@@ -941,8 +941,8 @@
   height: 34px;
   border: none;
   border-radius: var(--radius-circle);
-  background-color: #f3f4f6;
-  color: #9ca3af;
+  background-color: var(--surface-subtle);
+  color: var(--text-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -957,7 +957,7 @@
 .prompt-divider {
   width: 1px;
   height: 18px;
-  background-color: #e5e7eb;
+  background-color: var(--border-subtle);
   margin: 0 2px;
 }
 
@@ -1151,7 +1151,7 @@
   padding: 11px 12px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-panel);
-  background-color: #fafbfc;
+  background-color: var(--surface-subtle);
 }
 
 .compact-list-main {
@@ -1743,7 +1743,7 @@ td .select-dropdown-wrap {
 
   .nav-item:hover,
   .accordion-trigger:hover {
-    background-color: #e8eaef;
+    background-color: var(--sidebar-hover);
   }
 
   .nav-item.is-active,
@@ -1937,13 +1937,13 @@ td .select-dropdown-wrap {
     width: 46px;
     height: 46px;
     border-radius: var(--radius-circle);
-    border: 1px solid #e6e8ee;
-    background-color: var(--surface-white);
+    border: 1px solid var(--border-strong);
+    background-color: var(--surface-elevated);
     color: var(--text-primary);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 16px rgba(17, 24, 39, 0.12);
+    box-shadow: var(--shadow-floating);
     transition: transform 0.12s ease, background-color 0.14s ease;
   }
 
@@ -2441,12 +2441,44 @@ td .select-dropdown-wrap {
   color: var(--text-primary);
 }
 
+:root[data-theme='dark'] .dropdown-action-btn.is-danger:hover {
+  background-color: rgba(239, 68, 68, 0.14);
+  color: #f87171;
+}
+
+:root[data-theme='dark'] .dropdown-action-btn.is-danger:hover .dropdown-item-icon {
+  color: #f87171;
+}
+
 :root[data-theme='dark'] .notif-dropdown {
-  background-color: #141722;
+  background-color: var(--canvas-bg);
+  border-color: var(--border-strong);
+}
+
+:root[data-theme='dark'] .notif-card {
+  background-color: var(--surface-card);
+  border-color: var(--border-subtle);
+}
+
+:root[data-theme='dark'] .notif-card-cta {
+  background-color: var(--surface-subtle);
+  border-color: var(--border-input);
+  color: var(--text-primary);
+}
+
+:root[data-theme='dark'] .notif-card-cta:hover {
+  background-color: var(--sidebar-hover);
+  border-color: var(--border-strong);
+}
+
+:root[data-theme='dark'] .notif-card-popover {
+  background-color: var(--surface-elevated);
+  border-color: var(--border-strong);
 }
 
 :root[data-theme='dark'] .floating-prompt-bar {
-  border-color: var(--border-subtle);
+  background-color: var(--surface-elevated);
+  border-color: var(--border-strong);
 }
 
 :root[data-theme='dark'] .prompt-spark-icon,
@@ -2454,38 +2486,99 @@ td .select-dropdown-wrap {
   color: #cbd5e1;
 }
 
-:root[data-theme='dark'] .feedback-textarea {
-  background-color: var(--sidebar-bg);
+:root[data-theme='dark'] .prompt-icon-btn.is-listening {
+  background-color: rgba(239, 68, 68, 0.18);
+  color: #f87171;
+}
+
+:root[data-theme='dark'] .mobile-fab-menu-btn {
+  background-color: var(--surface-elevated);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+:root[data-theme='dark'] .subview-back-btn {
+  background-color: var(--surface-subtle);
+  border-color: var(--border-input);
+  color: var(--text-primary);
+}
+
+:root[data-theme='dark'] .subview-back-btn:hover {
+  background-color: var(--sidebar-hover);
+}
+
+:root[data-theme='dark'] .field-select-trigger,
+:root[data-theme='dark'] .feedback-textarea,
+:root[data-theme='dark'] .login-input {
+  background-color: var(--surface-input);
   color: var(--text-primary);
   border-color: var(--border-input);
 }
 
+:root[data-theme='dark'] .status-select-trigger.is-success,
+:root[data-theme='dark'] .status-pill.is-success {
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+:root[data-theme='dark'] .status-select-trigger.is-brand,
+:root[data-theme='dark'] .status-pill.is-brand {
+  background-color: var(--brand-soft);
+  color: #c4b5fd;
+}
+
+:root[data-theme='dark'] .status-select-trigger.is-warn,
+:root[data-theme='dark'] .status-pill.is-warn {
+  background-color: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+}
+
+:root[data-theme='dark'] .status-select-trigger.is-neutral,
+:root[data-theme='dark'] .status-pill.is-neutral {
+  background-color: #252c3f;
+  color: #cbd5e1;
+}
+
 :root[data-theme='dark'] .orders-table th {
-  background-color: var(--sidebar-bg);
+  background-color: var(--surface-subtle);
   color: var(--text-secondary);
 }
 
 :root[data-theme='dark'] .security-section {
-  background-color: var(--sidebar-bg);
+  background-color: var(--surface-subtle);
 }
 
 :root[data-theme='dark'] .security-success-banner {
-  background-color: rgba(21, 128, 61, 0.16);
+  background-color: rgba(21, 128, 61, 0.18);
   border-color: rgba(74, 222, 128, 0.3);
   color: #86efac;
 }
 
-:root[data-theme='dark'] .status-badge.is-muted,
-:root[data-theme='dark'] .status-badge.is-neutral,
-:root[data-theme='dark'] .filter-chip {
-  background-color: #222738;
-  color: #cbd5e1;
-  border-color: var(--border-subtle);
+:root[data-theme='dark'] .login-card {
+  background-color: var(--surface-elevated);
+  border-color: var(--border-strong);
 }
 
-:root[data-theme='dark'] .filter-chip.is-active {
-  background-color: var(--brand-soft);
-  color: #c4b5fd;
-  border-color: rgba(130, 94, 246, 0.45);
+:root[data-theme='dark'] .login-error-banner {
+  background-color: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.32);
+  color: #fca5a5;
+}
+
+:root[data-theme='dark'] .icon-action-btn {
+  background-color: var(--surface-card);
+  border-color: var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+:root[data-theme='dark'] .icon-action-btn:hover {
+  background-color: var(--sidebar-hover);
+  color: var(--text-primary);
+}
+
+:root[data-theme='dark'] .icon-action-btn.is-danger:hover {
+  background-color: rgba(239, 68, 68, 0.15);
+  border-color: rgba(248, 113, 113, 0.32);
+  color: #f87171;
 }
 }

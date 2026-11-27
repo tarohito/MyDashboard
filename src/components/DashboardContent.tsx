@@ -675,7 +675,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               </div>
             </div>
 
-            <div class="rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--sidebar-bg)] p-5 space-y-4">
+            <div class="rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] p-5 space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[var(--border-subtle)]">
                 <strong class="text-base font-semibold text-[var(--text-primary)]">
                   Publikasi Editorial
@@ -683,7 +683,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 <div class="flex flex-wrap items-center gap-2">
                   <For each={props.store.pages().filter((p) => p.status === 'Published')}>
                     {(page) => (
-                      <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--surface-white)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
+                      <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
                         {page.title} ({page.slug})
                       </span>
                     )}
@@ -694,7 +694,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <For each={publishedPosts()}>
                   {(post) => (
-                    <article class="flex flex-col gap-2.5 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-white)]">
+                    <article class="flex flex-col gap-2.5 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]">
                       <div class="flex items-center justify-between gap-2">
                         <span class={tagPillClass}>{post.tag}</span>
                         <span
