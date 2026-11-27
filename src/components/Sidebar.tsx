@@ -107,7 +107,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
       />
 
       <aside
-        class={`sidebar w-[244px] shrink-0 bg-[var(--sidebar-bg)] border-r border-[#eaecf0] dark:border-[var(--border-subtle)] flex flex-col justify-between select-none ${
+        class={`sidebar shrink-0 bg-[var(--sidebar-bg)] border-r border-[#eaecf0] dark:border-[var(--border-subtle)] flex flex-col justify-between select-none ${
           props.mobileOpen ? 'is-open' : ''
         }`}
         aria-label="Navigasi utama"
@@ -190,7 +190,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
 
             {/* Vertical guide line alongside Drafts - Newsletters */}
             <div
-              class="posts-submenu mt-1 ml-[23px] pl-3.5 border-l border-[var(--tree-line)] flex flex-col gap-0.5"
+              class="posts-submenu mt-1 ml-[23px] pl-3.5 border-l border-[var(--tree-line)] flex-col gap-0.5"
               role="group"
               aria-label="Filter Posts"
             >
