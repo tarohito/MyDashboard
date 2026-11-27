@@ -4,14 +4,17 @@ import {
   BillingCardIcon,
   BrandLogoIcon,
   CoinIcon,
+  LogoutIcon,
   ShieldLockIcon,
   UserIcon,
 } from './Icons';
 
 interface TopBarProps {
   activeOrderCount: number;
+  userEmail: string;
   onQuickOrders: () => void;
   onNavigateHome: () => void;
+  onLogout: () => void;
 }
 
 export const TopBar: Component<TopBarProps> = (props) => {
@@ -125,7 +128,7 @@ export const TopBar: Component<TopBarProps> = (props) => {
           <div class="topbar-dropdown" role="dialog" aria-label="Menu pengguna">
             <div class="profile-summary">
               <div class="profile-name">Studio Tarohito</div>
-              <div class="profile-email">admin@mydashboard.id</div>
+              <div class="profile-email">{props.userEmail}</div>
             </div>
             <button
               type="button"
@@ -159,6 +162,20 @@ export const TopBar: Component<TopBarProps> = (props) => {
                 <BillingCardIcon size={18} />
               </span>
               <span>Rekap Orderan Jasa</span>
+            </button>
+            <div class="dropdown-divider" />
+            <button
+              type="button"
+              class="dropdown-action-btn is-danger"
+              onClick={() => {
+                setOpenMenu(null);
+                props.onLogout();
+              }}
+            >
+              <span class="dropdown-item-icon">
+                <LogoutIcon size={18} />
+              </span>
+              <span>Keluar</span>
             </button>
           </div>
         </Show>

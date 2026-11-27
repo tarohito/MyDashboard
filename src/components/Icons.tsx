@@ -581,3 +581,60 @@ export const SearchIcon: Component<IconProps> = (props) => (
     <path d="M20 20l-3.8-3.8" />
   </svg>
 );
+
+export const EyeIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 17}
+    height={props.size ?? 17}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+
+export const EyeOffIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 17}
+    height={props.size ?? 17}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M3 3l18 18" />
+    <path d="M10.6 10.6a2.5 2.5 0 0 0 2.8 2.8" />
+    <path d="M9.4 5.7A10.7 10.7 0 0 1 12 5.5c6.2 0 10 6.5 10 6.5a17 17 0 0 1-3.2 4.1" />
+    <path d="M6.4 7.7C3.7 9.6 2 12 2 12s3.8 6.5 10 6.5c1.5 0 2.9-.3 4.1-.8" />
+  </svg>
+);
+
+export const LogoutIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 18}
+    height={props.size ?? 18}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+    <path d="M16 17l5-5-5-5" />
+    <path d="M21 12H9" />
+  </svg>
+);
