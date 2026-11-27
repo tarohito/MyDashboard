@@ -1,6 +1,7 @@
-import { For, createSignal, onCleanup, type Component, type JSX } from 'solid-js';
+import { For, Show, createSignal, onCleanup, type Component, type JSX } from 'solid-js';
 import { formatCount } from '../data/dashboardStore';
 import {
+  ChevronRightIcon,
   CloseIcon,
   GhostProIcon,
   HomeIcon,
@@ -56,6 +57,7 @@ interface PostsSubDef {
 }
 
 export const Sidebar: Component<SidebarProps> = (props) => {
+  const [postsOpen, setPostsOpen] = createSignal(true);
   const [isScrolling, setIsScrolling] = createSignal(false);
   let scrollHideTimer: number | undefined;
 
@@ -147,7 +149,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
             </For>
           </nav>
 
-          {/* Group 2: Posts + Quick Add (+) + Submenu with vertical guide line */}
+          {/* Group 2: Posts + Collapse/Expand + Quick Add (+) + Submenu with vertical guide line */}
           <nav
             class="nav-group sidebar-section-gap mt-5 flex flex-col gap-0.5"
             aria-label="Postingan"
@@ -160,7 +162,15 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                 )} flex-1 min-w-0`}
                 title="Posts"
                 aria-label="Posts"
-                onClick={() => props.onSelectPostsSub('all')}
+                aria-expanded={postsOpen()}
+                onClick={() => {
+                  if (props.activeNav === 'posts') {
+                    setPostsOpen((v) => !v);
+                  } else {
+                    setPostsOpen(true);
+                    props.onSelectPostsSub('all');
+                  }
+                }}
               >
                 <span
                   class={`nav-icon inline-flex items-center justify-center w-[22px] h-[22px] shrink-0 ${
@@ -172,6 +182,23 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                   <PostsIcon size={18} />
                 </span>
                 <span class="nav-label truncate">Posts</span>
+              </button>
+
+              <button
+                type="button"
+                class="posts-add-btn w-7 h-7 rounded-[var(--radius-compact)] border-0 bg-transparent text-[#525866] dark:text-slate-400 inline-flex items-center justify-center shrink-0 transition-colors hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]"
+                title={postsOpen() ? 'Tutup submenu Posts' : 'Buka submenu Posts'}
+                aria-label={postsOpen() ? 'Tutup submenu Posts' : 'Buka submenu Posts'}
+                aria-expanded={postsOpen()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPostsOpen((v) => !v);
+                }}
+              >
+                <ChevronRightIcon
+                  size={15}
+                  class={`transition-transform duration-150 ${postsOpen() ? 'rotate-90' : ''}`}
+                />
               </button>
 
               <button
@@ -189,37 +216,39 @@ export const Sidebar: Component<SidebarProps> = (props) => {
             </div>
 
             {/* Vertical guide line alongside Drafts - Newsletters */}
-            <div
-              class="posts-submenu mt-1 ml-[23px] pl-3.5 border-l border-[var(--tree-line)] flex-col gap-0.5"
-              role="group"
-              aria-label="Filter Posts"
-            >
-              <For each={postsSubItems}>
-                {(sub) => {
-                  const isSubActive = () =>
-                    props.activeNav === 'posts' && props.activePostsSub === sub.id;
-                  return (
-                    <button
-                      type="button"
-                      class={`w-full flex items-center justify-between gap-2 px-2.5 py-[7px] rounded-[var(--radius-compact)] border-0 text-left text-[13.5px] transition-all duration-150 ${
-                        isSubActive()
-                          ? 'bg-[var(--surface-white)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-active-nav)]'
-                          : 'bg-transparent text-[#4b4f5e] dark:text-slate-400 font-normal hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
-                      }`}
-                      onClick={() => props.onSelectPostsSub(sub.id)}
-                    >
-                      <span class="truncate">{sub.label}</span>
-                      {sub.dotClass && (
-                        <span
-                          class={`sidebar-dot w-[7px] h-[7px] rounded-full shrink-0 ${sub.dotClass}`}
-                          aria-hidden="true"
-                        />
-                      )}
-                    </button>
-                  );
-                }}
-              </For>
-            </div>
+            <Show when={postsOpen()}>
+              <div
+                class="posts-submenu mt-1 ml-[23px] pl-3.5 border-l border-[var(--tree-line)] flex-col gap-0.5"
+                role="group"
+                aria-label="Filter Posts"
+              >
+                <For each={postsSubItems}>
+                  {(sub) => {
+                    const isSubActive = () =>
+                      props.activeNav === 'posts' && props.activePostsSub === sub.id;
+                    return (
+                      <button
+                        type="button"
+                        class={`w-full flex items-center justify-between gap-2 px-2.5 py-[7px] rounded-[var(--radius-compact)] border-0 text-left text-[13.5px] transition-all duration-150 ${
+                          isSubActive()
+                            ? 'bg-[var(--surface-white)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-active-nav)]'
+                            : 'bg-transparent text-[#4b4f5e] dark:text-slate-400 font-normal hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
+                        }`}
+                        onClick={() => props.onSelectPostsSub(sub.id)}
+                      >
+                        <span class="truncate">{sub.label}</span>
+                        {sub.dotClass && (
+                          <span
+                            class={`sidebar-dot w-[7px] h-[7px] rounded-full shrink-0 ${sub.dotClass}`}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                    );
+                  }}
+                </For>
+              </div>
+            </Show>
           </nav>
 
           {/* Group 3: Pages, Tags, Members (with count pill), Offers */}
