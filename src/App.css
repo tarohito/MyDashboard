@@ -1869,12 +1869,11 @@ td .select-dropdown-wrap {
     background-color: rgba(255, 255, 255, 0.08);
   }
 
-  .floating-prompt-wrap {
-    width: calc(100% - 28px);
-    bottom: 14px;
-  }
-
   .mobile-fab-menu-btn {
+    position: absolute;
+    left: 14px;
+    bottom: 14px;
+    z-index: 25;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1882,10 +1881,10 @@ td .select-dropdown-wrap {
     height: 48px;
     flex-shrink: 0;
     border-radius: var(--radius-circle);
-    border: 1px solid #e6e8ee;
-    background-color: var(--surface-white);
+    border: 1px solid var(--border-strong);
+    background-color: var(--surface-elevated);
     color: var(--text-primary);
-    box-shadow: 0 4px 16px rgba(17, 24, 39, 0.12);
+    box-shadow: var(--shadow-floating);
     transition: transform 0.12s ease, box-shadow 0.15s ease;
   }
 

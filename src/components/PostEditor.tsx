@@ -319,7 +319,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
       <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
         {/* Left Writing Canvas */}
         <form
-          class="flex-1 min-h-0 overflow-y-auto px-4 sm:px-8 py-6 pb-28"
+          class="flex-1 min-h-0 overflow-y-auto px-4 sm:px-8 py-6 pb-20 sm:pb-10"
           onSubmit={handleSubmit}
         >
           <div class="max-w-3xl mx-auto space-y-6">

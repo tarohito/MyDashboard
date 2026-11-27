@@ -396,7 +396,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         />
       }
     >
-      <div class="main-scroll flex-1 overflow-y-auto px-4 pt-5 pb-24 sm:px-6 md:px-8 md:pt-7 space-y-5">
+      <div class="main-scroll flex-1 overflow-y-auto px-4 pt-5 pb-20 sm:px-6 sm:pb-8 md:px-8 md:pt-7 space-y-5">
       {/* Page Header */}
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="space-y-1">

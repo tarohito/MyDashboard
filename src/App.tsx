@@ -7,7 +7,7 @@ import {
   type PostsSubId,
 } from './components/Sidebar';
 import { DashboardContent } from './components/DashboardContent';
-import { FloatingPrompt } from './components/FloatingPrompt';
+import { MenuIcon } from './components/Icons';
 import { LoginPage } from './components/LoginPage';
 import { SecurityModal } from './components/SecurityModal';
 import { createDashboardStore } from './data/dashboardStore';
@@ -131,11 +131,14 @@ function App() {
                   onSelectPostsSub={handleSelectPostsSub}
                 />
 
-                <FloatingPrompt
-                  store={store}
-                  onToggleMobileMenu={() => setMobileMenuOpen((v) => !v)}
-                  onNavigate={(nav) => handleSelectNav(nav)}
-                />
+                <button
+                  type="button"
+                  class="mobile-fab-menu-btn"
+                  aria-label="Buka menu navigasi"
+                  onClick={() => setMobileMenuOpen((v) => !v)}
+                >
+                  <MenuIcon size={20} />
+                </button>
               </main>
             </div>
 
