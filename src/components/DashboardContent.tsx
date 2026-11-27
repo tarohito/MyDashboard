@@ -467,18 +467,16 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 class={`${kpiCardClass} justify-between gap-3`}
                 onClick={() => props.onSelectNav('members')}
               >
-                <div class="w-full flex items-start justify-between gap-3">
-                  <div class="flex flex-col gap-1 min-w-0">
-                    <span class="text-xs font-medium text-[var(--text-muted)]">Total Members</span>
-                    <strong class="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                      {formatCount(props.store.totalMemberCount())}
-                    </strong>
-                  </div>
-                  <span class="w-11 h-11 rounded-[var(--radius-panel)] bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300 inline-flex items-center justify-center shrink-0">
-                    <MembersIcon size={22} />
-                  </span>
+                <span class="w-11 h-11 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+                  <MembersIcon size={22} />
+                </span>
+                <div class="flex flex-col gap-1 min-w-0">
+                  <span class="text-xs font-medium text-[var(--text-muted)]">Total Members</span>
+                  <strong class="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                    {formatCount(props.store.totalMemberCount())}
+                  </strong>
+                  <span class="text-xs text-[var(--text-secondary)]">+18% pertumbuhan bulan ini</span>
                 </div>
-                <span class="text-xs text-[var(--text-secondary)]">+18% pertumbuhan bulan ini</span>
               </button>
 
               <button
@@ -486,20 +484,18 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 class={`${kpiCardClass} justify-between gap-3`}
                 onClick={() => props.onSelectPostsSub('published')}
               >
-                <div class="w-full flex items-start justify-between gap-3">
-                  <div class="flex flex-col gap-1 min-w-0">
-                    <span class="text-xs font-medium text-[var(--text-muted)]">Published Posts</span>
-                    <strong class="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                      {publishedPosts().length}
-                    </strong>
-                  </div>
-                  <span class="w-11 h-11 rounded-[var(--radius-panel)] bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400 inline-flex items-center justify-center shrink-0">
-                    <PostsIcon size={22} />
+                <span class="w-11 h-11 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+                  <PostsIcon size={22} />
+                </span>
+                <div class="flex flex-col gap-1 min-w-0">
+                  <span class="text-xs font-medium text-[var(--text-muted)]">Published Posts</span>
+                  <strong class="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                    {publishedPosts().length}
+                  </strong>
+                  <span class="text-xs text-[var(--text-secondary)]">
+                    {draftPostsCount()} draft · {scheduledPostsCount()} scheduled
                   </span>
                 </div>
-                <span class="text-xs text-[var(--text-secondary)]">
-                  {draftPostsCount()} draft · {scheduledPostsCount()} scheduled
-                </span>
               </button>
 
               <button
@@ -507,18 +503,16 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 class={`${kpiCardClass} justify-between gap-3`}
                 onClick={() => props.onSelectPostsSub('all')}
               >
-                <div class="w-full flex items-start justify-between gap-3">
-                  <div class="flex flex-col gap-1 min-w-0">
-                    <span class="text-xs font-medium text-[var(--text-muted)]">Total Pembacaan</span>
-                    <strong class="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                      {formatCount(totalViews())}
-                    </strong>
-                  </div>
-                  <span class="w-11 h-11 rounded-[var(--radius-panel)] bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400 inline-flex items-center justify-center shrink-0">
-                    <EyeIcon size={22} />
-                  </span>
+                <span class="w-11 h-11 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+                  <EyeIcon size={22} />
+                </span>
+                <div class="flex flex-col gap-1 min-w-0">
+                  <span class="text-xs font-medium text-[var(--text-muted)]">Total Pembacaan</span>
+                  <strong class="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                    {formatCount(totalViews())}
+                  </strong>
+                  <span class="text-xs text-[var(--text-secondary)]">Akumulasi tayangan artikel</span>
                 </div>
-                <span class="text-xs text-[var(--text-secondary)]">Akumulasi tayangan artikel</span>
               </button>
 
               <button
@@ -526,20 +520,18 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 class={`${kpiCardClass} justify-between gap-3`}
                 onClick={() => props.onSelectNav('offers')}
               >
-                <div class="w-full flex items-start justify-between gap-3">
-                  <div class="flex flex-col gap-1 min-w-0">
-                    <span class="text-xs font-medium text-[var(--text-muted)]">Active Offers</span>
-                    <strong class="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                      {activeOffersCount()}
-                    </strong>
-                  </div>
-                  <span class="w-11 h-11 rounded-[var(--radius-panel)] bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400 inline-flex items-center justify-center shrink-0">
-                    <PercentIcon size={22} />
+                <span class="w-11 h-11 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+                  <PercentIcon size={22} />
+                </span>
+                <div class="flex flex-col gap-1 min-w-0">
+                  <span class="text-xs font-medium text-[var(--text-muted)]">Active Offers</span>
+                  <strong class="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                    {activeOffersCount()}
+                  </strong>
+                  <span class="text-xs text-[var(--text-secondary)]">
+                    {props.store.offers().length} total kampanye promo
                   </span>
                 </div>
-                <span class="text-xs text-[var(--text-secondary)]">
-                  {props.store.offers().length} total kampanye promo
-                </span>
               </button>
             </div>
 
