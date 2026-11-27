@@ -190,8 +190,8 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               Posts
             </button>
             <span class="text-[var(--text-muted)]">/</span>
-            <span class="font-semibold text-[var(--text-primary)] truncate">
-              {initial ? 'Edit post' : 'Post baru'}
+            <span class="font-semibold text-[var(--text-primary)] truncate max-w-[200px] sm:max-w-[360px] md:max-w-[480px]">
+              {title().trim() || (initial ? 'Edit post' : 'Post baru')}
             </span>
           </nav>
         </div>
