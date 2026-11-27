@@ -296,8 +296,8 @@ export const TopBar: Component<TopBarProps> = (props) => {
               <span>Kelola Members</span>
             </button>
 
-            <div class="flex items-center justify-between gap-2.5 pl-2.5 pr-1.5 py-1.5 mt-0.5">
-              <div class="inline-flex items-center gap-2.5 text-[13px] font-medium text-[#363945] dark:text-slate-300">
+            <div class="flex items-center justify-between gap-2.5 pl-3 pr-1.5 py-1.5 mt-0.5">
+              <div class="inline-flex items-center gap-[11px] text-[13.5px] font-medium text-[#363945] dark:text-slate-300">
                 <span class="dropdown-item-icon">
                   <ThemeContrastIcon size={18} />
                 </span>
