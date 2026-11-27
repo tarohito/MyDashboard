@@ -11,11 +11,14 @@ import {
   UserIcon,
 } from './Icons';
 
+import type { AuthUser } from '../services/authClient';
+
 interface TopBarProps {
   activeOrderCount: number;
-  userEmail: string;
+  user: AuthUser;
   onQuickOrders: () => void;
   onNavigateHome: () => void;
+  onOpenSecurity: () => void;
   onLogout: () => void;
 }
 
@@ -244,8 +247,8 @@ export const TopBar: Component<TopBarProps> = (props) => {
         <Show when={openMenu() === 'profile'}>
           <div class="topbar-dropdown" role="dialog" aria-label="Menu pengguna">
             <div class="profile-summary">
-              <div class="profile-name">Studio Tarohito</div>
-              <div class="profile-email">{props.userEmail}</div>
+              <div class="profile-name">{props.user.name}</div>
+              <div class="profile-email">{props.user.email}</div>
             </div>
             <button
               type="button"
@@ -260,7 +263,10 @@ export const TopBar: Component<TopBarProps> = (props) => {
             <button
               type="button"
               class="dropdown-action-btn"
-              onClick={() => setOpenMenu(null)}
+              onClick={() => {
+                setOpenMenu(null);
+                props.onOpenSecurity();
+              }}
             >
               <span class="dropdown-item-icon">
                 <ShieldLockIcon size={18} />

@@ -1,4 +1,4 @@
-import { Show, createMemo, createSignal } from 'solid-js';
+import { Show, createMemo, createSignal, onMount } from 'solid-js';
 import './App.css';
 import { TopBar } from './components/TopBar';
 import {
@@ -11,22 +11,22 @@ import {
 import { DashboardContent } from './components/DashboardContent';
 import { FloatingPrompt } from './components/FloatingPrompt';
 import { LoginPage } from './components/LoginPage';
+import { SecurityModal } from './components/SecurityModal';
 import { createDashboardStore } from './data/dashboardStore';
-
-const AUTH_STORAGE_KEY = 'mydashboard_v1_auth_email';
-
-function loadAuthEmail(): string | null {
-  try {
-    return localStorage.getItem(AUTH_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
+import {
+  fetchCurrentSession,
+  logoutSession,
+  type AuthSessionState,
+} from './services/authClient';
 
 function App() {
   const store = createDashboardStore();
 
-  const [authEmail, setAuthEmail] = createSignal<string | null>(loadAuthEmail());
+  // Session state kept strictly in memory (never in localStorage); cookie is HttpOnly
+  const [session, setSession] = createSignal<AuthSessionState | null>(null);
+  const [checkingSession, setCheckingSession] = createSignal(true);
+  const [securityModalOpen, setSecurityModalOpen] = createSignal(false);
+
   const [activeNav, setActiveNav] = createSignal<NavSectionId>('beranda');
   const [activeArtikelSub, setActiveArtikelSub] = createSignal<ArtikelSubId>('semua');
   const [activeProyekSub, setActiveProyekSub] = createSignal<ProyekSubId>('semua');
@@ -37,26 +37,38 @@ function App() {
   const [feedbackText, setFeedbackText] = createSignal('');
   const [feedbackSent, setFeedbackSent] = createSignal(false);
 
+  onMount(async () => {
+    // Clean up any legacy client-side auth keys
+    try {
+      localStorage.removeItem('mydashboard_v1_auth_email');
+    } catch {
+      // ignore
+    }
+    try {
+      const active = await fetchCurrentSession();
+      setSession(active);
+    } catch {
+      setSession(null);
+    } finally {
+      setCheckingSession(false);
+    }
+  });
+
   const activeOrderCount = createMemo(
     () => store.orders().filter((o) => o.status !== 'Selesai').length,
   );
 
-  const handleLogin = (email: string) => {
-    setAuthEmail(email);
-    try {
-      localStorage.setItem(AUTH_STORAGE_KEY, email);
-    } catch {
-      // ignore storage errors
-    }
+  const handleAuthenticated = (newSession: AuthSessionState) => {
+    setSession(newSession);
   };
 
-  const handleLogout = () => {
-    setAuthEmail(null);
+  const handleLogout = async () => {
+    const current = session();
+    setSecurityModalOpen(false);
     setMobileMenuOpen(false);
-    try {
-      localStorage.removeItem(AUTH_STORAGE_KEY);
-    } catch {
-      // ignore storage errors
+    setSession(null);
+    if (current?.csrfToken) {
+      await logoutSession(current.csrfToken).catch(() => {});
     }
   };
 
@@ -95,99 +107,130 @@ function App() {
   };
 
   return (
-    <Show when={authEmail()} fallback={<LoginPage onLogin={handleLogin} />}>
-      {(email) => (
-        <div class="app-shell">
-          <TopBar
-            activeOrderCount={activeOrderCount()}
-            userEmail={email()}
-            onQuickOrders={() => handleSelectNav('orderan')}
-            onNavigateHome={() => handleSelectNav('beranda')}
-            onLogout={handleLogout}
-          />
-
-          <div class="dashboard-frame">
-            <Sidebar
-              activeNav={activeNav()}
-              activeArtikelSub={activeArtikelSub()}
-              activeProyekSub={activeProyekSub()}
-              activeOrderanSub={activeOrderanSub()}
-              mobileOpen={mobileMenuOpen()}
-              onSelectNav={handleSelectNav}
-              onSelectArtikelSub={handleSelectArtikelSub}
-              onSelectProyekSub={handleSelectProyekSub}
-              onSelectOrderanSub={handleSelectOrderanSub}
-              onOpenFeedback={() => {
-                setMobileMenuOpen(false);
-                setFeedbackModalOpen(true);
-              }}
-              onCloseMobile={() => setMobileMenuOpen(false)}
+    <Show
+      when={!checkingSession()}
+      fallback={
+        <div class="login-page">
+          <div class="auth-checking-pill">Memeriksa sesi aman...</div>
+        </div>
+      }
+    >
+      <Show
+        when={session()}
+        fallback={<LoginPage onAuthenticated={handleAuthenticated} />}
+      >
+        {(activeSession) => (
+          <div class="app-shell">
+            <TopBar
+              activeOrderCount={activeOrderCount()}
+              user={activeSession().user}
+              onQuickOrders={() => handleSelectNav('orderan')}
+              onNavigateHome={() => handleSelectNav('beranda')}
+              onOpenSecurity={() => setSecurityModalOpen(true)}
+              onLogout={handleLogout}
             />
 
-            <main class="main-stage">
-              <DashboardContent
-                store={store}
+            <div class="dashboard-frame">
+              <Sidebar
                 activeNav={activeNav()}
                 activeArtikelSub={activeArtikelSub()}
                 activeProyekSub={activeProyekSub()}
                 activeOrderanSub={activeOrderanSub()}
+                mobileOpen={mobileMenuOpen()}
                 onSelectNav={handleSelectNav}
                 onSelectArtikelSub={handleSelectArtikelSub}
                 onSelectProyekSub={handleSelectProyekSub}
                 onSelectOrderanSub={handleSelectOrderanSub}
+                onOpenFeedback={() => {
+                  setMobileMenuOpen(false);
+                  setFeedbackModalOpen(true);
+                }}
+                onCloseMobile={() => setMobileMenuOpen(false)}
               />
 
-              <FloatingPrompt
-                store={store}
-                onToggleMobileMenu={() => setMobileMenuOpen((v) => !v)}
-                onNavigate={(nav) => handleSelectNav(nav)}
-              />
-            </main>
-          </div>
+              <main class="main-stage">
+                <DashboardContent
+                  store={store}
+                  activeNav={activeNav()}
+                  activeArtikelSub={activeArtikelSub()}
+                  activeProyekSub={activeProyekSub()}
+                  activeOrderanSub={activeOrderanSub()}
+                  onSelectNav={handleSelectNav}
+                  onSelectArtikelSub={handleSelectArtikelSub}
+                  onSelectProyekSub={handleSelectProyekSub}
+                  onSelectOrderanSub={handleSelectOrderanSub}
+                />
 
-          {/* Feedback Modal */}
-          <Show when={feedbackModalOpen()}>
-            <div class="modal-backdrop" onClick={() => setFeedbackModalOpen(false)}>
-              <div class="modal-card" onClick={(e) => e.stopPropagation()}>
-                <div class="modal-header">
-                  <h2 class="modal-title">Beri masukan</h2>
-                  <button
-                    type="button"
-                    class="modal-close"
-                    aria-label="Tutup modal masukan"
-                    onClick={() => setFeedbackModalOpen(false)}
-                  >
-                    ×
-                  </button>
-                </div>
-                <form onSubmit={handleSubmitFeedback}>
-                  <p class="modal-body">
-                    Sampaikan saran atau pengalaman Anda menggunakan dashboard ini.
-                  </p>
-                  <textarea
-                    class="feedback-textarea"
-                    placeholder="Tulis masukan Anda di sini..."
-                    value={feedbackText()}
-                    onInput={(e) => setFeedbackText(e.currentTarget.value)}
-                  />
-                  <div class="modal-actions">
+                <FloatingPrompt
+                  store={store}
+                  onToggleMobileMenu={() => setMobileMenuOpen((v) => !v)}
+                  onNavigate={(nav) => handleSelectNav(nav)}
+                />
+              </main>
+            </div>
+
+            {/* Security & Active Sessions Modal */}
+            <Show when={securityModalOpen()}>
+              <SecurityModal
+                user={activeSession().user}
+                csrfToken={activeSession().csrfToken}
+                onClose={() => setSecurityModalOpen(false)}
+                onUserUpdated={(updatedUser) =>
+                  setSession((prev) =>
+                    prev ? { ...prev, user: updatedUser } : prev,
+                  )
+                }
+                onLoggedOut={() => {
+                  setSecurityModalOpen(false);
+                  setSession(null);
+                }}
+              />
+            </Show>
+
+            {/* Feedback Modal */}
+            <Show when={feedbackModalOpen()}>
+              <div class="modal-backdrop" onClick={() => setFeedbackModalOpen(false)}>
+                <div class="modal-card" onClick={(e) => e.stopPropagation()}>
+                  <div class="modal-header">
+                    <h2 class="modal-title">Beri masukan</h2>
                     <button
                       type="button"
-                      class="subview-back-btn"
+                      class="modal-close"
+                      aria-label="Tutup modal masukan"
                       onClick={() => setFeedbackModalOpen(false)}
                     >
-                      Batal
-                    </button>
-                    <button type="submit" class="btn-primary">
-                      {feedbackSent() ? 'Terkirim ✓' : 'Kirim masukan'}
+                      ×
                     </button>
                   </div>
-                </form>
+                  <form onSubmit={handleSubmitFeedback}>
+                    <p class="modal-body">
+                      Sampaikan saran atau pengalaman Anda menggunakan dashboard ini.
+                    </p>
+                    <textarea
+                      class="feedback-textarea"
+                      placeholder="Tulis masukan Anda di sini..."
+                      value={feedbackText()}
+                      onInput={(e) => setFeedbackText(e.currentTarget.value)}
+                    />
+                    <div class="modal-actions">
+                      <button
+                        type="button"
+                        class="subview-back-btn"
+                        onClick={() => setFeedbackModalOpen(false)}
+                      >
+                        Batal
+                      </button>
+                      <button type="submit" class="btn-primary">
+                        {feedbackSent() ? 'Terkirim ✓' : 'Kirim masukan'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
               </div>
-            </div>
-          </Show>
-        </div>
-      )}
+            </Show>
+          </div>
+        )}
+      </Show>
     </Show>
   );
 }
