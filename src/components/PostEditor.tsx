@@ -6,6 +6,7 @@ import type {
   TagItem,
 } from '../data/dashboardStore';
 import { ChevronDownIcon, DockPanelIcon, EditIcon } from './Icons';
+import { InfoTooltip } from './InfoTooltip';
 import { SelectDropdown } from './SelectDropdown';
 import { TiptapEditor, type OutlineHeading } from './TiptapEditor';
 
@@ -266,27 +267,14 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
 
             {/* Featured Image Dropzone */}
             <div class="space-y-2">
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1">
                 <span class="text-[13px] font-semibold text-[var(--text-primary)]">
                   Featured Image
                 </span>
-                <span
-                  class="text-[var(--text-muted)] inline-flex"
-                  title="Gambar sampul utama yang tampil di daftar artikel dan pratinjau situs."
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                  >
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 16v-4" />
-                    <path d="M12 8h.01" />
-                  </svg>
-                </span>
+                <InfoTooltip
+                  label="Informasi Featured Image"
+                  text="Digunakan sebagai visual utama postingan ini di halaman daftar dan di atas postingan"
+                />
               </div>
 
               <input
@@ -502,9 +490,15 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               </label>
 
               <div class="flex items-center justify-between gap-3 pt-0.5">
-                <span class="text-[12.5px] font-semibold text-[var(--text-secondary)]">
-                  Bahasa konten
-                </span>
+                <div class="inline-flex items-center gap-1">
+                  <span class="text-[12.5px] font-semibold text-[var(--text-secondary)]">
+                    Bahasa konten
+                  </span>
+                  <InfoTooltip
+                    label="Informasi Bahasa konten"
+                    text="Menentukan bahasa utama konten untuk optimasi pencarian dan aksesibilitas pembaca."
+                  />
+                </div>
                 <div class="w-[162px]">
                   <SelectDropdown<'ID' | 'EN'>
                     ariaLabel="Bahasa konten"
@@ -518,7 +512,13 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
 
             {/* Section 3: Byline */}
             <div class="p-5 border-b border-[var(--border-subtle)] space-y-3">
-              <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">Byline</h2>
+              <div class="flex items-center gap-1">
+                <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">Byline</h2>
+                <InfoTooltip
+                  label="Informasi Byline"
+                  text="Nama penulis yang ditampilkan pada halaman artikel dan arsip publikasi."
+                />
+              </div>
               <SelectDropdown<string>
                 ariaLabel="Pilih byline penulis"
                 value={author()}
