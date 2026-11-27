@@ -1,4 +1,12 @@
-import { Show, createSignal, type Component } from 'solid-js';
+import {
+  arrow,
+  autoUpdate,
+  computePosition,
+  flip,
+  offset,
+  shift,
+} from '@floating-ui/dom';
+import { Show, createEffect, createSignal, onCleanup, type Component } from 'solid-js';
 import { Portal } from 'solid-js/web';
 
 interface InfoTooltipProps {
@@ -8,36 +16,66 @@ interface InfoTooltipProps {
 
 export const InfoTooltip: Component<InfoTooltipProps> = (props) => {
   const [open, setOpen] = createSignal(false);
-  const [pos, setPos] = createSignal({ top: 0, left: 0, arrowLeft: 120 });
 
   let triggerRef: HTMLButtonElement | undefined;
+  let tooltipRef: HTMLDivElement | undefined;
+  let arrowRef: HTMLSpanElement | undefined;
 
-  const updatePos = () => {
-    if (!triggerRef) return;
-    const rect = triggerRef.getBoundingClientRect();
-    const tooltipWidth = 264;
-    const margin = 12;
-    const centerX = rect.left + rect.width / 2;
-    const rawLeft = centerX - tooltipWidth / 2;
-    const clampedLeft = Math.min(
-      Math.max(margin, rawLeft),
-      window.innerWidth - tooltipWidth - margin,
-    );
-    const arrowLeft = Math.min(
-      Math.max(16, centerX - clampedLeft),
-      tooltipWidth - 16,
-    );
-    setPos({
-      top: rect.top - 10,
-      left: clampedLeft,
-      arrowLeft,
+  createEffect(() => {
+    if (!open()) return;
+
+    let stopAutoUpdate: (() => void) | undefined;
+
+    const rafId = requestAnimationFrame(() => {
+      if (!triggerRef || !tooltipRef || !arrowRef) return;
+      const triggerEl = triggerRef;
+      const tooltipEl = tooltipRef;
+      const arrowEl = arrowRef;
+
+      stopAutoUpdate = autoUpdate(triggerEl, tooltipEl, () => {
+        computePosition(triggerEl, tooltipEl, {
+          placement: 'top',
+          middleware: [
+            offset(10),
+            flip({ padding: 12 }),
+            shift({ padding: 12 }),
+            arrow({ element: arrowEl, padding: 12 }),
+          ],
+        }).then(({ x, y, placement, middlewareData }) => {
+          Object.assign(tooltipEl.style, {
+            left: `${x}px`,
+            top: `${y}px`,
+          });
+
+          const side = placement.split('-')[0] as 'top' | 'bottom' | 'left' | 'right';
+          const staticSide = {
+            top: 'bottom',
+            right: 'left',
+            bottom: 'top',
+            left: 'right',
+          }[side];
+
+          const arrowX = middlewareData.arrow?.x;
+          const arrowY = middlewareData.arrow?.y;
+
+          Object.assign(arrowEl.style, {
+            left: arrowX != null ? `${arrowX}px` : '',
+            top: arrowY != null ? `${arrowY}px` : '',
+            right: '',
+            bottom: '',
+            [staticSide]: '-6px',
+          });
+
+          arrowEl.dataset.side = side;
+        });
+      });
     });
-  };
 
-  const handleOpen = () => {
-    updatePos();
-    setOpen(true);
-  };
+    onCleanup(() => {
+      cancelAnimationFrame(rafId);
+      stopAutoUpdate?.();
+    });
+  });
 
   return (
     <>
@@ -46,17 +84,13 @@ export const InfoTooltip: Component<InfoTooltipProps> = (props) => {
         type="button"
         class="w-5 h-5 rounded-full text-[var(--text-muted)] inline-flex items-center justify-center transition-colors hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]/40"
         aria-label={props.label ?? 'Informasi'}
-        onMouseEnter={handleOpen}
+        onMouseEnter={() => setOpen(true)}
         onMouseLeave={() => setOpen(false)}
-        onFocus={handleOpen}
+        onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onClick={(e) => {
           e.preventDefault();
-          if (open()) {
-            setOpen(false);
-          } else {
-            handleOpen();
-          }
+          setOpen((v) => !v);
         }}
       >
         <svg
@@ -79,20 +113,16 @@ export const InfoTooltip: Component<InfoTooltipProps> = (props) => {
       <Show when={open()}>
         <Portal>
           <div
+            ref={tooltipRef}
             role="tooltip"
-            class="fixed z-[90] w-[264px] -translate-y-full pointer-events-none"
-            style={{
-              top: `${pos().top}px`,
-              left: `${pos().left}px`,
-            }}
+            class="fixed top-0 left-0 z-[90] max-w-[min(264px,calc(100vw-24px))] pointer-events-none"
           >
             <div class="relative px-3.5 py-2.5 rounded-[var(--radius-panel)] bg-[var(--surface-elevated)] border border-[var(--border-strong)] shadow-[var(--shadow-popover)] text-[12.5px] leading-relaxed text-[var(--text-primary)]">
               {props.text}
-              {/* Bottom caret arrow */}
               <span
+                ref={arrowRef}
                 aria-hidden="true"
-                class="absolute -bottom-[6px] -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-[var(--surface-elevated)] border-r border-b border-[var(--border-strong)]"
-                style={{ left: `${pos().arrowLeft}px` }}
+                class="absolute w-2.5 h-2.5 rotate-45 bg-[var(--surface-elevated)] border-[var(--border-strong)] data-[side=top]:border-r data-[side=top]:border-b data-[side=bottom]:border-l data-[side=bottom]:border-t"
               />
             </div>
           </div>

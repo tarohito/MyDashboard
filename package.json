@@ -11,6 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@floating-ui/dom": "^1.8.0",
     "@hono/node-server": "^2.1.11",
     "@tiptap/core": "^3.35.0",
     "@tiptap/extension-image": "^3.35.0",
