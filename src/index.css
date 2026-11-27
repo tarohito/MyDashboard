@@ -44,10 +44,11 @@
   --shadow-floating: 0 10px 30px rgba(17, 24, 39, 0.1);
   --shadow-popover: 0 16px 40px rgba(17, 24, 39, 0.15);
 
-  --scrollbar-size: 5px;
-  --scrollbar-thumb: rgba(114, 118, 135, 0.28);
-  --scrollbar-thumb-hover: rgba(114, 118, 135, 0.48);
-  --scrollbar-thumb-active: rgba(103, 61, 230, 0.65);
+  --scrollbar-size: 7px;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(100, 110, 132, 0.42);
+  --scrollbar-thumb-hover: rgba(71, 80, 102, 0.68);
+  --scrollbar-thumb-active: rgba(103, 61, 230, 0.78);
 
   /* Dynamic border-radius scale */
   --radius-base: 10px;
@@ -104,8 +105,9 @@
   --shadow-floating: 0 14px 36px rgba(0, 0, 0, 0.5);
   --shadow-popover: 0 20px 48px rgba(0, 0, 0, 0.62);
 
-  --scrollbar-thumb: rgba(148, 163, 184, 0.28);
-  --scrollbar-thumb-hover: rgba(148, 163, 184, 0.48);
+  --scrollbar-thumb: rgba(148, 163, 184, 0.38);
+  --scrollbar-thumb-hover: rgba(186, 198, 218, 0.65);
+  --scrollbar-thumb-active: rgba(130, 94, 246, 0.82);
 }
 
 @layer base {
@@ -115,10 +117,12 @@
     box-sizing: border-box;
   }
 
-  /* Modern, frameless & compact custom scrollbar */
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) transparent;
+  /* Custom slim, clean & clearly visible scrollbar across all scrollable areas */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    }
   }
 
   *::-webkit-scrollbar {
@@ -129,7 +133,7 @@
   *::-webkit-scrollbar-track,
   *::-webkit-scrollbar-track-piece,
   *::-webkit-scrollbar-corner {
-    background: transparent;
+    background: var(--scrollbar-track);
     border: none;
   }
 
@@ -142,8 +146,9 @@
   *::-webkit-scrollbar-thumb {
     background-color: var(--scrollbar-thumb);
     border-radius: var(--radius-pill);
-    border: none;
-    transition: background-color 0.18s ease;
+    border: 1px solid transparent;
+    background-clip: content-box;
+    min-height: 36px;
   }
 
   *::-webkit-scrollbar-thumb:hover {
