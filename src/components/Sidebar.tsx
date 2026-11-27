@@ -72,7 +72,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
   });
 
   const primaryItems: PrimaryNavItem[] = [
-    { id: 'beranda', label: 'Beranda', icon: () => <HomeIcon /> },
+    { id: 'beranda', label: 'Dasbor', icon: () => <HomeIcon /> },
     { id: 'artikel', label: 'Artikel', icon: () => <ArticleIcon /> },
     { id: 'proyek', label: 'Proyek & Porto', icon: () => <PortfolioIcon /> },
     { id: 'orderan', label: 'Orderan Jasa', icon: () => <OrdersIcon /> },

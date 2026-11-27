@@ -54,7 +54,7 @@ export const TopBar: Component<TopBarProps> = (props) => {
         <button
           type="button"
           class="brand-logo-btn"
-          aria-label="Beranda"
+          aria-label="Dasbor"
           onClick={props.onNavigateHome}
         >
           <BrandLogoIcon size={28} />
