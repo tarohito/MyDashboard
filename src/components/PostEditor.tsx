@@ -38,9 +38,9 @@ const POST_STATUS_OPTIONS: {
   label: string;
   tone: 'success' | 'brand' | 'neutral';
 }[] = [
-  { value: 'Draft', label: 'Versi draf', tone: 'neutral' },
+  { value: 'Draft', label: 'Draf', tone: 'neutral' },
   { value: 'Scheduled', label: 'Dijadwalkan', tone: 'brand' },
-  { value: 'Published', label: 'Dipublikasikan', tone: 'success' },
+  { value: 'Published', label: 'Terbit', tone: 'success' },
 ];
 
 const POST_ACCESS_OPTIONS: {
@@ -48,8 +48,8 @@ const POST_ACCESS_OPTIONS: {
   label: string;
   tone: 'warn' | 'success';
 }[] = [
-  { value: 'Free', label: 'Free', tone: 'warn' },
-  { value: 'Paid', label: 'Paid', tone: 'success' },
+  { value: 'Free', label: 'Gratis', tone: 'warn' },
+  { value: 'Paid', label: 'Berbayar', tone: 'success' },
 ];
 
 const BYLINE_OPTIONS = [
@@ -149,7 +149,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
 
   const saveLabel = () => {
     if (initial) return 'Simpan perubahan';
-    if (status() === 'Published') return 'Publikasikan';
+    if (status() === 'Published') return 'Terbitkan';
     if (status() === 'Scheduled') return 'Jadwalkan';
     return 'Simpan draf';
   };
@@ -162,8 +162,8 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
           <button
             type="button"
             class="w-8 h-8 rounded-[var(--radius-compact)] text-[var(--text-secondary)] inline-flex items-center justify-center transition-colors hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]"
-            aria-label="Kembali ke daftar posts"
-            data-tooltip="Kembali ke Posts"
+            aria-label="Kembali ke daftar postingan"
+            data-tooltip="Kembali ke daftar postingan"
             onClick={props.onCancel}
           >
             <svg
@@ -181,17 +181,17 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
             </svg>
           </button>
 
-          <nav class="flex items-center gap-1.5 text-[13.5px] min-w-0" aria-label="Breadcrumb">
+          <nav class="flex items-center gap-1.5 text-[13.5px] min-w-0" aria-label="Navigasi halaman">
             <button
               type="button"
               class="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
               onClick={props.onCancel}
             >
-              Posts
+              Postingan
             </button>
             <span class="text-[var(--text-muted)]">/</span>
             <span class="font-semibold text-[var(--text-primary)] truncate max-w-[200px] sm:max-w-[360px] md:max-w-[480px]">
-              {title().trim() || (initial ? 'Edit post' : 'Post baru')}
+              {title().trim() || (initial ? 'Edit postingan' : 'Postingan baru')}
             </span>
           </nav>
         </div>
@@ -222,8 +222,8 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                 ? 'bg-[var(--surface-subtle)] text-[var(--text-primary)]'
                 : 'bg-[var(--surface-card)] text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)]'
             }`}
-            aria-label={sidebarOpen() ? 'Sembunyikan panel kanan' : 'Tampilkan panel kanan'}
-            data-tooltip={sidebarOpen() ? 'Sembunyikan panel kanan' : 'Tampilkan panel kanan'}
+            aria-label={sidebarOpen() ? 'Sembunyikan panel pengaturan' : 'Tampilkan panel pengaturan'}
+            data-tooltip={sidebarOpen() ? 'Sembunyikan panel pengaturan' : 'Tampilkan panel pengaturan'}
             onClick={() => setSidebarOpen((v) => !v)}
           >
             <DockPanelIcon size={17} />
@@ -239,33 +239,33 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
           onSubmit={handleSubmit}
         >
           <div class="max-w-3xl mx-auto space-y-6">
-            {/* Title */}
+            {/* Judul */}
             <div class="space-y-2">
               <label
                 for="editor-post-title"
                 class="block text-[13px] font-semibold text-[var(--text-primary)]"
               >
-                Title
+                Judul
               </label>
               <input
                 id="editor-post-title"
                 type="text"
                 class="domain-input"
-                placeholder="Masukkan judul artikel..."
+                placeholder="Tulis judul artikel..."
                 value={title()}
                 onInput={(e) => handleTitleInput(e.currentTarget.value)}
               />
             </div>
 
-            {/* Featured Image Dropzone */}
+            {/* Gambar Utama */}
             <div class="space-y-2">
               <div class="flex items-center gap-1">
                 <span class="text-[13px] font-semibold text-[var(--text-primary)]">
-                  Featured Image
+                  Gambar Utama
                 </span>
                 <InfoTooltip
-                  label="Informasi Featured Image"
-                  text="Digunakan sebagai visual utama postingan ini di halaman daftar dan di atas postingan"
+                  label="Informasi Gambar Utama"
+                  text="Ditampilkan sebagai gambar sampul artikel di halaman daftar dan bagian atas artikel."
                 />
               </div>
 
@@ -316,9 +316,9 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                         </svg>
                       </span>
                       <p class="text-[13px] text-[var(--text-secondary)]">
-                        Lepaskan gambar di sini atau{' '}
+                        Seret gambar ke sini atau{' '}
                         <span class="font-semibold text-[var(--text-primary)] underline underline-offset-2">
-                          telusuri
+                          pilih file
                         </span>
                       </p>
                     </div>
@@ -329,7 +329,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                   <div class="relative overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]">
                     <img
                       src={imgUrl()}
-                      alt="Featured preview"
+                      alt="Pratinjau gambar utama"
                       class="w-full max-h-64 object-cover block"
                     />
                     <div class="absolute top-3 right-3 flex items-center gap-2">
@@ -353,10 +353,10 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               </Show>
             </div>
 
-            {/* Content (Tiptap Rich-Text WYSIWYG Editor) */}
+            {/* Isi Artikel */}
             <div class="space-y-2.5">
               <span class="block text-[13px] font-semibold text-[var(--text-primary)]">
-                Content
+                Isi Artikel
               </span>
               <TiptapEditor
                 initialContent={initial?.content ?? ''}
@@ -371,19 +371,19 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               />
             </div>
 
-            {/* Excerpt */}
+            {/* Ringkasan */}
             <div class="space-y-2">
               <label
                 for="editor-post-excerpt"
                 class="block text-[13px] font-semibold text-[var(--text-primary)]"
               >
-                Excerpt
+                Ringkasan
               </label>
               <textarea
                 id="editor-post-excerpt"
                 rows={3}
                 class="w-full p-3.5 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-input)] text-[13.5px] leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none resize-y transition-colors focus:border-[var(--brand-primary)]"
-                placeholder="Masukkan ringkasan singkat atau konten markdown..."
+                placeholder="Tulis ringkasan singkat isi artikel..."
                 value={excerpt()}
                 onInput={(e) => setExcerpt(e.currentTarget.value)}
               />
@@ -393,7 +393,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
 
         {/* Right Inspector Sidebar (smooth collapse/expand) */}
         <aside
-          aria-label="Pengaturan post"
+          aria-label="Pengaturan postingan"
           aria-hidden={!sidebarOpen()}
           class={`shrink-0 bg-[var(--surface-card)] overflow-hidden transition-[width,max-height,opacity,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             sidebarOpen()
@@ -406,9 +406,9 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               sidebarOpen() ? 'translate-x-0' : 'lg:translate-x-4'
             }`}
           >
-            {/* Section 1: Publikasikan */}
+            {/* Section 1: Publikasi */}
             <div class="p-5 border-b border-[var(--border-subtle)] space-y-3.5">
-              <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">Publikasikan</h2>
+              <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">Publikasi</h2>
 
               <div class="flex items-start gap-2.5 p-3 rounded-[var(--radius-control)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)]">
                 <span
@@ -423,17 +423,17 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                 <div class="space-y-1 text-xs">
                   <strong class="block font-semibold text-[var(--text-primary)]">
                     {status() === 'Draft'
-                      ? 'Versi draf'
+                      ? 'Masih draf'
                       : status() === 'Scheduled'
-                        ? 'Terjadwal tayang'
-                        : 'Siap dipublikasikan'}
+                        ? 'Dijadwalkan tayang'
+                        : 'Siap diterbitkan'}
                   </strong>
                   <p class="text-[var(--text-secondary)] leading-relaxed">
                     {status() === 'Draft'
-                      ? 'Menyimpan membuat draf yang tetap sembunyi dari situs. Anda dapat memublikasikan itu setelah penyimpanan pertama.'
+                      ? 'Artikel disimpan sebagai draf dan belum tampil di situs. Anda bisa menerbitkannya kapan saja.'
                       : status() === 'Scheduled'
-                        ? 'Post akan tayang otomatis sesuai jadwal yang ditentukan.'
-                        : 'Post akan langsung tampil di halaman situs publik.'}
+                        ? 'Artikel akan terbit otomatis sesuai jadwal yang Anda tentukan.'
+                        : 'Artikel akan langsung tayang dan dapat dibaca pengunjung situs.'}
                   </p>
                 </div>
               </div>
@@ -451,7 +451,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
 
                 <Show when={status() === 'Scheduled'}>
                   <label class="form-field">
-                    <span>Jadwal tayang</span>
+                    <span>Jadwal terbit</span>
                     <input
                       type="text"
                       class="domain-input"
@@ -463,12 +463,12 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               </div>
             </div>
 
-            {/* Section 2: URL */}
+            {/* Section 2: Tautan (URL) */}
             <div class="p-5 border-b border-[var(--border-subtle)] space-y-3.5">
-              <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">URL</h2>
+              <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">Tautan (URL)</h2>
 
               <label class="form-field">
-                <span>Slug</span>
+                <span>Alamat URL</span>
                 <input
                   type="text"
                   class="domain-input font-mono text-[12.5px]"
@@ -482,24 +482,24 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               </label>
             </div>
 
-            {/* Section 3: Byline */}
+            {/* Section 3: Penulis */}
             <div class="p-5 border-b border-[var(--border-subtle)] space-y-3">
               <div class="flex items-center gap-1">
-                <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">Byline</h2>
+                <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">Penulis</h2>
                 <InfoTooltip
-                  label="Informasi Byline"
-                  text="Nama penulis yang ditampilkan pada halaman artikel dan arsip publikasi."
+                  label="Informasi Penulis"
+                  text="Nama penulis yang ditampilkan pada halaman artikel."
                 />
               </div>
               <SelectDropdown<string>
-                ariaLabel="Pilih byline penulis"
+                ariaLabel="Pilih penulis artikel"
                 value={author()}
                 options={BYLINE_OPTIONS}
                 onChange={setAuthor}
               />
             </div>
 
-            {/* Section 4: Kerangka (Outline) */}
+            {/* Section 4: Daftar Isi */}
             <div class="p-5 border-b border-[var(--border-subtle)] space-y-3">
               <button
                 type="button"
@@ -507,7 +507,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                 aria-expanded={outlineOpen()}
                 onClick={() => setOutlineOpen((v) => !v)}
               >
-                <span>Kerangka</span>
+                <span>Daftar Isi</span>
                 <ChevronDownIcon
                   size={15}
                   class={`text-[var(--text-muted)] transition-transform duration-150 ${
@@ -521,7 +521,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                   when={outlineHeadings().length > 0}
                   fallback={
                     <p class="text-xs text-[var(--text-muted)]">
-                      Tidak ada judul di dokumen
+                      Belum ada subjudul di artikel
                     </p>
                   }
                 >
@@ -545,17 +545,17 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               </Show>
             </div>
 
-            {/* Optional Extra Post Settings (Tag, Access, Newsletter) */}
+            {/* Pengaturan Lanjutan (Kategori, Akses, Newsletter) */}
             <Show when={showAdvancedSidebar()}>
               <div class="p-5 border-b border-[var(--border-subtle)] space-y-3.5">
                 <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">
-                  Distribusi &amp; Tag
+                  Kategori &amp; Akses
                 </h2>
 
                 <label class="form-field">
-                  <span>Tag utama</span>
+                  <span>Kategori / Tag</span>
                   <SelectDropdown<string>
-                    ariaLabel="Tag utama"
+                    ariaLabel="Kategori atau tag"
                     value={tag()}
                     options={tagOptions()}
                     onChange={setTag}
@@ -563,9 +563,9 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                 </label>
 
                 <label class="form-field">
-                  <span>Akses member</span>
+                  <span>Akses pembaca</span>
                   <SelectDropdown<PostAccess>
-                    ariaLabel="Akses member"
+                    ariaLabel="Akses pembaca"
                     value={access()}
                     options={POST_ACCESS_OPTIONS}
                     onChange={setAccess}
@@ -574,7 +574,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
 
                 <div class="flex items-center justify-between gap-2 pt-1">
                   <span class="text-[12.5px] font-semibold text-[var(--text-secondary)]">
-                    Kirim Newsletter
+                    Kirim ke Newsletter
                   </span>
                   <button
                     type="button"
@@ -592,7 +592,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               </div>
             </Show>
 
-            {/* Footer: Sesuaikan bilah samping */}
+            {/* Footer: Pengaturan lanjutan */}
             <div class="p-4">
               <button
                 type="button"
@@ -602,8 +602,8 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                 <EditIcon size={15} />
                 <span>
                   {showAdvancedSidebar()
-                    ? 'Sembunyikan opsi tambahan'
-                    : 'Sesuaikan bilah samping'}
+                    ? 'Sembunyikan pengaturan lanjutan'
+                    : 'Pengaturan lanjutan'}
                 </span>
               </button>
             </div>

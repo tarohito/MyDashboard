@@ -36,22 +36,22 @@ interface SlashCommandItem {
 const SLASH_COMMANDS: SlashCommandItem[] = [
   {
     id: 'h1',
-    label: 'Heading 1',
+    label: 'Judul Besar',
     desc: 'Judul bagian utama',
     badge: 'H1',
     run: (ed) => ed.chain().focus().toggleHeading({ level: 1 }).run(),
   },
   {
     id: 'h2',
-    label: 'Heading 2',
+    label: 'Subjudul',
     desc: 'Subjudul bagian',
     badge: 'H2',
     run: (ed) => ed.chain().focus().toggleHeading({ level: 2 }).run(),
   },
   {
     id: 'h3',
-    label: 'Heading 3',
-    desc: 'Subjudul kecil',
+    label: 'Subjudul Kecil',
+    desc: 'Subjudul tingkat lanjut',
     badge: 'H3',
     run: (ed) => ed.chain().focus().toggleHeading({ level: 3 }).run(),
   },
