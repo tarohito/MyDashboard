@@ -446,6 +446,139 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         {/* 1. DASHBOARD */}
         <Match when={props.activeNav === 'dashboard'}>
           <div class="space-y-5">
+            {/* Editorial Blog Hero Banner */}
+            <section
+              aria-label="Ringkasan publikasi blog"
+              class="relative overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]"
+            >
+              {/* Soft right-side lavender/violet gradient wash */}
+              <div
+                aria-hidden="true"
+                class="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#e8e3ff]/80 dark:to-[#673de6]/20"
+              />
+              <div
+                aria-hidden="true"
+                class="pointer-events-none absolute -top-24 right-0 w-[440px] h-[280px] rounded-full bg-[#cfc5ff]/45 dark:bg-[#825ef6]/20 blur-3xl"
+              />
+
+              <div class="relative flex flex-col md:flex-row items-stretch justify-between gap-6 px-6 py-6 sm:px-8 sm:py-7 min-h-[196px]">
+                {/* Left Copy & CTA */}
+                <div class="flex flex-col justify-center gap-3 max-w-md z-10">
+                  <h2 class="text-[24px] sm:text-[26px] font-semibold tracking-tight leading-[1.2] text-[var(--text-primary)]">
+                    Tulis &amp; publikasikan artikel berikutnya
+                  </h2>
+                  <p class="text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
+                    Kelola draf tulisan, kirim newsletter ke pembaca setia, dan pantau performa blog Anda di satu tempat.
+                  </p>
+                  <div class="flex flex-wrap items-center gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      class="btn-primary"
+                      onClick={openNewPostModal}
+                    >
+                      <PlusIcon size={16} />
+                      <span>Tulis artikel baru</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="subview-back-btn"
+                      onClick={() => props.onSelectPostsSub('all')}
+                    >
+                      Kelola posts
+                    </button>
+                  </div>
+                </div>
+
+                {/* Right Layered Editorial UI Illustration */}
+                <div
+                  aria-hidden="true"
+                  class="hidden md:block relative w-[360px] lg:w-[410px] shrink-0 select-none"
+                >
+                  {/* Floating tilted purple badge icon */}
+                  <div class="absolute left-0 bottom-7 z-20 w-12 h-12 rounded-[14px] bg-[var(--brand-primary)] text-white shadow-lg shadow-[#673de6]/30 -rotate-12 inline-flex items-center justify-center">
+                    <PostsIcon size={22} />
+                  </div>
+
+                  {/* Back Posts preview card */}
+                  <div class="absolute left-7 right-0 -bottom-7 rounded-t-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-md p-4 space-y-2.5">
+                    <div class="text-[12.5px] font-semibold text-[var(--text-primary)]">
+                      Posts
+                    </div>
+
+                    {/* Row 1 */}
+                    <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-12 h-9 rounded-lg bg-gradient-to-br from-violet-500 via-fuchsia-500 to-amber-400 shrink-0 flex items-center justify-center">
+                          <span class="w-6 h-5 rounded bg-white/90 block" />
+                        </div>
+                        <div class="min-w-0">
+                          <div class="text-[11.5px] font-semibold text-[var(--text-primary)] truncate">
+                            Editorial &rsquo;26
+                          </div>
+                          <div class="text-[10px] text-[var(--text-muted)]">
+                            Published today
+                          </div>
+                        </div>
+                      </div>
+                      <div class="text-right shrink-0 pl-2 border-l border-[var(--border-subtle)]">
+                        <div class="text-[9.5px] text-[var(--text-muted)]">Open rate</div>
+                        <div class="text-[11.5px] font-bold text-[var(--text-primary)]">68%</div>
+                      </div>
+                    </div>
+
+                    {/* Row 2 peeking */}
+                    <div class="flex items-center gap-2.5 p-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] opacity-70">
+                      <div class="w-12 h-7 rounded-lg bg-gradient-to-br from-sky-400 to-indigo-500 shrink-0" />
+                      <div class="space-y-1 flex-1">
+                        <div class="h-2 w-24 rounded-full bg-[var(--border-strong)]" />
+                        <div class="h-1.5 w-16 rounded-full bg-[var(--border-subtle)]" />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Floating Readers / Sparkline Stat Card */}
+                  <div class="absolute right-4 -top-1 z-30 w-[166px] rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-[var(--shadow-popover)] p-3.5">
+                    <div class="text-[10.5px] font-medium text-[var(--text-muted)]">
+                      Pembaca aktif
+                    </div>
+                    <div class="mt-0.5 flex items-center gap-1.5">
+                      <strong class="text-[17px] font-bold tracking-tight text-[var(--text-primary)]">
+                        {formatCount(totalViews())}
+                      </strong>
+                      <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                        +18,4%
+                      </span>
+                    </div>
+
+                    {/* Smooth Emerald Sparkline */}
+                    <svg
+                      viewBox="0 0 140 44"
+                      class="w-full h-10 mt-2 overflow-visible"
+                      fill="none"
+                    >
+                      <defs>
+                        <linearGradient id="bannerSparkFill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#10b981" stop-opacity="0.22" />
+                          <stop offset="100%" stop-color="#10b981" stop-opacity="0" />
+                        </linearGradient>
+                      </defs>
+                      <path
+                        d="M2 36 C 24 34, 34 31, 52 29 C 72 27, 84 23, 102 18 C 116 14, 126 10, 136 6 L 136 42 L 2 42 Z"
+                        fill="url(#bannerSparkFill)"
+                      />
+                      <path
+                        d="M2 36 C 24 34, 34 31, 52 29 C 72 27, 84 23, 102 18 C 116 14, 126 10, 136 6"
+                        stroke="#059669"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                      />
+                      <circle cx="136" cy="6" r="3" fill="#059669" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+            </section>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <button
                 type="button"
