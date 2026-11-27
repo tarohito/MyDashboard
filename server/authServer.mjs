@@ -1,8 +1,11 @@
-import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Hono } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { secureHeaders } from 'hono/secure-headers';
+import { serve } from '@hono/node-server';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, 'data');
@@ -63,7 +66,6 @@ async function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(a, b);
 }
 
-// Precomputed dummy hash to equalize timing when email is unknown
 const DUMMY_SALT = crypto.randomBytes(16).toString('hex');
 const DUMMY_HASH_PROMISE = hashPassword('Dummy#ConstantTime!2026');
 
@@ -135,7 +137,7 @@ function verifyTotpCode(secret, inputCode) {
   return false;
 }
 
-// --- Persistent Store ---
+// --- Persistent Auth Store ---
 async function initDb() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   if (fs.existsSync(DB_PATH)) {
@@ -149,7 +151,7 @@ async function initDb() {
           : [],
       };
     } catch {
-      // fall through to fresh store
+      // fall through
     }
   }
 
@@ -175,7 +177,7 @@ async function initDb() {
   return initial;
 }
 
-let db = await initDb();
+const db = await initDb();
 
 function saveDb() {
   const now = Date.now();
@@ -186,7 +188,7 @@ function saveDb() {
   fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2), { mode: 0o600 });
 }
 
-// --- Rate Limiter (In-Memory Sliding Window + Lockout) ---
+// --- Rate Limiter ---
 const loginFailures = new Map();
 
 function getRateKey(ip, email) {
@@ -229,157 +231,70 @@ function clearFailure(ip, email) {
   loginFailures.delete(getRateKey(ip, email));
 }
 
-// --- HTTP Utilities ---
-function getClientIp(req) {
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.trim()) {
-    return fwd.split(',')[0].trim();
-  }
-  return req.socket.remoteAddress || '127.0.0.1';
+// --- Request & Validation Helpers ---
+function getClientIp(c) {
+  const fwd = c.req.header('x-forwarded-for');
+  if (fwd && fwd.trim()) return fwd.split(',')[0].trim();
+  const rawAddr = c.env?.incoming?.socket?.remoteAddress;
+  return rawAddr || '127.0.0.1';
 }
 
-function parseCookies(req) {
-  const header = req.headers.cookie;
-  const out = Object.create(null);
-  if (!header) return out;
-  for (const part of header.split(';')) {
-    const idx = part.indexOf('=');
-    if (idx === -1) continue;
-    const k = part.slice(0, idx).trim();
-    const v = part.slice(idx + 1).trim();
-    if (k && k !== '__proto__' && k !== 'constructor') {
-      out[k] = decodeURIComponent(v);
-    }
-  }
-  return out;
-}
-
-function isHttpsRequest(req) {
+function isHttpsRequest(c) {
   return (
-    req.headers['x-forwarded-proto'] === 'https' ||
-    Boolean(req.socket.encrypted)
+    c.req.header('x-forwarded-proto') === 'https' ||
+    Boolean(c.env?.incoming?.socket?.encrypted)
   );
 }
 
-function buildSessionCookie(req, value, maxAgeSeconds) {
-  const parts = [
-    `sid=${encodeURIComponent(value)}`,
-    'Path=/',
-    'HttpOnly',
-    'SameSite=Lax',
-    `Max-Age=${maxAgeSeconds}`,
-  ];
-  if (isHttpsRequest(req)) {
-    parts.push('Secure');
-  }
-  return parts.join('; ');
-}
-
-function sendJson(res, status, payload, extraHeaders = {}) {
-  const body = JSON.stringify(payload);
-  res.writeHead(status, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store, no-cache, must-revalidate',
-    Pragma: 'no-cache',
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY',
-    'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Cross-Origin-Opener-Policy': 'same-origin',
-    'Permissions-Policy': 'camera=(), geolocation=(), microphone=(self)',
-    ...extraHeaders,
-  });
-  res.end(body);
-}
-
-function readJsonBody(req) {
-  return new Promise((resolve, reject) => {
-    const contentType = req.headers['content-type'] || '';
-    if (!contentType.toLowerCase().includes('application/json')) {
-      reject({ status: 415, message: 'Content-Type harus application/json.' });
-      return;
-    }
-
-    let size = 0;
-    const chunks = [];
-    req.on('data', (chunk) => {
-      size += chunk.length;
-      if (size > MAX_BODY_BYTES) {
-        reject({ status: 413, message: 'Payload terlalu besar.' });
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => {
-      if (chunks.length === 0) {
-        resolve({});
-        return;
-      }
-      try {
-        const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          reject({ status: 400, message: 'Format JSON tidak valid.' });
-          return;
-        }
-        // Strip prototype pollution keys
-        delete parsed.__proto__;
-        delete parsed.constructor;
-        delete parsed.prototype;
-        resolve(parsed);
-      } catch {
-        reject({ status: 400, message: 'Body JSON tidak dapat dibaca.' });
-      }
-    });
-    req.on('error', () => reject({ status: 400, message: 'Gagal membaca request.' }));
+function setSessionCookie(c, rawSid, maxAgeSeconds) {
+  setCookie(c, 'sid', rawSid, {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'Lax',
+    maxAge: maxAgeSeconds,
+    secure: isHttpsRequest(c),
   });
 }
 
-function isSameOrigin(req) {
-  const origin = req.headers.origin;
-  const host = req.headers.host;
-  if (!origin) return true; // non-browser or same-origin navigation without Origin
+function isSameOrigin(c) {
+  const origin = c.req.header('origin');
+  const host = c.req.header('host');
+  if (!origin) return true;
   try {
-    const parsedOrigin = new URL(origin);
-    return parsedOrigin.host === host;
+    return new URL(origin).host === host;
   } catch {
     return false;
   }
 }
 
-function authenticateRequest(req) {
-  const cookies = parseCookies(req);
-  const rawSid = cookies.sid;
-  if (!rawSid) return null;
-
-  const sidHash = hashSessionId(rawSid);
-  const now = Date.now();
-  const session = db.sessions.find((s) => safeEqualStrings(s.idHash, sidHash));
-  if (!session) return null;
-
-  if (session.expiresAt <= now || now - session.lastSeenAt > SESSION_IDLE_MS) {
-    db.sessions = db.sessions.filter((s) => s.idHash !== sidHash);
-    saveDb();
-    return null;
+async function readSafeJson(c) {
+  const contentType = c.req.header('content-type') || '';
+  if (!contentType.toLowerCase().includes('application/json')) {
+    return { errorStatus: 415, error: 'Content-Type harus application/json.' };
+  }
+  const lenHeader = Number(c.req.header('content-length') || '0');
+  if (lenHeader > MAX_BODY_BYTES) {
+    return { errorStatus: 413, error: 'Payload terlalu besar.' };
   }
 
-  const user = db.users.find((u) => u.id === session.userId);
-  if (!user) return null;
-
-  session.lastSeenAt = now;
-  saveDb();
-
-  return { session, user };
-}
-
-function requireCsrf(req, session) {
-  if (!isSameOrigin(req)) {
-    return 'Origin tidak diizinkan.';
+  const rawText = await c.req.text();
+  if (Buffer.byteLength(rawText, 'utf8') > MAX_BODY_BYTES) {
+    return { errorStatus: 413, error: 'Payload terlalu besar.' };
   }
-  const headerToken = req.headers['x-csrf-token'];
-  if (typeof headerToken !== 'string' || !safeEqualStrings(headerToken, session.csrfToken)) {
-    return 'CSRF token tidak valid atau kedaluwarsa.';
+  if (!rawText.trim()) return { data: {} };
+
+  try {
+    const parsed = JSON.parse(rawText);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { errorStatus: 400, error: 'Format JSON tidak valid.' };
+    }
+    delete parsed.__proto__;
+    delete parsed.constructor;
+    delete parsed.prototype;
+    return { data: parsed };
+  } catch {
+    return { errorStatus: 400, error: 'Body JSON tidak dapat dibaca.' };
   }
-  return null;
 }
 
 function sanitizeUser(user) {
@@ -392,18 +307,18 @@ function sanitizeUser(user) {
   };
 }
 
-function createSessionForUser(req, user) {
+function createSessionForUser(c, user) {
   const rawSid = crypto.randomBytes(32).toString('base64url');
   const csrfToken = crypto.randomBytes(32).toString('base64url');
   const now = Date.now();
-  const ua = String(req.headers['user-agent'] || 'Browser').slice(0, 140);
+  const ua = String(c.req.header('user-agent') || 'Browser').slice(0, 140);
 
   const session = {
     id: `ses_${crypto.randomBytes(8).toString('hex')}`,
     idHash: hashSessionId(rawSid),
     userId: user.id,
     csrfToken,
-    ip: getClientIp(req),
+    ip: getClientIp(c),
     userAgent: ua,
     createdAt: now,
     lastSeenAt: now,
@@ -433,427 +348,383 @@ function validatePasswordInput(raw) {
   return null;
 }
 
-// --- Request Router ---
-const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
-  const pathname = url.pathname;
-  const method = (req.method || 'GET').toUpperCase();
+function authenticateContext(c) {
+  const rawSid = getCookie(c, 'sid');
+  if (!rawSid) return null;
 
-  try {
-    // GET /api/auth/me
-    if (method === 'GET' && pathname === '/api/auth/me') {
-      const auth = authenticateRequest(req);
-      if (!auth) {
-        sendJson(res, 401, { error: 'Sesi tidak aktif.' });
-        return;
-      }
-      const userSessionsCount = db.sessions.filter(
-        (s) => s.userId === auth.user.id,
-      ).length;
-      sendJson(res, 200, {
-        user: sanitizeUser(auth.user),
-        csrfToken: auth.session.csrfToken,
-        activeSessionsCount: userSessionsCount,
-      });
-      return;
-    }
+  const sidHash = hashSessionId(rawSid);
+  const now = Date.now();
+  const session = db.sessions.find((s) => safeEqualStrings(s.idHash, sidHash));
+  if (!session) return null;
 
-    // POST /api/auth/register
-    if (method === 'POST' && pathname === '/api/auth/register') {
-      if (!isSameOrigin(req)) {
-        sendJson(res, 403, { error: 'Origin tidak diizinkan.' });
-        return;
-      }
-      const body = await readJsonBody(req);
-      const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
-      const email = validateEmail(body.email);
-      const passErr = validatePasswordInput(body.password);
-
-      if (!name || name.length < 2) {
-        sendJson(res, 400, { error: 'Nama minimal 2 karakter.' });
-        return;
-      }
-      if (!email) {
-        sendJson(res, 400, { error: 'Format email tidak valid.' });
-        return;
-      }
-      if (passErr) {
-        sendJson(res, 400, { error: passErr });
-        return;
-      }
-
-      const exists = db.users.some((u) => u.email === email);
-      if (exists) {
-        // Run dummy scrypt to keep timing consistent
-        await scryptAsync(body.password, DUMMY_SALT);
-        sendJson(res, 409, { error: 'Pendaftaran tidak dapat diproses dengan email tersebut.' });
-        return;
-      }
-
-      const passwordHash = await hashPassword(body.password);
-      const user = {
-        id: `usr_${crypto.randomBytes(8).toString('hex')}`,
-        name,
-        email,
-        role: 'Member',
-        passwordHash,
-        totpEnabled: false,
-        totpSecret: null,
-        pendingTotpSecret: null,
-        createdAt: Date.now(),
-      };
-      db.users.push(user);
-
-      const { rawSid, session } = createSessionForUser(req, user);
-      sendJson(
-        res,
-        201,
-        {
-          user: sanitizeUser(user),
-          csrfToken: session.csrfToken,
-          activeSessionsCount: 1,
-        },
-        { 'Set-Cookie': buildSessionCookie(req, rawSid, Math.floor(SESSION_TTL_MS / 1000)) },
-      );
-      return;
-    }
-
-    // POST /api/auth/login
-    if (method === 'POST' && pathname === '/api/auth/login') {
-      if (!isSameOrigin(req)) {
-        sendJson(res, 403, { error: 'Origin tidak diizinkan.' });
-        return;
-      }
-      const body = await readJsonBody(req);
-      const email = validateEmail(body.email);
-      const password = typeof body.password === 'string' ? body.password : '';
-      const ip = getClientIp(req);
-
-      const retryAfter = checkRateLimit(ip, email || '*');
-      if (retryAfter > 0) {
-        sendJson(
-          res,
-          429,
-          {
-            error: `Terlalu banyak percobaan gagal. Coba lagi dalam ${retryAfter} detik.`,
-            retryAfter,
-          },
-          { 'Retry-After': String(retryAfter) },
-        );
-        return;
-      }
-
-      if (!email || password.length < 1 || password.length > 128) {
-        recordFailure(ip, email || '*');
-        sendJson(res, 401, { error: 'Email atau kata sandi salah.' });
-        return;
-      }
-
-      const user = db.users.find((u) => u.email === email);
-      if (!user) {
-        // Equalize timing against dummy hash (prevents user enumeration)
-        await verifyPassword(password, await DUMMY_HASH_PROMISE);
-        recordFailure(ip, email);
-        sendJson(res, 401, { error: 'Email atau kata sandi salah.' });
-        return;
-      }
-
-      const valid = await verifyPassword(password, user.passwordHash);
-      if (!valid) {
-        recordFailure(ip, email);
-        sendJson(res, 401, { error: 'Email atau kata sandi salah.' });
-        return;
-      }
-
-      clearFailure(ip, email);
-
-      // Rotate out any prior session cookie (anti session-fixation)
-      const cookies = parseCookies(req);
-      if (cookies.sid) {
-        const oldHash = hashSessionId(cookies.sid);
-        db.sessions = db.sessions.filter((s) => s.idHash !== oldHash);
-      }
-
-      // If 2FA TOTP is enabled, issue a short-lived challenge token first
-      if (user.totpEnabled && user.totpSecret) {
-        const challengeToken = crypto.randomBytes(24).toString('base64url');
-        db.pendingChallenges.push({
-          tokenHash: hashSessionId(challengeToken),
-          userId: user.id,
-          expiresAt: Date.now() + 5 * 60 * 1000,
-        });
-        saveDb();
-        sendJson(res, 200, {
-          requiresTwoFactor: true,
-          challengeToken,
-        });
-        return;
-      }
-
-      const { rawSid, session } = createSessionForUser(req, user);
-      const userSessionsCount = db.sessions.filter((s) => s.userId === user.id).length;
-      sendJson(
-        res,
-        200,
-        {
-          user: sanitizeUser(user),
-          csrfToken: session.csrfToken,
-          activeSessionsCount: userSessionsCount,
-        },
-        { 'Set-Cookie': buildSessionCookie(req, rawSid, Math.floor(SESSION_TTL_MS / 1000)) },
-      );
-      return;
-    }
-
-    // POST /api/auth/verify-2fa
-    if (method === 'POST' && pathname === '/api/auth/verify-2fa') {
-      if (!isSameOrigin(req)) {
-        sendJson(res, 403, { error: 'Origin tidak diizinkan.' });
-        return;
-      }
-      const body = await readJsonBody(req);
-      const challengeToken =
-        typeof body.challengeToken === 'string' ? body.challengeToken : '';
-      const code = typeof body.code === 'string' ? body.code : '';
-      const ip = getClientIp(req);
-
-      const retryAfter = checkRateLimit(ip, '2fa');
-      if (retryAfter > 0) {
-        sendJson(
-          res,
-          429,
-          { error: `Terlalu banyak percobaan 2FA. Tunggu ${retryAfter} detik.` },
-          { 'Retry-After': String(retryAfter) },
-        );
-        return;
-      }
-
-      const chHash = hashSessionId(challengeToken);
-      const ch = db.pendingChallenges.find(
-        (c) => safeEqualStrings(c.tokenHash, chHash) && c.expiresAt > Date.now(),
-      );
-      if (!ch) {
-        recordFailure(ip, '2fa');
-        sendJson(res, 401, { error: 'Tantangan 2FA tidak valid atau sudah kedaluwarsa.' });
-        return;
-      }
-
-      const user = db.users.find((u) => u.id === ch.userId);
-      if (!user || !user.totpSecret || !verifyTotpCode(user.totpSecret, code)) {
-        recordFailure(ip, '2fa');
-        sendJson(res, 401, { error: 'Kode autentikator 6-digit salah.' });
-        return;
-      }
-
-      clearFailure(ip, '2fa');
-      db.pendingChallenges = db.pendingChallenges.filter((c) => c.tokenHash !== chHash);
-
-      const { rawSid, session } = createSessionForUser(req, user);
-      const userSessionsCount = db.sessions.filter((s) => s.userId === user.id).length;
-      sendJson(
-        res,
-        200,
-        {
-          user: sanitizeUser(user),
-          csrfToken: session.csrfToken,
-          activeSessionsCount: userSessionsCount,
-        },
-        { 'Set-Cookie': buildSessionCookie(req, rawSid, Math.floor(SESSION_TTL_MS / 1000)) },
-      );
-      return;
-    }
-
-    // POST /api/auth/logout
-    if (method === 'POST' && pathname === '/api/auth/logout') {
-      const auth = authenticateRequest(req);
-      if (!auth) {
-        sendJson(
-          res,
-          200,
-          { ok: true },
-          { 'Set-Cookie': buildSessionCookie(req, '', 0) },
-        );
-        return;
-      }
-      const csrfErr = requireCsrf(req, auth.session);
-      if (csrfErr) {
-        sendJson(res, 403, { error: csrfErr });
-        return;
-      }
-      db.sessions = db.sessions.filter((s) => s.id !== auth.session.id);
-      saveDb();
-      sendJson(
-        res,
-        200,
-        { ok: true },
-        { 'Set-Cookie': buildSessionCookie(req, '', 0) },
-      );
-      return;
-    }
-
-    // POST /api/auth/logout-all
-    if (method === 'POST' && pathname === '/api/auth/logout-all') {
-      const auth = authenticateRequest(req);
-      if (!auth) {
-        sendJson(res, 401, { error: 'Sesi tidak aktif.' });
-        return;
-      }
-      const csrfErr = requireCsrf(req, auth.session);
-      if (csrfErr) {
-        sendJson(res, 403, { error: csrfErr });
-        return;
-      }
-      db.sessions = db.sessions.filter((s) => s.userId !== auth.user.id);
-      saveDb();
-      sendJson(
-        res,
-        200,
-        { ok: true },
-        { 'Set-Cookie': buildSessionCookie(req, '', 0) },
-      );
-      return;
-    }
-
-    // GET /api/auth/sessions
-    if (method === 'GET' && pathname === '/api/auth/sessions') {
-      const auth = authenticateRequest(req);
-      if (!auth) {
-        sendJson(res, 401, { error: 'Sesi tidak aktif.' });
-        return;
-      }
-      const list = db.sessions
-        .filter((s) => s.userId === auth.user.id)
-        .sort((a, b) => b.lastSeenAt - a.lastSeenAt)
-        .map((s) => ({
-          id: s.id,
-          ip: s.ip,
-          userAgent: s.userAgent,
-          createdAt: s.createdAt,
-          lastSeenAt: s.lastSeenAt,
-          isCurrent: s.id === auth.session.id,
-        }));
-      sendJson(res, 200, { sessions: list });
-      return;
-    }
-
-    // DELETE /api/auth/sessions/:id
-    if (method === 'DELETE' && pathname.startsWith('/api/auth/sessions/')) {
-      const auth = authenticateRequest(req);
-      if (!auth) {
-        sendJson(res, 401, { error: 'Sesi tidak aktif.' });
-        return;
-      }
-      const csrfErr = requireCsrf(req, auth.session);
-      if (csrfErr) {
-        sendJson(res, 403, { error: csrfErr });
-        return;
-      }
-      const targetId = pathname.slice('/api/auth/sessions/'.length);
-      db.sessions = db.sessions.filter(
-        (s) => !(s.userId === auth.user.id && s.id === targetId),
-      );
-      saveDb();
-      const revokingSelf = targetId === auth.session.id;
-      sendJson(
-        res,
-        200,
-        { ok: true, revokedCurrent: revokingSelf },
-        revokingSelf ? { 'Set-Cookie': buildSessionCookie(req, '', 0) } : {},
-      );
-      return;
-    }
-
-    // POST /api/auth/2fa/setup
-    if (method === 'POST' && pathname === '/api/auth/2fa/setup') {
-      const auth = authenticateRequest(req);
-      if (!auth) {
-        sendJson(res, 401, { error: 'Sesi tidak aktif.' });
-        return;
-      }
-      const csrfErr = requireCsrf(req, auth.session);
-      if (csrfErr) {
-        sendJson(res, 403, { error: csrfErr });
-        return;
-      }
-      const secret = generateBase32Secret(20);
-      auth.user.pendingTotpSecret = secret;
-      saveDb();
-
-      const label = encodeURIComponent(`MyDashboard:${auth.user.email}`);
-      const otpauthUrl = `otpauth://totp/${label}?secret=${secret}&issuer=MyDashboard&algorithm=SHA1&digits=6&period=30`;
-      // Provide current live demo code ONLY for local self-enrollment verification helper or testing
-      const previewCode = computeTotpAt(secret, Math.floor(Date.now() / 1000 / 30));
-
-      sendJson(res, 200, {
-        secret,
-        otpauthUrl,
-        previewCode,
-      });
-      return;
-    }
-
-    // POST /api/auth/2fa/enable
-    if (method === 'POST' && pathname === '/api/auth/2fa/enable') {
-      const auth = authenticateRequest(req);
-      if (!auth) {
-        sendJson(res, 401, { error: 'Sesi tidak aktif.' });
-        return;
-      }
-      const csrfErr = requireCsrf(req, auth.session);
-      if (csrfErr) {
-        sendJson(res, 403, { error: csrfErr });
-        return;
-      }
-      const body = await readJsonBody(req);
-      const pending = auth.user.pendingTotpSecret;
-      if (!pending || !verifyTotpCode(pending, body.code)) {
-        sendJson(res, 400, { error: 'Kode verifikasi 2FA tidak valid.' });
-        return;
-      }
-      auth.user.totpSecret = pending;
-      auth.user.pendingTotpSecret = null;
-      auth.user.totpEnabled = true;
-      saveDb();
-      sendJson(res, 200, { user: sanitizeUser(auth.user) });
-      return;
-    }
-
-    // POST /api/auth/2fa/disable
-    if (method === 'POST' && pathname === '/api/auth/2fa/disable') {
-      const auth = authenticateRequest(req);
-      if (!auth) {
-        sendJson(res, 401, { error: 'Sesi tidak aktif.' });
-        return;
-      }
-      const csrfErr = requireCsrf(req, auth.session);
-      if (csrfErr) {
-        sendJson(res, 403, { error: csrfErr });
-        return;
-      }
-      const body = await readJsonBody(req);
-      const password = typeof body.password === 'string' ? body.password : '';
-      if (!(await verifyPassword(password, auth.user.passwordHash))) {
-        sendJson(res, 401, { error: 'Konfirmasi kata sandi salah.' });
-        return;
-      }
-      auth.user.totpEnabled = false;
-      auth.user.totpSecret = null;
-      auth.user.pendingTotpSecret = null;
-      saveDb();
-      sendJson(res, 200, { user: sanitizeUser(auth.user) });
-      return;
-    }
-
-    sendJson(res, 404, { error: 'Endpoint tidak ditemukan.' });
-  } catch (err) {
-    if (err && typeof err.status === 'number') {
-      sendJson(res, err.status, { error: err.message });
-      return;
-    }
-    sendJson(res, 500, { error: 'Terjadi kesalahan internal server.' });
+  if (session.expiresAt <= now || now - session.lastSeenAt > SESSION_IDLE_MS) {
+    db.sessions = db.sessions.filter((s) => s.idHash !== sidHash);
+    saveDb();
+    return null;
   }
+
+  const user = db.users.find((u) => u.id === session.userId);
+  if (!user) return null;
+
+  session.lastSeenAt = now;
+  saveDb();
+  return { session, user };
+}
+
+// --- Hono App & Security Middlewares ---
+const app = new Hono();
+
+app.use(
+  '*',
+  secureHeaders({
+    xContentTypeOptions: 'nosniff',
+    xFrameOptions: 'DENY',
+    referrerPolicy: 'strict-origin-when-cross-origin',
+    crossOriginOpenerPolicy: 'same-origin',
+    permissionsPolicy: {
+      camera: [],
+      geolocation: [],
+      microphone: ['self'],
+    },
+  }),
+);
+
+app.use('/api/auth/*', async (c, next) => {
+  await next();
+  c.header('Cache-Control', 'no-store, no-cache, must-revalidate');
+  c.header('Pragma', 'no-cache');
 });
 
-server.listen(PORT, HOST, () => {
-  console.log(`[auth-api] listening on http://${HOST}:${PORT}`);
+const requireOrigin = async (c, next) => {
+  if (!isSameOrigin(c)) {
+    return c.json({ error: 'Origin tidak diizinkan.' }, 403);
+  }
+  await next();
+};
+
+const requireAuth = async (c, next) => {
+  const auth = authenticateContext(c);
+  if (!auth) {
+    return c.json({ error: 'Sesi tidak aktif.' }, 401);
+  }
+  c.set('auth', auth);
+  await next();
+};
+
+const requireCsrf = async (c, next) => {
+  if (!isSameOrigin(c)) {
+    return c.json({ error: 'Origin tidak diizinkan.' }, 403);
+  }
+  const auth = c.get('auth');
+  const headerToken = c.req.header('x-csrf-token');
+  if (!headerToken || !safeEqualStrings(headerToken, auth.session.csrfToken)) {
+    return c.json({ error: 'CSRF token tidak valid atau kedaluwarsa.' }, 403);
+  }
+  await next();
+};
+
+// --- Routes ---
+app.get('/api/health', (c) => c.json({ ok: true, framework: 'hono' }));
+
+app.get('/api/auth/me', requireAuth, (c) => {
+  const { auth } = c.var;
+  const activeSessionsCount = db.sessions.filter(
+    (s) => s.userId === auth.user.id,
+  ).length;
+  return c.json({
+    user: sanitizeUser(auth.user),
+    csrfToken: auth.session.csrfToken,
+    activeSessionsCount,
+  });
+});
+
+app.post('/api/auth/register', requireOrigin, async (c) => {
+  const parsed = await readSafeJson(c);
+  if (parsed.error) return c.json({ error: parsed.error }, parsed.errorStatus);
+  const body = parsed.data;
+
+  const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
+  const email = validateEmail(body.email);
+  const passErr = validatePasswordInput(body.password);
+
+  if (!name || name.length < 2) {
+    return c.json({ error: 'Nama minimal 2 karakter.' }, 400);
+  }
+  if (!email) {
+    return c.json({ error: 'Format email tidak valid.' }, 400);
+  }
+  if (passErr) {
+    return c.json({ error: passErr }, 400);
+  }
+
+  const exists = db.users.some((u) => u.email === email);
+  if (exists) {
+    await scryptAsync(body.password, DUMMY_SALT);
+    return c.json(
+      { error: 'Pendaftaran tidak dapat diproses dengan email tersebut.' },
+      409,
+    );
+  }
+
+  const passwordHash = await hashPassword(body.password);
+  const user = {
+    id: `usr_${crypto.randomBytes(8).toString('hex')}`,
+    name,
+    email,
+    role: 'Member',
+    passwordHash,
+    totpEnabled: false,
+    totpSecret: null,
+    pendingTotpSecret: null,
+    createdAt: Date.now(),
+  };
+  db.users.push(user);
+
+  const { rawSid, session } = createSessionForUser(c, user);
+  setSessionCookie(c, rawSid, Math.floor(SESSION_TTL_MS / 1000));
+  return c.json(
+    {
+      user: sanitizeUser(user),
+      csrfToken: session.csrfToken,
+      activeSessionsCount: 1,
+    },
+    201,
+  );
+});
+
+app.post('/api/auth/login', requireOrigin, async (c) => {
+  const parsed = await readSafeJson(c);
+  if (parsed.error) return c.json({ error: parsed.error }, parsed.errorStatus);
+  const body = parsed.data;
+
+  const email = validateEmail(body.email);
+  const password = typeof body.password === 'string' ? body.password : '';
+  const ip = getClientIp(c);
+
+  const retryAfter = checkRateLimit(ip, email || '*');
+  if (retryAfter > 0) {
+    c.header('Retry-After', String(retryAfter));
+    return c.json(
+      {
+        error: `Terlalu banyak percobaan gagal. Coba lagi dalam ${retryAfter} detik.`,
+        retryAfter,
+      },
+      429,
+    );
+  }
+
+  if (!email || password.length < 1 || password.length > 128) {
+    recordFailure(ip, email || '*');
+    return c.json({ error: 'Email atau kata sandi salah.' }, 401);
+  }
+
+  const user = db.users.find((u) => u.email === email);
+  if (!user) {
+    await verifyPassword(password, await DUMMY_HASH_PROMISE);
+    recordFailure(ip, email);
+    return c.json({ error: 'Email atau kata sandi salah.' }, 401);
+  }
+
+  const valid = await verifyPassword(password, user.passwordHash);
+  if (!valid) {
+    recordFailure(ip, email);
+    return c.json({ error: 'Email atau kata sandi salah.' }, 401);
+  }
+
+  clearFailure(ip, email);
+
+  // Rotate out any prior session cookie (anti session-fixation)
+  const oldSid = getCookie(c, 'sid');
+  if (oldSid) {
+    const oldHash = hashSessionId(oldSid);
+    db.sessions = db.sessions.filter((s) => s.idHash !== oldHash);
+  }
+
+  if (user.totpEnabled && user.totpSecret) {
+    const challengeToken = crypto.randomBytes(24).toString('base64url');
+    db.pendingChallenges.push({
+      tokenHash: hashSessionId(challengeToken),
+      userId: user.id,
+      expiresAt: Date.now() + 5 * 60 * 1000,
+    });
+    saveDb();
+    return c.json({
+      requiresTwoFactor: true,
+      challengeToken,
+    });
+  }
+
+  const { rawSid, session } = createSessionForUser(c, user);
+  const activeSessionsCount = db.sessions.filter(
+    (s) => s.userId === user.id,
+  ).length;
+  setSessionCookie(c, rawSid, Math.floor(SESSION_TTL_MS / 1000));
+  return c.json({
+    user: sanitizeUser(user),
+    csrfToken: session.csrfToken,
+    activeSessionsCount,
+  });
+});
+
+app.post('/api/auth/verify-2fa', requireOrigin, async (c) => {
+  const parsed = await readSafeJson(c);
+  if (parsed.error) return c.json({ error: parsed.error }, parsed.errorStatus);
+  const body = parsed.data;
+
+  const challengeToken =
+    typeof body.challengeToken === 'string' ? body.challengeToken : '';
+  const code = typeof body.code === 'string' ? body.code : '';
+  const ip = getClientIp(c);
+
+  const retryAfter = checkRateLimit(ip, '2fa');
+  if (retryAfter > 0) {
+    c.header('Retry-After', String(retryAfter));
+    return c.json(
+      { error: `Terlalu banyak percobaan 2FA. Tunggu ${retryAfter} detik.` },
+      429,
+    );
+  }
+
+  const chHash = hashSessionId(challengeToken);
+  const ch = db.pendingChallenges.find(
+    (item) => safeEqualStrings(item.tokenHash, chHash) && item.expiresAt > Date.now(),
+  );
+  if (!ch) {
+    recordFailure(ip, '2fa');
+    return c.json(
+      { error: 'Tantangan 2FA tidak valid atau sudah kedaluwarsa.' },
+      401,
+    );
+  }
+
+  const user = db.users.find((u) => u.id === ch.userId);
+  if (!user || !user.totpSecret || !verifyTotpCode(user.totpSecret, code)) {
+    recordFailure(ip, '2fa');
+    return c.json({ error: 'Kode autentikator 6-digit salah.' }, 401);
+  }
+
+  clearFailure(ip, '2fa');
+  db.pendingChallenges = db.pendingChallenges.filter((item) => item.tokenHash !== chHash);
+
+  const { rawSid, session } = createSessionForUser(c, user);
+  const activeSessionsCount = db.sessions.filter(
+    (s) => s.userId === user.id,
+  ).length;
+  setSessionCookie(c, rawSid, Math.floor(SESSION_TTL_MS / 1000));
+  return c.json({
+    user: sanitizeUser(user),
+    csrfToken: session.csrfToken,
+    activeSessionsCount,
+  });
+});
+
+app.post('/api/auth/logout', requireOrigin, async (c) => {
+  const auth = authenticateContext(c);
+  if (!auth) {
+    deleteCookie(c, 'sid', { path: '/' });
+    return c.json({ ok: true });
+  }
+  const headerToken = c.req.header('x-csrf-token');
+  if (!headerToken || !safeEqualStrings(headerToken, auth.session.csrfToken)) {
+    return c.json({ error: 'CSRF token tidak valid atau kedaluwarsa.' }, 403);
+  }
+  db.sessions = db.sessions.filter((s) => s.id !== auth.session.id);
+  saveDb();
+  deleteCookie(c, 'sid', { path: '/' });
+  return c.json({ ok: true });
+});
+
+app.post('/api/auth/logout-all', requireAuth, requireCsrf, (c) => {
+  const { auth } = c.var;
+  db.sessions = db.sessions.filter((s) => s.userId !== auth.user.id);
+  saveDb();
+  deleteCookie(c, 'sid', { path: '/' });
+  return c.json({ ok: true });
+});
+
+app.get('/api/auth/sessions', requireAuth, (c) => {
+  const { auth } = c.var;
+  const sessions = db.sessions
+    .filter((s) => s.userId === auth.user.id)
+    .sort((a, b) => b.lastSeenAt - a.lastSeenAt)
+    .map((s) => ({
+      id: s.id,
+      ip: s.ip,
+      userAgent: s.userAgent,
+      createdAt: s.createdAt,
+      lastSeenAt: s.lastSeenAt,
+      isCurrent: s.id === auth.session.id,
+    }));
+  return c.json({ sessions });
+});
+
+app.delete('/api/auth/sessions/:id', requireAuth, requireCsrf, (c) => {
+  const { auth } = c.var;
+  const targetId = c.req.param('id');
+  db.sessions = db.sessions.filter(
+    (s) => !(s.userId === auth.user.id && s.id === targetId),
+  );
+  saveDb();
+  const revokedCurrent = targetId === auth.session.id;
+  if (revokedCurrent) {
+    deleteCookie(c, 'sid', { path: '/' });
+  }
+  return c.json({ ok: true, revokedCurrent });
+});
+
+app.post('/api/auth/2fa/setup', requireAuth, requireCsrf, (c) => {
+  const { auth } = c.var;
+  const secret = generateBase32Secret(20);
+  auth.user.pendingTotpSecret = secret;
+  saveDb();
+
+  const label = encodeURIComponent(`MyDashboard:${auth.user.email}`);
+  const otpauthUrl = `otpauth://totp/${label}?secret=${secret}&issuer=MyDashboard&algorithm=SHA1&digits=6&period=30`;
+  const previewCode = computeTotpAt(secret, Math.floor(Date.now() / 1000 / 30));
+
+  return c.json({ secret, otpauthUrl, previewCode });
+});
+
+app.post('/api/auth/2fa/enable', requireAuth, requireCsrf, async (c) => {
+  const { auth } = c.var;
+  const parsed = await readSafeJson(c);
+  if (parsed.error) return c.json({ error: parsed.error }, parsed.errorStatus);
+
+  const pending = auth.user.pendingTotpSecret;
+  if (!pending || !verifyTotpCode(pending, parsed.data.code)) {
+    return c.json({ error: 'Kode verifikasi 2FA tidak valid.' }, 400);
+  }
+  auth.user.totpSecret = pending;
+  auth.user.pendingTotpSecret = null;
+  auth.user.totpEnabled = true;
+  saveDb();
+  return c.json({ user: sanitizeUser(auth.user) });
+});
+
+app.post('/api/auth/2fa/disable', requireAuth, requireCsrf, async (c) => {
+  const { auth } = c.var;
+  const parsed = await readSafeJson(c);
+  if (parsed.error) return c.json({ error: parsed.error }, parsed.errorStatus);
+
+  const password =
+    typeof parsed.data.password === 'string' ? parsed.data.password : '';
+  if (!(await verifyPassword(password, auth.user.passwordHash))) {
+    return c.json({ error: 'Konfirmasi kata sandi salah.' }, 401);
+  }
+  auth.user.totpEnabled = false;
+  auth.user.totpSecret = null;
+  auth.user.pendingTotpSecret = null;
+  saveDb();
+  return c.json({ user: sanitizeUser(auth.user) });
+});
+
+app.notFound((c) => c.json({ error: 'Endpoint tidak ditemukan.' }, 404));
+
+app.onError((err, c) => {
+  console.error('[hono-auth-error]', err);
+  return c.json({ error: 'Terjadi kesalahan internal server.' }, 500);
+});
+
+serve({ fetch: app.fetch, port: PORT, hostname: HOST }, () => {
+  console.log(`[hono-auth] listening on http://${HOST}:${PORT}`);
 });

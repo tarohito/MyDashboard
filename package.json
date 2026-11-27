@@ -11,6 +11,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.23",
     "solid-js": "^1.9.18"
   },
   "devDependencies": {
