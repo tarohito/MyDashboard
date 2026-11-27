@@ -694,11 +694,20 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
           </div>
         </form>
 
-        {/* Right Inspector Sidebar */}
-        <Show when={sidebarOpen()}>
-          <aside
-            class="w-full lg:w-[320px] shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] bg-[var(--surface-card)] overflow-y-auto pb-24 lg:pb-8"
-            aria-label="Pengaturan post"
+        {/* Right Inspector Sidebar (smooth collapse/expand) */}
+        <aside
+          aria-label="Pengaturan post"
+          aria-hidden={!sidebarOpen()}
+          class={`shrink-0 bg-[var(--surface-card)] overflow-hidden transition-[width,max-height,opacity,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            sidebarOpen()
+              ? 'w-full lg:w-[320px] max-h-[1400px] lg:max-h-none opacity-100 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)]'
+              : 'w-full lg:w-0 max-h-0 lg:max-h-none opacity-0 border-t-0 lg:border-l-0 border-transparent pointer-events-none select-none'
+          }`}
+        >
+          <div
+            class={`w-full lg:w-[320px] h-full overflow-y-auto pb-20 lg:pb-8 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              sidebarOpen() ? 'translate-x-0' : 'lg:translate-x-4'
+            }`}
           >
             {/* Section 1: Publikasikan */}
             <div class="p-5 border-b border-[var(--border-subtle)] space-y-3.5">
@@ -905,8 +914,8 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                 </span>
               </button>
             </div>
-          </aside>
-        </Show>
+          </div>
+        </aside>
       </div>
     </div>
   );
