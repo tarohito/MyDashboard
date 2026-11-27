@@ -114,13 +114,13 @@ export const Sidebar: Component<SidebarProps> = (props) => {
         aria-label="Navigasi utama"
       >
         <div
-          class={`sidebar-scroll flex-1 overflow-y-auto px-2.5 pt-3.5 pb-4 ${
+          class={`sidebar-scroll flex-1 overflow-y-auto px-2.5 py-3.5 ${
             isScrolling() ? 'is-scrolling' : ''
           }`}
           onScroll={handleSidebarScroll}
         >
-          {/* Group 1: Dashboard & View site */}
-          <nav class="nav-group flex flex-col gap-0.5" aria-label="Navigasi atas">
+          <nav class="nav-group flex flex-col gap-1" aria-label="Menu utama">
+            {/* Dashboard & View site */}
             <For each={topItems}>
               {(item) => {
                 const isActive = () => props.activeNav === item.id;
@@ -146,95 +146,87 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                 );
               }}
             </For>
-          </nav>
 
-          {/* Group 2: Posts (unified row with chevron) + Submenu with vertical guide line */}
-          <nav
-            class="nav-group sidebar-section-gap mt-5 flex flex-col gap-0.5"
-            aria-label="Postingan"
-          >
-            <button
-              type="button"
-              class={navItemClass(
-                props.activeNav === 'posts' && props.activePostsSub === 'all',
-              )}
-              title="Posts"
-              aria-label="Posts"
-              aria-expanded={postsOpen()}
-              onClick={() => {
-                if (props.activeNav === 'posts') {
-                  setPostsOpen((v) => !v);
-                } else {
-                  setPostsOpen(true);
-                  props.onSelectPostsSub('all');
-                }
-              }}
-            >
-              <span
-                class={`nav-icon inline-flex items-center justify-center w-[22px] h-[22px] shrink-0 ${
-                  props.activeNav === 'posts' && props.activePostsSub === 'all'
-                    ? 'text-[var(--text-primary)]'
-                    : 'text-[#4b4f5e] dark:text-slate-400 group-hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <PostsIcon size={18} />
-              </span>
-              <span class="nav-label truncate">Posts</span>
-              <span
-                class="posts-add-btn ml-auto inline-flex items-center justify-center w-5 h-5 shrink-0 text-[#525866] dark:text-slate-400 group-hover:text-[var(--text-primary)]"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setPostsOpen((v) => !v);
+            {/* Posts (unified row with chevron) + collapsible submenu */}
+            <div class="flex flex-col">
+              <button
+                type="button"
+                class={navItemClass(
+                  props.activeNav === 'posts' && props.activePostsSub === 'all',
+                )}
+                title="Posts"
+                aria-label="Posts"
+                aria-expanded={postsOpen()}
+                onClick={() => {
+                  if (props.activeNav === 'posts') {
+                    setPostsOpen((v) => !v);
+                  } else {
+                    setPostsOpen(true);
+                    props.onSelectPostsSub('all');
+                  }
                 }}
               >
-                <ChevronRightIcon
-                  size={15}
-                  class={`transition-transform duration-150 ${postsOpen() ? 'rotate-90' : ''}`}
-                />
-              </span>
-            </button>
-
-            {/* Vertical guide line alongside Drafts - Newsletters */}
-            <Show when={postsOpen()}>
-              <div
-                class="posts-submenu mt-1 ml-[23px] pl-3.5 border-l border-[var(--tree-line)] flex-col gap-0.5"
-                role="group"
-                aria-label="Filter Posts"
-              >
-                <For each={postsSubItems}>
-                  {(sub) => {
-                    const isSubActive = () =>
-                      props.activeNav === 'posts' && props.activePostsSub === sub.id;
-                    return (
-                      <button
-                        type="button"
-                        class={`w-full flex items-center justify-between gap-2 px-2.5 py-[7px] rounded-[var(--radius-compact)] border-0 text-left text-[13.5px] transition-all duration-150 ${
-                          isSubActive()
-                            ? 'bg-[var(--surface-white)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-active-nav)]'
-                            : 'bg-transparent text-[#4b4f5e] dark:text-slate-400 font-normal hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
-                        }`}
-                        onClick={() => props.onSelectPostsSub(sub.id)}
-                      >
-                        <span class="truncate">{sub.label}</span>
-                        {sub.dotClass && (
-                          <span
-                            class={`sidebar-dot w-[7px] h-[7px] rounded-full shrink-0 ${sub.dotClass}`}
-                            aria-hidden="true"
-                          />
-                        )}
-                      </button>
-                    );
+                <span
+                  class={`nav-icon inline-flex items-center justify-center w-[22px] h-[22px] shrink-0 ${
+                    props.activeNav === 'posts' && props.activePostsSub === 'all'
+                      ? 'text-[var(--text-primary)]'
+                      : 'text-[#4b4f5e] dark:text-slate-400 group-hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <PostsIcon size={18} />
+                </span>
+                <span class="nav-label truncate">Posts</span>
+                <span
+                  class="posts-add-btn ml-auto inline-flex items-center justify-center w-5 h-5 shrink-0 text-[#525866] dark:text-slate-400 group-hover:text-[var(--text-primary)]"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setPostsOpen((v) => !v);
                   }}
-                </For>
-              </div>
-            </Show>
-          </nav>
+                >
+                  <ChevronRightIcon
+                    size={15}
+                    class={`transition-transform duration-150 ${postsOpen() ? 'rotate-90' : ''}`}
+                  />
+                </span>
+              </button>
 
-          {/* Group 3: Pages, Tags, Members (with count pill), Offers */}
-          <nav
-            class="nav-group sidebar-section-gap mt-5 flex flex-col gap-0.5"
-            aria-label="Konten dan audiens"
-          >
+              {/* Vertical guide line alongside Drafts - Newsletters */}
+              <Show when={postsOpen()}>
+                <div
+                  class="posts-submenu my-1 ml-[23px] pl-3.5 border-l border-[var(--tree-line)] flex-col gap-0.5"
+                  role="group"
+                  aria-label="Filter Posts"
+                >
+                  <For each={postsSubItems}>
+                    {(sub) => {
+                      const isSubActive = () =>
+                        props.activeNav === 'posts' && props.activePostsSub === sub.id;
+                      return (
+                        <button
+                          type="button"
+                          class={`w-full flex items-center justify-between gap-2 px-2.5 py-[7px] rounded-[var(--radius-compact)] border-0 text-left text-[13.5px] transition-all duration-150 ${
+                            isSubActive()
+                              ? 'bg-[var(--surface-white)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-active-nav)]'
+                              : 'bg-transparent text-[#4b4f5e] dark:text-slate-400 font-normal hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
+                          }`}
+                          onClick={() => props.onSelectPostsSub(sub.id)}
+                        >
+                          <span class="truncate">{sub.label}</span>
+                          {sub.dotClass && (
+                            <span
+                              class={`sidebar-dot w-[7px] h-[7px] rounded-full shrink-0 ${sub.dotClass}`}
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                      );
+                    }}
+                  </For>
+                </div>
+              </Show>
+            </div>
+
+            {/* Pages, Tags, Members, Offers */}
             <For each={middleItems}>
               {(item) => {
                 const isActive = () => props.activeNav === item.id;
@@ -265,13 +257,8 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                 );
               }}
             </For>
-          </nav>
 
-          {/* Group 4: Ghost(Pro) */}
-          <nav
-            class="nav-group sidebar-section-gap mt-5 flex flex-col gap-0.5"
-            aria-label="Layanan"
-          >
+            {/* Ghost(Pro) */}
             <button
               type="button"
               class={navItemClass(props.activeNav === 'ghost-pro')}
