@@ -128,7 +128,6 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                   <button
                     type="button"
                     class={navItemClass(isActive())}
-                    data-tooltip-placement="right" data-tooltip={item.label}
                     aria-label={item.label}
                     onClick={() => props.onSelectNav(item.id)}
                   >
@@ -154,7 +153,6 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                 class={navItemClass(
                   props.activeNav === 'posts' && props.activePostsSub === 'all',
                 )}
-                data-tooltip-placement="right" data-tooltip="Posts"
                 aria-label="Posts"
                 aria-expanded={postsOpen()}
                 onClick={() => {
@@ -234,7 +232,6 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                   <button
                     type="button"
                     class={navItemClass(isActive())}
-                    data-tooltip-placement="right" data-tooltip={item.label}
                     aria-label={item.label}
                     onClick={() => props.onSelectNav(item.id)}
                   >
@@ -262,7 +259,6 @@ export const Sidebar: Component<SidebarProps> = (props) => {
             <button
               type="button"
               class={navItemClass(props.activeNav === 'ghost-pro')}
-              data-tooltip-placement="right" data-tooltip="Ghost(Pro)"
               aria-label="Ghost(Pro)"
               onClick={() => props.onSelectNav('ghost-pro')}
             >

@@ -545,7 +545,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                               class={`w-2 h-2 rounded-full shrink-0 ${
                                 post.access === 'Paid' ? 'bg-green-500' : 'bg-amber-500'
                               }`}
-                              data-tooltip={post.access}
                             />
                             <strong class="text-[13.5px] font-semibold text-[var(--text-primary)] truncate">
                               {post.title}
@@ -763,7 +762,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                             class={`w-2 h-2 rounded-full shrink-0 ${
                               post.access === 'Paid' ? 'bg-green-500' : 'bg-amber-500'
                             }`}
-                            data-tooltip={post.access}
                           />
                           <h3 class="text-[14.5px] font-semibold text-[var(--text-primary)]">
                             {post.title}
