@@ -118,19 +118,19 @@ function badgeToneClass(tone: 'success' | 'brand' | 'neutral'): string {
 }
 
 const cardSurfaceClass =
-  'bg-[var(--surface-white)] border border-[var(--border-subtle)] rounded-[var(--radius-card)] p-5';
+  'bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] p-5';
 
 const itemRowClass =
-  'flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[#fafbfc] dark:bg-[var(--sidebar-bg)]';
+  'flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)]';
 
 const kpiCardClass =
-  'flex flex-col items-start text-left gap-1.5 p-5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-white)] transition-all duration-150 hover:border-[var(--brand-primary)]/40 hover:shadow-sm hover:-translate-y-0.5';
+  'flex flex-col items-start text-left gap-1.5 p-5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] transition-all duration-150 hover:border-[var(--brand-primary)]/45 hover:shadow-sm hover:-translate-y-0.5';
 
 const filterChipClass = (active: boolean) =>
   `h-8 px-3 rounded-full text-xs font-medium border transition-colors ${
     active
-      ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300 border-[var(--brand-primary)]/30 font-semibold'
-      : 'bg-[var(--sidebar-bg)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
+      ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300 border-[var(--brand-primary)]/35 font-semibold'
+      : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
   }`;
 
 const tagPillClass =
@@ -988,7 +988,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
             <div class="overflow-x-auto rounded-[var(--radius-panel)] border border-[var(--border-subtle)]">
               <table class="w-full border-collapse text-left text-[13px]">
                 <thead>
-                  <tr class="bg-[var(--sidebar-bg)] border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  <tr class="bg-[var(--surface-subtle)] border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                     <th class="px-4 py-3">Member</th>
                     <th class="px-4 py-3">Tier</th>
                     <th class="px-4 py-3">Email Open Rate</th>
@@ -1047,7 +1047,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
             <div class="overflow-x-auto rounded-[var(--radius-panel)] border border-[var(--border-subtle)]">
               <table class="w-full border-collapse text-left text-[13px]">
                 <thead>
-                  <tr class="bg-[var(--sidebar-bg)] border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  <tr class="bg-[var(--surface-subtle)] border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                     <th class="px-4 py-3">Nama Promo</th>
                     <th class="px-4 py-3">Kode</th>
                     <th class="px-4 py-3">Diskon / Trial</th>
@@ -1128,19 +1128,19 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div class="flex flex-col gap-1 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[#fafbfc] dark:bg-[var(--sidebar-bg)]">
+                <div class="flex flex-col gap-1 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
                   <span class="text-xs font-medium text-[var(--text-muted)]">Kapasitas Member</span>
                   <strong class="text-2xl font-bold text-[var(--text-primary)]">
                     {formatCount(props.store.totalMemberCount())}
                   </strong>
                   <span class="text-xs text-[var(--text-secondary)]">Dari kuota 25,000 member</span>
                 </div>
-                <div class="flex flex-col gap-1 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[#fafbfc] dark:bg-[var(--sidebar-bg)]">
+                <div class="flex flex-col gap-1 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
                   <span class="text-xs font-medium text-[var(--text-muted)]">Pengiriman Email</span>
                   <strong class="text-2xl font-bold text-[var(--text-primary)]">99.8%</strong>
                   <span class="text-xs text-[var(--text-secondary)]">Reputasi pengirim optimal</span>
                 </div>
-                <div class="flex flex-col gap-1 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[#fafbfc] dark:bg-[var(--sidebar-bg)]">
+                <div class="flex flex-col gap-1 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
                   <span class="text-xs font-medium text-[var(--text-muted)]">Siklus Tagihan</span>
                   <strong class="text-2xl font-bold text-[var(--text-primary)]">Tahunan</strong>
                   <span class="text-xs text-[var(--text-secondary)]">Perpanjangan 12 Jan 2027</span>
@@ -1161,7 +1161,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 <span class={tagPillClass}>{radiusBase()}px</span>
               </div>
 
-              <div class="flex flex-col gap-2.5 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[#fafbfc] dark:bg-[var(--sidebar-bg)]">
+              <div class="flex flex-col gap-2.5 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
                 <label for="radius-slider" class="text-xs text-[var(--text-secondary)]">
                   Radius dasar: <strong class="text-[var(--text-primary)]">{radiusBase()}px</strong>{' '}
                   (Shell: {Math.round(radiusBase() * 2.2)}px · Card: {Math.round(radiusBase() * 1.8)}px)

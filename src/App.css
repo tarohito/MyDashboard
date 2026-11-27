@@ -151,9 +151,9 @@
   top: 57px;
   right: 0;
   width: 290px;
-  background: var(--surface-white);
+  background: var(--surface-elevated);
   color: var(--text-primary);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-popover);
   padding: 12px;
@@ -177,7 +177,7 @@
 /* Notification tray matching reference screenshot */
 .notif-dropdown {
   width: min(410px, calc(100vw - 28px));
-  background-color: #f5f6f8;
+  background-color: var(--canvas-bg);
   border-radius: var(--radius-card);
   padding: 16px;
 }
@@ -392,7 +392,7 @@
   flex: 1;
   min-height: 0;
   display: flex;
-  background-color: var(--surface-white);
+  background-color: var(--canvas-bg);
   border-radius: var(--radius-shell);
   overflow: hidden;
   position: relative;
@@ -705,7 +705,7 @@
   padding: 0 14px;
   border: 1px solid var(--border-input);
   border-radius: var(--radius-control);
-  background-color: var(--surface-white);
+  background-color: var(--surface-input);
   font-size: 13.5px;
   color: var(--text-primary);
   outline: none;
@@ -824,8 +824,8 @@
 
 .ai-reply-popover {
   width: 100%;
-  background: var(--surface-white);
-  border: 1px solid var(--border-subtle);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-popover);
   padding: 12px 14px;
@@ -875,8 +875,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  background-color: var(--surface-white);
-  border: 1px solid #e6e8ee;
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-pill);
   box-shadow: var(--shadow-floating);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -976,9 +976,9 @@
 .modal-card {
   width: 100%;
   max-width: 440px;
-  background: var(--surface-white);
+  background: var(--surface-elevated);
   border-radius: var(--radius-card);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-popover);
   padding: 22px;
 }
@@ -1530,9 +1530,9 @@ td .select-dropdown-wrap {
 
 .unified-dropdown-menu {
   position: fixed;
-  background: var(--surface-white);
+  background: var(--surface-elevated);
   color: var(--text-primary);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-popover);
   padding: 8px;
@@ -2400,7 +2400,7 @@ td .select-dropdown-wrap {
   padding: 14px;
   border-radius: var(--radius-panel);
   border: 1px solid var(--border-subtle);
-  background-color: #fafbfc;
+  background-color: var(--surface-subtle);
 }
 
 .security-inline-row {
