@@ -626,14 +626,17 @@
 .subview-back-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  height: 38px;
   border: 1px solid var(--border-input);
   background: var(--surface-white);
   color: var(--text-primary);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
-  padding: 6px 12px;
+  padding: 0 16px;
   border-radius: var(--radius-control);
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
 .subview-back-btn:hover {
@@ -1383,30 +1386,153 @@
   white-space: nowrap;
 }
 
-.status-select {
+/* Unified Custom Select Dropdowns */
+.select-dropdown-wrap {
+  position: relative;
+  display: inline-flex;
+  width: 100%;
+}
+
+td .select-dropdown-wrap {
+  width: auto;
+}
+
+.field-select-trigger {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-control);
+  background-color: var(--surface-white);
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.field-select-trigger:hover {
+  border-color: #c8cdd9;
+}
+
+.field-select-trigger.is-open,
+.field-select-trigger:focus-visible {
+  outline: none;
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px rgba(103, 61, 230, 0.12);
+}
+
+.status-select-trigger {
   height: 30px;
-  padding: 0 10px;
+  padding: 0 10px 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   border-radius: var(--radius-pill);
   border: 1px solid transparent;
   font-size: 12px;
   font-weight: 600;
-  outline: none;
-  cursor: pointer;
+  transition: filter 0.14s ease, box-shadow 0.14s ease;
 }
 
-.status-select.is-success {
+.status-select-trigger:hover {
+  filter: brightness(0.97);
+}
+
+.status-select-trigger.is-open {
+  box-shadow: 0 0 0 3px rgba(103, 61, 230, 0.12);
+}
+
+.status-select-trigger.is-success {
   background-color: #ecfdf3;
   color: #15803d;
 }
 
-.status-select.is-brand {
+.status-select-trigger.is-brand {
   background-color: var(--brand-soft);
   color: var(--brand-primary);
 }
 
-.status-select.is-warn {
+.status-select-trigger.is-warn {
   background-color: #fff7ed;
   color: #c2410c;
+}
+
+.status-select-trigger.is-neutral {
+  background-color: #eef0f4;
+  color: #4b5563;
+}
+
+.select-chevron {
+  flex-shrink: 0;
+  opacity: 0.72;
+  transition: transform 0.16s ease;
+}
+
+.select-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.unified-dropdown-menu {
+  position: fixed;
+  background: var(--surface-white);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-popover);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 90;
+}
+
+.select-option-btn {
+  justify-content: space-between;
+}
+
+.select-option-btn.is-selected {
+  background-color: var(--brand-soft);
+  color: var(--brand-primary);
+  font-weight: 600;
+}
+
+.select-option-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.option-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-circle);
+  flex-shrink: 0;
+}
+
+.option-dot.is-success {
+  background-color: #16a34a;
+}
+
+.option-dot.is-brand {
+  background-color: var(--brand-primary);
+}
+
+.option-dot.is-warn {
+  background-color: #ea580c;
+}
+
+.option-dot.is-neutral {
+  background-color: #6b7280;
+}
+
+.select-option-check {
+  color: var(--brand-primary);
+  flex-shrink: 0;
 }
 
 .modal-form {
@@ -1993,16 +2119,16 @@
   width: min(440px, 100%);
   background-color: var(--surface-white);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-shell);
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-popover);
-  padding: 34px 32px 28px;
+  padding: 26px 24px 24px;
 }
 
 .login-card-brand {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .login-brand-chip {
@@ -2023,22 +2149,22 @@
 }
 
 .login-heading {
-  margin: 0 0 22px;
-  font-size: 25px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  margin: 0 0 18px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   color: var(--text-primary);
 }
 
 .login-form {
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 12px;
 }
 
 .login-input {
-  background-color: #f4f5f8;
-  height: 42px;
+  background-color: var(--surface-white);
+  height: 40px;
 }
 
 .login-input:focus {
@@ -2058,7 +2184,7 @@
 
 .password-toggle-btn {
   position: absolute;
-  right: 8px;
+  right: 6px;
   width: 30px;
   height: 30px;
   border: none;
@@ -2095,14 +2221,15 @@
 
 .login-submit-btn {
   width: 100%;
-  height: 42px;
+  height: 38px;
   margin-top: 4px;
-  font-size: 14px;
+  font-size: 13.5px;
 }
 
 .login-demo-btn {
   width: 100%;
   height: 38px;
+  font-size: 13px;
   border-color: var(--border-input);
   color: var(--text-primary);
   background-color: var(--surface-white);

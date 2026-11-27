@@ -16,12 +16,29 @@ import {
   StarIcon,
   TrashIcon,
 } from './Icons';
+import { SelectDropdown, type SelectOption } from './SelectDropdown';
 import type {
   ArtikelSubId,
   NavSectionId,
   OrderanSubId,
   ProyekSubId,
 } from './Sidebar';
+
+const ORDER_STATUS_OPTIONS: SelectOption<OrderStatus>[] = [
+  { value: 'Menunggu', label: 'Menunggu', tone: 'warn' },
+  { value: 'Diproses', label: 'Diproses', tone: 'brand' },
+  { value: 'Selesai', label: 'Selesai', tone: 'success' },
+];
+
+const ARTICLE_STATUS_OPTIONS: SelectOption<ArticleStatus>[] = [
+  { value: 'Dipublikasi', label: 'Dipublikasi', tone: 'success' },
+  { value: 'Draft', label: 'Draft', tone: 'neutral' },
+];
+
+const PROJECT_STATUS_OPTIONS: SelectOption<ProjectStatus>[] = [
+  { value: 'Selesai', label: 'Selesai', tone: 'success' },
+  { value: 'Berjalan', label: 'Berjalan', tone: 'warn' },
+];
 
 interface DashboardContentProps {
   store: DashboardStore;
@@ -822,26 +839,17 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                           <td class="table-money">{formatRupiah(order.price)}</td>
                           <td>{order.deadline}</td>
                           <td>
-                            <select
-                              class={`status-select ${
-                                order.status === 'Selesai'
-                                  ? 'is-success'
-                                  : order.status === 'Diproses'
-                                    ? 'is-brand'
-                                    : 'is-warn'
-                              }`}
-                              aria-label={`Ubah status order ${order.orderCode}`}
+                            <SelectDropdown
+                              variant="pill"
                               value={order.status}
-                              onChange={(e) =>
+                              options={ORDER_STATUS_OPTIONS}
+                              ariaLabel={`Ubah status order ${order.orderCode}`}
+                              onChange={(val) =>
                                 props.store.updateOrder(order.id, {
-                                  status: e.currentTarget.value as OrderStatus,
+                                  status: val,
                                 })
                               }
-                            >
-                              <option value="Menunggu">Menunggu</option>
-                              <option value="Diproses">Diproses</option>
-                              <option value="Selesai">Selesai</option>
-                            </select>
+                            />
                           </td>
                           <td>
                             <div class="list-item-actions" style={{ 'justify-content': 'flex-end' }}>
@@ -990,17 +998,16 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     onInput={(e) => setArtCategory(e.currentTarget.value)}
                   />
                 </label>
-                <label class="form-field">
+                <div class="form-field">
                   <span>Status</span>
-                  <select
-                    class="domain-input"
+                  <SelectDropdown
+                    variant="field"
                     value={artStatus()}
-                    onChange={(e) => setArtStatus(e.currentTarget.value as ArticleStatus)}
-                  >
-                    <option value="Dipublikasi">Dipublikasi</option>
-                    <option value="Draft">Draft</option>
-                  </select>
-                </label>
+                    options={ARTICLE_STATUS_OPTIONS}
+                    ariaLabel="Status artikel"
+                    onChange={(val) => setArtStatus(val)}
+                  />
+                </div>
               </div>
               <label class="form-field">
                 <span>Ringkasan</span>
@@ -1088,17 +1095,16 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     onInput={(e) => setPrjStack(e.currentTarget.value)}
                   />
                 </label>
-                <label class="form-field">
+                <div class="form-field">
                   <span>Status</span>
-                  <select
-                    class="domain-input"
+                  <SelectDropdown
+                    variant="field"
                     value={prjStatus()}
-                    onChange={(e) => setPrjStatus(e.currentTarget.value as ProjectStatus)}
-                  >
-                    <option value="Selesai">Selesai</option>
-                    <option value="Berjalan">Berjalan</option>
-                  </select>
-                </label>
+                    options={PROJECT_STATUS_OPTIONS}
+                    ariaLabel="Status proyek"
+                    onChange={(val) => setPrjStatus(val)}
+                  />
+                </div>
               </div>
               <div class="form-row-2">
                 <label class="form-field">
@@ -1208,18 +1214,16 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   />
                 </label>
               </div>
-              <label class="form-field">
+              <div class="form-field">
                 <span>Status Pengerjaan</span>
-                <select
-                  class="domain-input"
+                <SelectDropdown
+                  variant="field"
                   value={ordStatus()}
-                  onChange={(e) => setOrdStatus(e.currentTarget.value as OrderStatus)}
-                >
-                  <option value="Menunggu">Menunggu</option>
-                  <option value="Diproses">Diproses</option>
-                  <option value="Selesai">Selesai</option>
-                </select>
-              </label>
+                  options={ORDER_STATUS_OPTIONS}
+                  ariaLabel="Status pengerjaan orderan"
+                  onChange={(val) => setOrdStatus(val)}
+                />
+              </div>
               <label class="form-field">
                 <span>Catatan Order</span>
                 <textarea
