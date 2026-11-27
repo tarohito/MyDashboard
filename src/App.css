@@ -2273,7 +2273,7 @@ td .select-dropdown-wrap {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 24px;
 }
 
 .login-brand-chip {
