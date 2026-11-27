@@ -14,7 +14,6 @@ import {
   type MemberTier,
   type PageItem,
   type PageStatus,
-  type PostAccess,
   type PostItem,
   type PostStatus,
 } from '../data/dashboardStore';
@@ -29,6 +28,7 @@ import {
   StarIcon,
   TrashIcon,
 } from './Icons';
+import { PostEditor, type PostEditorPayload } from './PostEditor';
 import { SelectDropdown } from './SelectDropdown';
 import type { NavSectionId, PostsSubId } from './Sidebar';
 
@@ -81,15 +81,6 @@ const POST_STATUS_OPTIONS: {
   { value: 'Published', label: 'Published', tone: 'success' },
   { value: 'Scheduled', label: 'Scheduled', tone: 'brand' },
   { value: 'Draft', label: 'Draft', tone: 'neutral' },
-];
-
-const POST_ACCESS_OPTIONS: {
-  value: PostAccess;
-  label: string;
-  tone: 'warn' | 'success';
-}[] = [
-  { value: 'Free', label: 'Free', tone: 'warn' },
-  { value: 'Paid', label: 'Paid', tone: 'success' },
 ];
 
 const PAGE_STATUS_OPTIONS: {
@@ -161,16 +152,9 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     document.documentElement.style.setProperty('--radius-base', `${val}px`);
   };
 
-  // Post Modal state
-  const [postModalOpen, setPostModalOpen] = createSignal(false);
-  const [editingPostId, setEditingPostId] = createSignal<string | null>(null);
-  const [postTitle, setPostTitle] = createSignal('');
-  const [postExcerpt, setPostExcerpt] = createSignal('');
-  const [postTag, setPostTag] = createSignal('Engineering');
-  const [postStatus, setPostStatus] = createSignal<PostStatus>('Draft');
-  const [postAccess, setPostAccess] = createSignal<PostAccess>('Free');
-  const [postNewsletter, setPostNewsletter] = createSignal(true);
-  const [postScheduledAt, setPostScheduledAt] = createSignal('05 Des 2026 · 09:00');
+  // Full-page Post Editor state
+  const [postEditorOpen, setPostEditorOpen] = createSignal(false);
+  const [editingPost, setEditingPost] = createSignal<PostItem | null>(null);
 
   // Page Modal state
   const [pageModalOpen, setPageModalOpen] = createSignal(false);
@@ -200,34 +184,26 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
   const [offerTier, setOfferTier] = createSignal('Annual Paid');
 
   const openNewPostModal = () => {
-    setEditingPostId(null);
-    setPostTitle('');
-    setPostExcerpt('');
-    setPostTag(props.store.tags()[0]?.name ?? 'Engineering');
-    setPostStatus(
-      props.activePostsSub === 'scheduled'
-        ? 'Scheduled'
-        : props.activePostsSub === 'published'
-          ? 'Published'
-          : 'Draft',
-    );
-    setPostAccess(props.activePostsSub === 'paid' ? 'Paid' : 'Free');
-    setPostNewsletter(true);
-    setPostScheduledAt('05 Des 2026 · 09:00');
-    setPostModalOpen(true);
+    setEditingPost(null);
+    setPostEditorOpen(true);
   };
 
   const openEditPostModal = (post: PostItem) => {
-    setEditingPostId(post.id);
-    setPostTitle(post.title);
-    setPostExcerpt(post.excerpt);
-    setPostTag(post.tag);
-    setPostStatus(post.status);
-    setPostAccess(post.access);
-    setPostNewsletter(post.isNewsletter);
-    setPostScheduledAt(post.scheduledAt ?? '05 Des 2026 · 09:00');
-    setPostModalOpen(true);
+    setEditingPost(post);
+    setPostEditorOpen(true);
   };
+
+  let lastNav = props.activeNav;
+  let lastSub = props.activePostsSub;
+  createEffect(() => {
+    const nav = props.activeNav;
+    const sub = props.activePostsSub;
+    if (nav !== lastNav || sub !== lastSub) {
+      lastNav = nav;
+      lastSub = sub;
+      setPostEditorOpen(false);
+    }
+  });
 
   let lastTrigger = props.newPostTrigger;
   createEffect(() => {
@@ -238,25 +214,16 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     }
   });
 
-  const handleSavePost = (e: Event) => {
-    e.preventDefault();
-    if (!postTitle().trim()) return;
-    const payload = {
-      title: postTitle().trim(),
-      excerpt: postExcerpt().trim() || 'Ringkasan singkat konten publikasi.',
-      tag: postTag(),
-      status: postStatus(),
-      access: postAccess(),
-      isNewsletter: postNewsletter(),
-      scheduledAt: postStatus() === 'Scheduled' ? postScheduledAt().trim() : undefined,
-    };
-    const editId = editingPostId();
-    if (editId) {
-      props.store.updatePost(editId, payload);
+  const handleSavePostEditor = (payload: PostEditorPayload) => {
+    const current = editingPost();
+    if (current) {
+      props.store.updatePost(current.id, payload);
     } else {
       props.store.addPost(payload);
     }
-    setPostModalOpen(false);
+    setPostEditorOpen(false);
+    setEditingPost(null);
+    props.onSelectPostsSub('all');
   };
 
   const openNewPageModal = () => {
@@ -401,17 +368,35 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     });
   });
 
-  const tagOptions = createMemo(() =>
-    props.store.tags().map((t) => ({ value: t.name, label: t.name, tone: 'neutral' as const })),
-  );
-
   const pageTitleText = () =>
     props.activeNav === 'posts'
       ? POSTS_SUB_LABELS[props.activePostsSub]
       : NAV_TITLES[props.activeNav];
 
   return (
-    <div class="main-scroll flex-1 overflow-y-auto px-4 pt-5 pb-24 sm:px-6 md:px-8 md:pt-7 space-y-5">
+    <Show
+      when={!postEditorOpen()}
+      fallback={
+        <PostEditor
+          initialPost={editingPost()}
+          defaultStatus={
+            props.activePostsSub === 'scheduled'
+              ? 'Scheduled'
+              : props.activePostsSub === 'published'
+                ? 'Published'
+                : 'Draft'
+          }
+          defaultAccess={props.activePostsSub === 'paid' ? 'Paid' : 'Free'}
+          tags={props.store.tags()}
+          onSave={handleSavePostEditor}
+          onCancel={() => {
+            setPostEditorOpen(false);
+            setEditingPost(null);
+          }}
+        />
+      }
+    >
+      <div class="main-scroll flex-1 overflow-y-auto px-4 pt-5 pb-24 sm:px-6 md:px-8 md:pt-7 space-y-5">
       {/* Page Header */}
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="space-y-1">
@@ -1206,124 +1191,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         </Match>
       </Switch>
 
-      {/* MODAL: NEW / EDIT POST */}
-      <Show when={postModalOpen()}>
-        <div class="modal-backdrop" onClick={() => setPostModalOpen(false)}>
-          <div class="modal-card modal-card-wide" onClick={(e) => e.stopPropagation()}>
-            <div class="modal-header">
-              <h2 class="modal-title">{editingPostId() ? 'Edit Post' : 'Buat Post Baru'}</h2>
-              <button
-                type="button"
-                class="modal-close"
-                aria-label="Tutup modal post"
-                onClick={() => setPostModalOpen(false)}
-              >
-                ×
-              </button>
-            </div>
-            <form class="flex flex-col gap-4" onSubmit={handleSavePost}>
-              <label class="form-field">
-                <span>Judul Post</span>
-                <input
-                  type="text"
-                  class="domain-input"
-                  required
-                  placeholder="Contoh: Panduan Skala Newsletter untuk Publikasi"
-                  value={postTitle()}
-                  onInput={(e) => setPostTitle(e.currentTarget.value)}
-                />
-              </label>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label class="form-field">
-                  <span>Status</span>
-                  <SelectDropdown<PostStatus>
-                    ariaLabel="Status Post"
-                    value={postStatus()}
-                    options={POST_STATUS_OPTIONS}
-                    onChange={setPostStatus}
-                  />
-                </label>
-                <label class="form-field">
-                  <span>Akses Member</span>
-                  <SelectDropdown<PostAccess>
-                    ariaLabel="Akses Member"
-                    value={postAccess()}
-                    options={POST_ACCESS_OPTIONS}
-                    onChange={setPostAccess}
-                  />
-                </label>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label class="form-field">
-                  <span>Tag Utama</span>
-                  <SelectDropdown<string>
-                    ariaLabel="Tag Utama"
-                    value={postTag()}
-                    options={tagOptions()}
-                    onChange={setPostTag}
-                  />
-                </label>
-                <Show
-                  when={postStatus() === 'Scheduled'}
-                  fallback={
-                    <label class="form-field">
-                      <span>Kirim sebagai Newsletter</span>
-                      <button
-                        type="button"
-                        class="h-10 w-full px-3.5 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-white)] text-[13px] font-medium text-[var(--text-primary)] flex items-center justify-between hover:bg-[var(--sidebar-bg)] transition-colors"
-                        onClick={() => setPostNewsletter((v) => !v)}
-                      >
-                        <span>{postNewsletter() ? 'Aktif (Kirim Email)' : 'Hanya Web'}</span>
-                        <span
-                          class={`w-2 h-2 rounded-full ${
-                            postNewsletter() ? 'bg-red-500' : 'bg-slate-300 dark:bg-slate-600'
-                          }`}
-                        />
-                      </button>
-                    </label>
-                  }
-                >
-                  <label class="form-field">
-                    <span>Jadwal Tayang</span>
-                    <input
-                      type="text"
-                      class="domain-input"
-                      value={postScheduledAt()}
-                      onInput={(e) => setPostScheduledAt(e.currentTarget.value)}
-                    />
-                  </label>
-                </Show>
-              </div>
-
-              <label class="form-field">
-                <span>Ringkasan / Excerpt</span>
-                <textarea
-                  class="feedback-textarea"
-                  placeholder="Ringkasan singkat isi post..."
-                  value={postExcerpt()}
-                  onInput={(e) => setPostExcerpt(e.currentTarget.value)}
-                />
-              </label>
-
-              <div class="modal-actions">
-                <button
-                  type="button"
-                  class="subview-back-btn"
-                  onClick={() => setPostModalOpen(false)}
-                >
-                  Batal
-                </button>
-                <button type="submit" class="btn-primary">
-                  {editingPostId() ? 'Simpan Perubahan' : 'Simpan Post'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      </Show>
-
       {/* MODAL: NEW / EDIT PAGE */}
       <Show when={pageModalOpen()}>
         <div class="modal-backdrop" onClick={() => setPageModalOpen(false)}>
@@ -1605,6 +1472,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           </div>
         </div>
       </Show>
-    </div>
+      </div>
+    </Show>
   );
 };

@@ -8,6 +8,10 @@ export type MemberTier = 'Free' | 'Paid' | 'Complimentary';
 export interface PostItem {
   id: string;
   title: string;
+  slug?: string;
+  content?: string;
+  featuredImage?: string;
+  language?: 'ID' | 'EN';
   excerpt: string;
   tag: string;
   status: PostStatus;
@@ -310,11 +314,13 @@ export function createDashboardStore() {
   createEffect(() => persist(STORAGE_KEYS.members, members()));
   createEffect(() => persist(STORAGE_KEYS.offers, offers()));
 
-  const addPost = (input: Omit<PostItem, 'id' | 'views' | 'updatedAt' | 'author'>) => {
+  const addPost = (
+    input: Omit<PostItem, 'id' | 'views' | 'updatedAt' | 'author'> & { author?: string },
+  ) => {
     const item: PostItem = {
       ...input,
       id: `post-${Date.now()}`,
-      author: 'Admin',
+      author: input.author?.trim() || 'Admin',
       views: input.status === 'Published' ? 1 : 0,
       updatedAt: 'Baru saja',
     };
