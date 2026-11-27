@@ -778,12 +778,19 @@
   margin-bottom: 20px;
 }
 
-.domain-input {
+.domain-search-row .domain-input {
   flex: 1;
+  min-width: 0;
+}
+
+.domain-input {
+  width: 100%;
   height: 40px;
+  flex-shrink: 0;
   padding: 0 14px;
   border: 1px solid var(--border-input);
   border-radius: var(--radius-control);
+  background-color: var(--surface-white);
   font-size: 13.5px;
   color: var(--text-primary);
   outline: none;
@@ -2249,12 +2256,13 @@ td .select-dropdown-wrap {
 .login-card {
   position: relative;
   z-index: 2;
-  width: min(440px, 100%);
+  width: 100%;
+  max-width: 440px;
   background-color: var(--surface-white);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-popover);
-  padding: 26px 24px 24px;
+  padding: 22px;
 }
 
 .login-card-brand {
@@ -2282,7 +2290,7 @@ td .select-dropdown-wrap {
 }
 
 .login-heading {
-  margin: 0 0 18px;
+  margin: 0 0 16px;
   font-size: 22px;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -2296,8 +2304,9 @@ td .select-dropdown-wrap {
 }
 
 .login-input {
-  background-color: var(--surface-white);
+  width: 100%;
   height: 40px;
+  background-color: var(--surface-white);
 }
 
 .login-input:focus {
@@ -2306,12 +2315,14 @@ td .select-dropdown-wrap {
 
 .password-input-wrap {
   position: relative;
+  width: 100%;
   display: flex;
   align-items: center;
 }
 
 .password-input-inner {
   width: 100%;
+  height: 40px;
   padding-right: 40px;
 }
 
@@ -2363,19 +2374,10 @@ td .select-dropdown-wrap {
   width: 100%;
   height: 38px;
   font-size: 13px;
-  border-color: var(--border-input);
-  color: var(--text-primary);
-  background-color: var(--surface-white);
-}
-
-.login-demo-btn:hover {
-  border-color: var(--brand-primary);
-  background-color: var(--brand-soft);
-  color: var(--brand-primary);
 }
 
 .login-legal {
-  margin: 18px 0 0;
+  margin: 16px 0 0;
   text-align: center;
   font-size: 11.5px;
   line-height: 1.5;
@@ -2420,6 +2422,6 @@ td .select-dropdown-wrap {
   }
 
   .login-card {
-    padding: 26px 20px 22px;
+    padding: 20px;
   }
 }

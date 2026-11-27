@@ -208,7 +208,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
 
           <button
             type="button"
-            class="btn-outline-purple login-demo-btn"
+            class="subview-back-btn login-demo-btn"
             onClick={handleDemoLogin}
           >
             Masuk Cepat (Akun Demo)
