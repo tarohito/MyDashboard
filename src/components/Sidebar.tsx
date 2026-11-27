@@ -52,7 +52,7 @@ interface NavItemDef {
 interface PostsSubDef {
   id: PostsSubId;
   label: string;
-  dotColor?: 'yellow' | 'green' | 'red';
+  dotClass?: string;
 }
 
 export const Sidebar: Component<SidebarProps> = (props) => {
@@ -80,9 +80,9 @@ export const Sidebar: Component<SidebarProps> = (props) => {
     { id: 'drafts', label: 'Drafts' },
     { id: 'scheduled', label: 'Scheduled' },
     { id: 'published', label: 'Published' },
-    { id: 'free', label: 'Free posts', dotColor: 'yellow' },
-    { id: 'paid', label: 'Paid posts', dotColor: 'green' },
-    { id: 'newsletters', label: 'Newsletters', dotColor: 'red' },
+    { id: 'free', label: 'Free posts', dotClass: 'bg-amber-500' },
+    { id: 'paid', label: 'Paid posts', dotClass: 'bg-green-500' },
+    { id: 'newsletters', label: 'Newsletters', dotClass: 'bg-red-500' },
   ];
 
   const middleItems: NavItemDef[] = [
@@ -92,6 +92,13 @@ export const Sidebar: Component<SidebarProps> = (props) => {
     { id: 'offers', label: 'Offers', icon: () => <PercentIcon size={18} /> },
   ];
 
+  const navItemClass = (active: boolean) =>
+    `nav-item group w-full flex items-center gap-[11px] px-3 py-[9px] rounded-[var(--radius-control)] border-0 text-left text-[13.5px] transition-all duration-150 ${
+      active
+        ? 'is-active bg-[var(--surface-white)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-active-nav)]'
+        : 'bg-transparent text-[#363945] dark:text-slate-300 font-medium hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
+    }`;
+
   return (
     <>
       <div
@@ -99,53 +106,77 @@ export const Sidebar: Component<SidebarProps> = (props) => {
         onClick={props.onCloseMobile}
       />
 
-      <aside class={`sidebar ${props.mobileOpen ? 'is-open' : ''}`} aria-label="Navigasi utama">
+      <aside
+        class={`sidebar w-[244px] shrink-0 bg-[var(--sidebar-bg)] border-r border-[#eaecf0] dark:border-[var(--border-subtle)] flex flex-col justify-between select-none ${
+          props.mobileOpen ? 'is-open' : ''
+        }`}
+        aria-label="Navigasi utama"
+      >
         <div
-          class={`sidebar-scroll ${isScrolling() ? 'is-scrolling' : ''}`}
+          class={`sidebar-scroll flex-1 overflow-y-auto px-2.5 pt-3.5 pb-4 ${
+            isScrolling() ? 'is-scrolling' : ''
+          }`}
           onScroll={handleSidebarScroll}
         >
           {/* Group 1: Dashboard & View site */}
-          <nav class="nav-group" aria-label="Navigasi atas">
+          <nav class="nav-group flex flex-col gap-0.5" aria-label="Navigasi atas">
             <For each={topItems}>
               {(item) => {
                 const isActive = () => props.activeNav === item.id;
                 return (
                   <button
                     type="button"
-                    class={`nav-item ${isActive() ? 'is-active' : ''}`}
+                    class={navItemClass(isActive())}
                     title={item.label}
                     aria-label={item.label}
                     onClick={() => props.onSelectNav(item.id)}
                   >
-                    <span class="nav-icon">{item.icon()}</span>
-                    <span class="nav-label">{item.label}</span>
+                    <span
+                      class={`nav-icon inline-flex items-center justify-center w-[22px] h-[22px] shrink-0 ${
+                        isActive()
+                          ? 'text-[var(--text-primary)]'
+                          : 'text-[#4b4f5e] dark:text-slate-400 group-hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {item.icon()}
+                    </span>
+                    <span class="nav-label truncate">{item.label}</span>
                   </button>
                 );
               }}
             </For>
           </nav>
 
-          {/* Group 2: Posts + Quick Add (+) + Always-visible sub-filters */}
-          <nav class="nav-group sidebar-section-gap" aria-label="Postingan">
-            <div class={`posts-header-row ${props.activeNav === 'posts' && props.activePostsSub === 'all' ? 'is-active' : ''}`}>
+          {/* Group 2: Posts + Quick Add (+) + Submenu with vertical guide line */}
+          <nav
+            class="nav-group sidebar-section-gap mt-5 flex flex-col gap-0.5"
+            aria-label="Postingan"
+          >
+            <div class="posts-header-row flex items-center justify-between gap-0.5">
               <button
                 type="button"
-                class={`nav-item posts-main-btn ${
-                  props.activeNav === 'posts' && props.activePostsSub === 'all' ? 'is-active' : ''
-                }`}
+                class={`${navItemClass(
+                  props.activeNav === 'posts' && props.activePostsSub === 'all',
+                )} flex-1 min-w-0`}
                 title="Posts"
                 aria-label="Posts"
                 onClick={() => props.onSelectPostsSub('all')}
               >
-                <span class="nav-icon">
+                <span
+                  class={`nav-icon inline-flex items-center justify-center w-[22px] h-[22px] shrink-0 ${
+                    props.activeNav === 'posts' && props.activePostsSub === 'all'
+                      ? 'text-[var(--text-primary)]'
+                      : 'text-[#4b4f5e] dark:text-slate-400 group-hover:text-[var(--text-primary)]'
+                  }`}
+                >
                   <PostsIcon size={18} />
                 </span>
-                <span class="nav-label">Posts</span>
+                <span class="nav-label truncate">Posts</span>
               </button>
 
               <button
                 type="button"
-                class="posts-add-btn"
+                class="posts-add-btn w-7 h-7 mr-1 rounded-[var(--radius-compact)] border-0 bg-transparent text-[#525866] dark:text-slate-400 inline-flex items-center justify-center shrink-0 transition-colors hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]"
                 title="Buat post baru"
                 aria-label="Buat post baru"
                 onClick={(e) => {
@@ -157,7 +188,12 @@ export const Sidebar: Component<SidebarProps> = (props) => {
               </button>
             </div>
 
-            <div class="posts-submenu" role="group" aria-label="Filter Posts">
+            {/* Vertical guide line alongside Drafts - Newsletters */}
+            <div
+              class="posts-submenu mt-1 ml-[23px] pl-3.5 border-l border-[var(--tree-line)] flex flex-col gap-0.5"
+              role="group"
+              aria-label="Filter Posts"
+            >
               <For each={postsSubItems}>
                 {(sub) => {
                   const isSubActive = () =>
@@ -165,13 +201,17 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                   return (
                     <button
                       type="button"
-                      class={`posts-submenu-item ${isSubActive() ? 'is-active' : ''}`}
+                      class={`w-full flex items-center justify-between gap-2 px-2.5 py-[7px] rounded-[var(--radius-compact)] border-0 text-left text-[13.5px] transition-all duration-150 ${
+                        isSubActive()
+                          ? 'bg-[var(--surface-white)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-active-nav)]'
+                          : 'bg-transparent text-[#4b4f5e] dark:text-slate-400 font-normal hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
+                      }`}
                       onClick={() => props.onSelectPostsSub(sub.id)}
                     >
-                      <span class="posts-submenu-label">{sub.label}</span>
-                      {sub.dotColor && (
+                      <span class="truncate">{sub.label}</span>
+                      {sub.dotClass && (
                         <span
-                          class={`sidebar-dot is-${sub.dotColor}`}
+                          class={`sidebar-dot w-[7px] h-[7px] rounded-full shrink-0 ${sub.dotClass}`}
                           aria-hidden="true"
                         />
                       )}
@@ -182,23 +222,34 @@ export const Sidebar: Component<SidebarProps> = (props) => {
             </div>
           </nav>
 
-          {/* Group 3: Pages, Tags, Members (with count), Offers */}
-          <nav class="nav-group sidebar-section-gap" aria-label="Konten dan audiens">
+          {/* Group 3: Pages, Tags, Members (with count pill), Offers */}
+          <nav
+            class="nav-group sidebar-section-gap mt-5 flex flex-col gap-0.5"
+            aria-label="Konten dan audiens"
+          >
             <For each={middleItems}>
               {(item) => {
                 const isActive = () => props.activeNav === item.id;
                 return (
                   <button
                     type="button"
-                    class={`nav-item ${isActive() ? 'is-active' : ''}`}
+                    class={navItemClass(isActive())}
                     title={item.label}
                     aria-label={item.label}
                     onClick={() => props.onSelectNav(item.id)}
                   >
-                    <span class="nav-icon">{item.icon()}</span>
-                    <span class="nav-label">{item.label}</span>
+                    <span
+                      class={`nav-icon inline-flex items-center justify-center w-[22px] h-[22px] shrink-0 ${
+                        isActive()
+                          ? 'text-[var(--text-primary)]'
+                          : 'text-[#4b4f5e] dark:text-slate-400 group-hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {item.icon()}
+                    </span>
+                    <span class="nav-label truncate">{item.label}</span>
                     {item.id === 'members' && (
-                      <span class="members-count-pill">
+                      <span class="members-count-pill ml-auto text-[11.5px] font-medium text-gray-500 dark:text-slate-300 bg-gray-200 dark:bg-[#252b3b] px-[7px] py-[2px] rounded-full leading-[1.3] shrink-0">
                         {formatCount(props.memberCount)}
                       </span>
                     )}
@@ -209,18 +260,27 @@ export const Sidebar: Component<SidebarProps> = (props) => {
           </nav>
 
           {/* Group 4: Ghost(Pro) */}
-          <nav class="nav-group sidebar-section-gap" aria-label="Layanan">
+          <nav
+            class="nav-group sidebar-section-gap mt-5 flex flex-col gap-0.5"
+            aria-label="Layanan"
+          >
             <button
               type="button"
-              class={`nav-item ${props.activeNav === 'ghost-pro' ? 'is-active' : ''}`}
+              class={navItemClass(props.activeNav === 'ghost-pro')}
               title="Ghost(Pro)"
               aria-label="Ghost(Pro)"
               onClick={() => props.onSelectNav('ghost-pro')}
             >
-              <span class="nav-icon">
+              <span
+                class={`nav-icon inline-flex items-center justify-center w-[22px] h-[22px] shrink-0 ${
+                  props.activeNav === 'ghost-pro'
+                    ? 'text-[var(--text-primary)]'
+                    : 'text-[#4b4f5e] dark:text-slate-400 group-hover:text-[var(--text-primary)]'
+                }`}
+              >
                 <GhostProIcon size={18} />
               </span>
-              <span class="nav-label">Ghost(Pro)</span>
+              <span class="nav-label truncate">Ghost(Pro)</span>
             </button>
           </nav>
         </div>

@@ -296,21 +296,29 @@ export const TopBar: Component<TopBarProps> = (props) => {
               <span>Kelola Members</span>
             </button>
 
-            <div class="theme-menu-row">
-              <div class="theme-menu-label">
+            <div class="flex items-center justify-between gap-2.5 pl-2.5 pr-1.5 py-1.5 mt-0.5">
+              <div class="inline-flex items-center gap-2.5 text-[13px] font-medium text-[#363945] dark:text-slate-300">
                 <span class="dropdown-item-icon">
                   <ThemeContrastIcon size={18} />
                 </span>
                 <span>Tema</span>
               </div>
-              <div class="theme-segmented" role="radiogroup" aria-label="Pilih tema tampilan">
+              <div
+                class="inline-flex items-center gap-0.5 p-[3px] rounded-full bg-[#f1f2f6] dark:bg-[#0f121b] border border-gray-900/5 dark:border-[var(--border-subtle)]"
+                role="radiogroup"
+                aria-label="Pilih tema tampilan"
+              >
                 <button
                   type="button"
                   role="radio"
                   aria-checked={props.theme === 'light'}
                   aria-label="Tema terang"
                   title="Terang"
-                  class={`theme-seg-btn ${props.theme === 'light' ? 'is-active' : ''}`}
+                  class={`w-7 h-[26px] p-0 border-0 rounded-full inline-flex items-center justify-center transition-all duration-150 ${
+                    props.theme === 'light'
+                      ? 'bg-[var(--surface-white)] dark:bg-[#252b3b] text-[var(--text-primary)] dark:text-slate-50 shadow-xs'
+                      : 'bg-transparent text-gray-500 dark:text-slate-400 hover:text-[var(--text-primary)]'
+                  }`}
                   onClick={() => props.onChangeTheme('light')}
                 >
                   <SunIcon size={15} />
@@ -321,7 +329,11 @@ export const TopBar: Component<TopBarProps> = (props) => {
                   aria-checked={props.theme === 'dark'}
                   aria-label="Tema gelap"
                   title="Gelap"
-                  class={`theme-seg-btn ${props.theme === 'dark' ? 'is-active' : ''}`}
+                  class={`w-7 h-[26px] p-0 border-0 rounded-full inline-flex items-center justify-center transition-all duration-150 ${
+                    props.theme === 'dark'
+                      ? 'bg-[var(--surface-white)] dark:bg-[#252b3b] text-[var(--text-primary)] dark:text-slate-50 shadow-xs'
+                      : 'bg-transparent text-gray-500 dark:text-slate-400 hover:text-[var(--text-primary)]'
+                  }`}
                   onClick={() => props.onChangeTheme('dark')}
                 >
                   <MoonIcon size={15} />
@@ -332,7 +344,11 @@ export const TopBar: Component<TopBarProps> = (props) => {
                   aria-checked={props.theme === 'system'}
                   aria-label="Ikuti tema sistem"
                   title="Sistem"
-                  class={`theme-seg-btn ${props.theme === 'system' ? 'is-active' : ''}`}
+                  class={`w-7 h-[26px] p-0 border-0 rounded-full inline-flex items-center justify-center transition-all duration-150 ${
+                    props.theme === 'system'
+                      ? 'bg-[var(--surface-white)] dark:bg-[#252b3b] text-[var(--text-primary)] dark:text-slate-50 shadow-xs'
+                      : 'bg-transparent text-gray-500 dark:text-slate-400 hover:text-[var(--text-primary)]'
+                  }`}
                   onClick={() => props.onChangeTheme('system')}
                 >
                   <MonitorIcon size={15} />
