@@ -8,7 +8,6 @@ import {
   MembersIcon,
   PagesIcon,
   PercentIcon,
-  PlusIcon,
   PostsIcon,
   TagsIcon,
   ViewSiteIcon,
@@ -186,7 +185,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
 
               <button
                 type="button"
-                class="posts-add-btn w-7 h-7 rounded-[var(--radius-compact)] border-0 bg-transparent text-[#525866] dark:text-slate-400 inline-flex items-center justify-center shrink-0 transition-colors hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]"
+                class="posts-add-btn w-7 h-7 mr-1 rounded-[var(--radius-compact)] border-0 bg-transparent text-[#525866] dark:text-slate-400 inline-flex items-center justify-center shrink-0 transition-colors hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]"
                 title={postsOpen() ? 'Tutup submenu Posts' : 'Buka submenu Posts'}
                 aria-label={postsOpen() ? 'Tutup submenu Posts' : 'Buka submenu Posts'}
                 aria-expanded={postsOpen()}
@@ -199,19 +198,6 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                   size={15}
                   class={`transition-transform duration-150 ${postsOpen() ? 'rotate-90' : ''}`}
                 />
-              </button>
-
-              <button
-                type="button"
-                class="posts-add-btn w-7 h-7 mr-1 rounded-[var(--radius-compact)] border-0 bg-transparent text-[#525866] dark:text-slate-400 inline-flex items-center justify-center shrink-0 transition-colors hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]"
-                title="Buat post baru"
-                aria-label="Buat post baru"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  props.onNewPost();
-                }}
-              >
-                <PlusIcon size={15} />
               </button>
             </div>
 
