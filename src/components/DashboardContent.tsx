@@ -22,11 +22,10 @@ import {
   EyeIcon,
   MembersIcon,
   PagesIcon,
-  PercentIcon,
   PlusIcon,
   PostsIcon,
   SearchIcon,
-  StarIcon,
+  TagsIcon,
   TrashIcon,
 } from './Icons';
 import { PostEditor, type PostEditorPayload } from './PostEditor';
@@ -49,8 +48,6 @@ const NAV_TITLES: Record<NavSectionId, string> = {
   pages: 'Halaman',
   tags: 'Kategori',
   members: 'Anggota',
-  offers: 'Promo',
-  'ghost-pro': 'Paket Pro',
 };
 
 const NAV_SUBTITLES: Record<NavSectionId, string> = {
@@ -60,8 +57,6 @@ const NAV_SUBTITLES: Record<NavSectionId, string> = {
   pages: 'Kelola halaman statis seperti Tentang, Keanggotaan, dan Kebijakan.',
   tags: 'Organisasi topik konten dan pengelompokan artikel publikasi.',
   members: 'Pantau pelanggan buletin, rasio buka email, dan paket anggota.',
-  offers: 'Atur kode promo, diskon paket tahunan, dan uji coba gratis anggota.',
-  'ghost-pro': 'Status paket langganan publikasi, kuota anggota, dan preferensi antarmuka.',
 };
 
 const POSTS_SUB_LABELS: Record<PostsSubId, string> = {
@@ -155,13 +150,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
   const [memberQuery, setMemberQuery] = createSignal('');
   const [memberTierFilter, setMemberTierFilter] = createSignal<'ALL' | MemberTier>('ALL');
 
-  // Dynamic radius control inside Ghost(Pro) settings card
-  const [radiusBase, setRadiusBase] = createSignal(10);
-  const handleRadiusChange = (val: number) => {
-    setRadiusBase(val);
-    document.documentElement.style.setProperty('--radius-base', `${val}px`);
-  };
-
   // Full-page Post Editor state
   const [postEditorOpen, setPostEditorOpen] = createSignal(false);
   const [editingPost, setEditingPost] = createSignal<PostItem | null>(null);
@@ -185,13 +173,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
   const [memberName, setMemberName] = createSignal('');
   const [memberEmail, setMemberEmail] = createSignal('');
   const [memberTier, setMemberTier] = createSignal<MemberTier>('Free');
-
-  // Offer Modal state
-  const [offerModalOpen, setOfferModalOpen] = createSignal(false);
-  const [offerName, setOfferName] = createSignal('');
-  const [offerCode, setOfferCode] = createSignal('');
-  const [offerDiscount, setOfferDiscount] = createSignal('25% off');
-  const [offerTier, setOfferTier] = createSignal('Annual Paid');
 
   const openNewPostModal = () => {
     setEditingPost(null);
@@ -313,21 +294,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     setMemberModalOpen(false);
   };
 
-  const handleSaveOffer = (e: Event) => {
-    e.preventDefault();
-    if (!offerName().trim() || !offerCode().trim()) return;
-    props.store.addOffer({
-      name: offerName().trim(),
-      code: offerCode().trim().toUpperCase(),
-      discount: offerDiscount().trim() || '20% off',
-      tier: offerTier(),
-      active: true,
-    });
-    setOfferName('');
-    setOfferCode('');
-    setOfferModalOpen(false);
-  };
-
   const publishedPosts = createMemo(() =>
     props.store.posts().filter((p) => p.status === 'Published'),
   );
@@ -336,9 +302,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
   );
   const scheduledPostsCount = createMemo(
     () => props.store.posts().filter((p) => p.status === 'Scheduled').length,
-  );
-  const activeOffersCount = createMemo(
-    () => props.store.offers().filter((o) => o.active).length,
   );
   const totalViews = createMemo(() =>
     props.store.posts().reduce((acc, p) => acc + p.views, 0),
@@ -441,12 +404,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
             <button type="button" class="btn-primary" onClick={() => setMemberModalOpen(true)}>
               <PlusIcon size={16} />
               <span>Tambah Anggota</span>
-            </button>
-          </Show>
-          <Show when={props.activeNav === 'offers'}>
-            <button type="button" class="btn-primary" onClick={() => setOfferModalOpen(true)}>
-              <PlusIcon size={16} />
-              <span>Buat Promo</span>
             </button>
           </Show>
         </div>
@@ -642,18 +599,18 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               <button
                 type="button"
                 class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)] sm:border-l lg:border-l-0 border-[var(--border-subtle)]"
-                onClick={() => props.onSelectNav('offers')}
+                onClick={() => props.onSelectNav('tags')}
               >
                 <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
-                  <PercentIcon size={20} />
+                  <TagsIcon size={20} />
                 </span>
                 <div class="flex flex-col gap-1 min-w-0">
-                  <span class="text-xs font-medium text-[var(--text-muted)]">Promo Aktif</span>
+                  <span class="text-xs font-medium text-[var(--text-muted)]">Kategori Aktif</span>
                   <strong class="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                    {activeOffersCount()}
+                    {props.store.tags().length}
                   </strong>
                   <span class="text-xs text-[var(--text-secondary)]">
-                    {props.store.offers().length} kampanye promo
+                    Topik konten terpasang
                   </span>
                 </div>
               </button>
@@ -1205,146 +1162,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
             </div>
           </section>
         </Match>
-
-        {/* 7. PROMO */}
-        <Match when={props.activeNav === 'offers'}>
-          <section class={cardSurfaceClass} aria-label="Daftar Promo">
-            <div class="overflow-x-auto rounded-[var(--radius-panel)] border border-[var(--border-subtle)]">
-              <table class="w-full border-collapse text-left text-[13px]">
-                <thead>
-                  <tr class="bg-[var(--surface-subtle)] border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                    <th class="px-4 py-3">Nama Promo</th>
-                    <th class="px-4 py-3">Kode</th>
-                    <th class="px-4 py-3">Diskon / Uji Coba</th>
-                    <th class="px-4 py-3">Penukaran</th>
-                    <th class="px-4 py-3">Status</th>
-                    <th class="px-4 py-3 text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-[var(--border-subtle)]">
-                  <For each={props.store.offers()}>
-                    {(offer) => (
-                      <tr class="hover:bg-[var(--sidebar-bg)]/50 transition-colors">
-                        <td class="px-4 py-3">
-                          <strong class="block font-semibold text-[var(--text-primary)]">
-                            {offer.name}
-                          </strong>
-                          <span class="text-xs text-[var(--text-muted)]">{offer.tier}</span>
-                        </td>
-                        <td class="px-4 py-3">
-                          <span class={tagPillClass}>{offer.code}</span>
-                        </td>
-                        <td class="px-4 py-3 font-semibold text-[var(--text-primary)]">
-                          {offer.discount}
-                        </td>
-                        <td class="px-4 py-3 text-[var(--text-secondary)]">
-                          {offer.redemptions} kali
-                        </td>
-                        <td class="px-4 py-3">
-                          <button
-                            type="button"
-                            class={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold border-0 transition-opacity hover:opacity-85 ${badgeToneClass(
-                              offer.active ? 'success' : 'neutral',
-                            )}`}
-                            onClick={() => props.store.toggleOffer(offer.id)}
-                          >
-                            {offer.active ? 'Aktif' : 'Nonaktif'}
-                          </button>
-                        </td>
-                        <td class="px-4 py-3 text-right">
-                          <button
-                            type="button"
-                            class={dangerIconBtnClass}
-                            data-tooltip="Hapus promo"
-                            aria-label="Hapus promo"
-                            onClick={() => props.store.deleteOffer(offer.id)}
-                          >
-                            <TrashIcon />
-                          </button>
-                        </td>
-                      </tr>
-                    )}
-                  </For>
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </Match>
-
-        {/* 8. PAKET PRO */}
-        <Match when={props.activeNav === 'ghost-pro'}>
-          <div class="space-y-4">
-            <section class={`${cardSurfaceClass} space-y-4`} aria-label="Status Paket Pro">
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="space-y-1">
-                  <h2 class="text-[15.5px] font-semibold text-[var(--text-primary)]">
-                    Ruang Kerja Paket Pro
-                  </h2>
-                  <p class="text-xs text-[var(--text-secondary)]">
-                    Paket langganan aktif dengan pengiriman buletin terkelola dan kuota hingga 25.000 anggota.
-                  </p>
-                </div>
-                <span
-                  class={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${badgeToneClass('success')}`}
-                >
-                  <StarIcon size={13} filled />
-                  Paket Aktif
-                </span>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div class="flex flex-col gap-1 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
-                  <span class="text-xs font-medium text-[var(--text-muted)]">Kapasitas Anggota</span>
-                  <strong class="text-2xl font-bold text-[var(--text-primary)]">
-                    {formatCount(props.store.totalMemberCount())}
-                  </strong>
-                  <span class="text-xs text-[var(--text-secondary)]">Dari kuota 25.000 anggota</span>
-                </div>
-                <div class="flex flex-col gap-1 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
-                  <span class="text-xs font-medium text-[var(--text-muted)]">Pengiriman Email</span>
-                  <strong class="text-2xl font-bold text-[var(--text-primary)]">99,8%</strong>
-                  <span class="text-xs text-[var(--text-secondary)]">Reputasi pengirim optimal</span>
-                </div>
-                <div class="flex flex-col gap-1 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
-                  <span class="text-xs font-medium text-[var(--text-muted)]">Siklus Tagihan</span>
-                  <strong class="text-2xl font-bold text-[var(--text-primary)]">Tahunan</strong>
-                  <span class="text-xs text-[var(--text-secondary)]">Perpanjangan 12 Jan 2027</span>
-                </div>
-              </div>
-            </section>
-
-            <section class={`${cardSurfaceClass} space-y-4`} aria-label="Skala Sudut Antarmuka">
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="space-y-1">
-                  <h2 class="text-[15.5px] font-semibold text-[var(--text-primary)]">
-                    Skala Sudut Antarmuka
-                  </h2>
-                  <p class="text-xs text-[var(--text-secondary)]">
-                    Geser pengatur di bawah untuk menyesuaikan tingkat kelengkungan kartu dan tombol secara langsung.
-                  </p>
-                </div>
-                <span class={tagPillClass}>{radiusBase()}px</span>
-              </div>
-
-              <div class="flex flex-col gap-2.5 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
-                <label for="radius-slider" class="text-xs text-[var(--text-secondary)]">
-                  Sudut dasar: <strong class="text-[var(--text-primary)]">{radiusBase()}px</strong>{' '}
-                  (Bingkai: {Math.round(radiusBase() * 2.2)}px · Kartu: {Math.round(radiusBase() * 1.8)}px)
-                </label>
-                <input
-                  id="radius-slider"
-                  type="range"
-                  min="6"
-                  max="16"
-                  step="1"
-                  value={radiusBase()}
-                  onInput={(e) => handleRadiusChange(Number(e.currentTarget.value))}
-                  class="w-full accent-[var(--brand-primary)]"
-                />
-              </div>
-            </section>
-          </div>
-        </Match>
       </Switch>
 
       {/* MODAL: BUAT / EDIT HALAMAN */}
@@ -1545,83 +1362,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 </button>
                 <button type="submit" class="btn-primary">
                   Tambah Anggota
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      </Show>
-
-      {/* MODAL: BUAT PROMO */}
-      <Show when={offerModalOpen()}>
-        <div class="modal-backdrop" onClick={() => setOfferModalOpen(false)}>
-          <div class="modal-card modal-card-wide" onClick={(e) => e.stopPropagation()}>
-            <div class="modal-header">
-              <h2 class="modal-title">Buat Promo Baru</h2>
-              <button
-                type="button"
-                class="modal-close"
-                aria-label="Tutup modal promo"
-                onClick={() => setOfferModalOpen(false)}
-              >
-                ×
-              </button>
-            </div>
-            <form class="flex flex-col gap-4" onSubmit={handleSaveOffer}>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label class="form-field">
-                  <span>Nama Promo</span>
-                  <input
-                    type="text"
-                    class="domain-input"
-                    required
-                    placeholder="Contoh: Promo Pembaca Awal"
-                    value={offerName()}
-                    onInput={(e) => setOfferName(e.currentTarget.value)}
-                  />
-                </label>
-                <label class="form-field">
-                  <span>Kode Promo</span>
-                  <input
-                    type="text"
-                    class="domain-input"
-                    required
-                    placeholder="PROMO25"
-                    value={offerCode()}
-                    onInput={(e) => setOfferCode(e.currentTarget.value)}
-                  />
-                </label>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label class="form-field">
-                  <span>Diskon / Manfaat</span>
-                  <input
-                    type="text"
-                    class="domain-input"
-                    value={offerDiscount()}
-                    onInput={(e) => setOfferDiscount(e.currentTarget.value)}
-                  />
-                </label>
-                <label class="form-field">
-                  <span>Target Paket</span>
-                  <input
-                    type="text"
-                    class="domain-input"
-                    value={offerTier()}
-                    onInput={(e) => setOfferTier(e.currentTarget.value)}
-                  />
-                </label>
-              </div>
-              <div class="modal-actions">
-                <button
-                  type="button"
-                  class="subview-back-btn"
-                  onClick={() => setOfferModalOpen(false)}
-                >
-                  Batal
-                </button>
-                <button type="submit" class="btn-primary">
-                  Simpan Promo
                 </button>
               </div>
             </form>

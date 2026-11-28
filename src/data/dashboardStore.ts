@@ -47,22 +47,11 @@ export interface MemberItem {
   createdAt: string;
 }
 
-export interface OfferItem {
-  id: string;
-  name: string;
-  code: string;
-  discount: string;
-  tier: string;
-  redemptions: number;
-  active: boolean;
-}
-
 const STORAGE_KEYS = {
   posts: 'ghostdash_v1_posts',
   pages: 'ghostdash_v1_pages',
   tags: 'ghostdash_v1_tags',
   members: 'ghostdash_v1_members',
-  offers: 'ghostdash_v1_offers',
 } as const;
 
 const BASE_HISTORICAL_MEMBERS = 13037;
@@ -235,36 +224,6 @@ const DEFAULT_MEMBERS: MemberItem[] = [
   },
 ];
 
-const DEFAULT_OFFERS: OfferItem[] = [
-  {
-    id: 'off-1',
-    name: 'Promo Akhir Tahun Tahunan',
-    code: 'YEAREND30',
-    discount: 'Diskon 30%',
-    tier: 'Tahunan Berbayar',
-    redemptions: 184,
-    active: true,
-  },
-  {
-    id: 'off-2',
-    name: 'Uji Coba Anggota Baru 14 Hari',
-    code: 'WELCOME14',
-    discount: '14 hari gratis',
-    tier: 'Bulanan Berbayar',
-    redemptions: 412,
-    active: true,
-  },
-  {
-    id: 'off-3',
-    name: 'Diskon Komunitas Pendidikan',
-    code: 'EDU50',
-    discount: 'Diskon 50%',
-    tier: 'Tahunan Berbayar',
-    redemptions: 67,
-    active: false,
-  },
-];
-
 function loadInitial<T>(key: string, fallback: T[]): T[] {
   try {
     const raw = localStorage.getItem(key);
@@ -293,9 +252,6 @@ export function createDashboardStore() {
   const [members, setMembers] = createSignal<MemberItem[]>(
     loadInitial(STORAGE_KEYS.members, DEFAULT_MEMBERS),
   );
-  const [offers, setOffers] = createSignal<OfferItem[]>(
-    loadInitial(STORAGE_KEYS.offers, DEFAULT_OFFERS),
-  );
 
   const totalMemberCount = createMemo(() => BASE_HISTORICAL_MEMBERS + members().length);
 
@@ -311,7 +267,6 @@ export function createDashboardStore() {
   createEffect(() => persist(STORAGE_KEYS.pages, pages()));
   createEffect(() => persist(STORAGE_KEYS.tags, tags()));
   createEffect(() => persist(STORAGE_KEYS.members, members()));
-  createEffect(() => persist(STORAGE_KEYS.offers, offers()));
 
   const addPost = (
     input: Omit<PostItem, 'id' | 'views' | 'updatedAt' | 'author'> & { author?: string },
@@ -378,29 +333,11 @@ export function createDashboardStore() {
     setMembers((prev) => prev.filter((m) => m.id !== id));
   };
 
-  const addOffer = (input: Omit<OfferItem, 'id' | 'redemptions'>) => {
-    setOffers((prev) => [
-      { ...input, id: `off-${Date.now()}`, redemptions: 0 },
-      ...prev,
-    ]);
-  };
-
-  const toggleOffer = (id: string) => {
-    setOffers((prev) =>
-      prev.map((o) => (o.id === id ? { ...o, active: !o.active } : o)),
-    );
-  };
-
-  const deleteOffer = (id: string) => {
-    setOffers((prev) => prev.filter((o) => o.id !== id));
-  };
-
   return {
     posts,
     pages,
     tags,
     members,
-    offers,
     totalMemberCount,
     addPost,
     updatePost,
@@ -412,9 +349,6 @@ export function createDashboardStore() {
     deleteTag,
     addMember,
     deleteMember,
-    addOffer,
-    toggleOffer,
-    deleteOffer,
   };
 }
 

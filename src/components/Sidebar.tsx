@@ -3,11 +3,9 @@ import { formatCount } from '../data/dashboardStore';
 import {
   ChevronRightIcon,
   CloseIcon,
-  GhostProIcon,
   HomeIcon,
   MembersIcon,
   PagesIcon,
-  PercentIcon,
   PostsIcon,
   TagsIcon,
   ViewSiteIcon,
@@ -19,9 +17,7 @@ export type NavSectionId =
   | 'posts'
   | 'pages'
   | 'tags'
-  | 'members'
-  | 'offers'
-  | 'ghost-pro';
+  | 'members';
 
 export type PostsSubId =
   | 'all'
@@ -90,7 +86,6 @@ export const Sidebar: Component<SidebarProps> = (props) => {
     { id: 'pages', label: 'Halaman', icon: () => <PagesIcon size={18} /> },
     { id: 'tags', label: 'Kategori', icon: () => <TagsIcon size={18} /> },
     { id: 'members', label: 'Anggota', icon: () => <MembersIcon size={18} /> },
-    { id: 'offers', label: 'Promo', icon: () => <PercentIcon size={18} /> },
   ];
 
   const navItemClass = (active: boolean) =>
@@ -254,25 +249,6 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                 );
               }}
             </For>
-
-            {/* Paket Pro */}
-            <button
-              type="button"
-              class={navItemClass(props.activeNav === 'ghost-pro')}
-              aria-label="Paket Pro"
-              onClick={() => props.onSelectNav('ghost-pro')}
-            >
-              <span
-                class={`nav-icon inline-flex items-center justify-center w-[22px] h-[22px] shrink-0 ${
-                  props.activeNav === 'ghost-pro'
-                    ? 'text-[var(--text-primary)]'
-                    : 'text-[#4b4f5e] dark:text-slate-400 group-hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <GhostProIcon size={18} />
-              </span>
-              <span class="nav-label truncate">Paket Pro</span>
-            </button>
           </nav>
         </div>
 
