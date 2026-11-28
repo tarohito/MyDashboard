@@ -1,7 +1,6 @@
 import { createEffect, createMemo, createSignal } from 'solid-js';
 
 export type PostStatus = 'Draft' | 'Scheduled' | 'Published';
-export type PostAccess = 'Free' | 'Paid';
 export type PageStatus = 'Published' | 'Draft';
 export type MemberTier = 'Free' | 'Paid' | 'Complimentary';
 
@@ -14,8 +13,6 @@ export interface PostItem {
   excerpt: string;
   tag: string;
   status: PostStatus;
-  access: PostAccess;
-  isNewsletter: boolean;
   author: string;
   views: number;
   updatedAt: string;
@@ -60,23 +57,19 @@ const DEFAULT_POSTS: PostItem[] = [
   {
     id: 'post-1',
     title: 'Membangun Arsitektur Publikasi Modern yang Cepat dan Skalabel',
-    excerpt: 'Strategi optimasi pembacaan konten, caching edge, dan distribusi newsletter ke ribuan member.',
+    excerpt: 'Strategi optimasi pembacaan konten, caching edge, dan distribusi artikel ke ribuan pembaca.',
     tag: 'Engineering',
     status: 'Published',
-    access: 'Free',
-    isNewsletter: true,
     author: 'Admin',
     views: 4820,
     updatedAt: '26 Nov 2026',
   },
   {
     id: 'post-2',
-    title: 'Playbook Monetisasi Membership & Tier Berbayar untuk Kreator',
-    excerpt: 'Cara merancang penawaran tahunan, trial gratis, dan konten eksklusif bagi pelanggan berbayar.',
+    title: 'Playbook Pertumbuhan Audiens & Konten Editorial untuk Kreator',
+    excerpt: 'Cara merancang kalender konten, optimasi baca, dan menjaga retensi pembaca setia.',
     tag: 'Growth',
     status: 'Published',
-    access: 'Paid',
-    isNewsletter: true,
     author: 'Admin',
     views: 3190,
     updatedAt: '24 Nov 2026',
@@ -87,8 +80,6 @@ const DEFAULT_POSTS: PostItem[] = [
     excerpt: 'Rangkuman pola tata letak majalah digital dan sistem komponen UI untuk kenyamanan membaca.',
     tag: 'Design',
     status: 'Scheduled',
-    access: 'Paid',
-    isNewsletter: true,
     author: 'Admin',
     views: 0,
     updatedAt: '25 Nov 2026',
@@ -97,23 +88,19 @@ const DEFAULT_POSTS: PostItem[] = [
   {
     id: 'post-4',
     title: 'Catatan Rilis Infrastruktur & Peningkatan Performa API',
-    excerpt: 'Ringkasan peningkatan latensi, enkripsi sesi, serta alur onboarding member baru.',
+    excerpt: 'Ringkasan peningkatan latensi, enkripsi sesi, serta alur onboarding pengguna baru.',
     tag: 'Product',
     status: 'Draft',
-    access: 'Free',
-    isNewsletter: false,
     author: 'Admin',
     views: 0,
     updatedAt: '22 Nov 2026',
   },
   {
     id: 'post-5',
-    title: 'Panduan Segmentasi Audiens dan Automasi Email Mingguan',
-    excerpt: 'Mengelompokkan pelanggan berdasarkan tingkat keterlibatan dan topik favorit.',
-    tag: 'Newsletter',
+    title: 'Panduan Segmentasi Audiens dan Automasi Konten Mingguan',
+    excerpt: 'Mengelompokkan pembaca berdasarkan tingkat keterlibatan dan topik favorit.',
+    tag: 'Product',
     status: 'Published',
-    access: 'Free',
-    isNewsletter: true,
     author: 'Admin',
     views: 2640,
     updatedAt: '19 Nov 2026',

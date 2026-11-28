@@ -23,10 +23,7 @@ export type PostsSubId =
   | 'all'
   | 'drafts'
   | 'scheduled'
-  | 'published'
-  | 'free'
-  | 'paid'
-  | 'newsletters';
+  | 'published';
 
 interface SidebarProps {
   activeNav: NavSectionId;
@@ -48,7 +45,6 @@ interface NavItemDef {
 interface PostsSubDef {
   id: PostsSubId;
   label: string;
-  dotClass?: string;
 }
 
 export const Sidebar: Component<SidebarProps> = (props) => {
@@ -77,9 +73,6 @@ export const Sidebar: Component<SidebarProps> = (props) => {
     { id: 'drafts', label: 'Draf' },
     { id: 'scheduled', label: 'Dijadwalkan' },
     { id: 'published', label: 'Terbit' },
-    { id: 'free', label: 'Postingan gratis', dotClass: 'bg-amber-500' },
-    { id: 'paid', label: 'Postingan berbayar', dotClass: 'bg-green-500' },
-    { id: 'newsletters', label: 'Buletin', dotClass: 'bg-red-500' },
   ];
 
   const middleItems: NavItemDef[] = [
@@ -205,12 +198,6 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                           onClick={() => props.onSelectPostsSub(sub.id)}
                         >
                           <span class="truncate">{sub.label}</span>
-                          {sub.dotClass && (
-                            <span
-                              class={`sidebar-dot w-[7px] h-[7px] rounded-full shrink-0 ${sub.dotClass}`}
-                              aria-hidden="true"
-                            />
-                          )}
                         </button>
                       );
                     }}

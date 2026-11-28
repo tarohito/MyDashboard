@@ -53,10 +53,10 @@ const NAV_TITLES: Record<NavSectionId, string> = {
 const NAV_SUBTITLES: Record<NavSectionId, string> = {
   dashboard: 'Ringkasan publikasi, pertumbuhan anggota, dan performa konten terbaru.',
   'view-site': 'Pratinjau langsung tampilan halaman publik situs Anda.',
-  posts: 'Kelola draf, jadwal terbit, postingan gratis, konten berbayar, dan buletin.',
+  posts: 'Kelola draf, jadwal terbit, dan seluruh artikel yang sudah diterbitkan.',
   pages: 'Kelola halaman statis seperti Tentang, Keanggotaan, dan Kebijakan.',
   tags: 'Organisasi topik konten dan pengelompokan artikel publikasi.',
-  members: 'Pantau pelanggan buletin, rasio buka email, dan paket anggota.',
+  members: 'Pantau daftar anggota, rasio buka email, dan paket keanggotaan.',
 };
 
 const POSTS_SUB_LABELS: Record<PostsSubId, string> = {
@@ -64,9 +64,6 @@ const POSTS_SUB_LABELS: Record<PostsSubId, string> = {
   drafts: 'Draf',
   scheduled: 'Dijadwalkan',
   published: 'Terbit',
-  free: 'Postingan Gratis',
-  paid: 'Postingan Berbayar',
-  newsletters: 'Buletin',
 };
 
 const POST_STATUS_OPTIONS: {
@@ -315,10 +312,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         sub === 'all' ||
         (sub === 'drafts' && post.status === 'Draft') ||
         (sub === 'scheduled' && post.status === 'Scheduled') ||
-        (sub === 'published' && post.status === 'Published') ||
-        (sub === 'free' && post.access === 'Free') ||
-        (sub === 'paid' && post.access === 'Paid') ||
-        (sub === 'newsletters' && post.isNewsletter);
+        (sub === 'published' && post.status === 'Published');
       const matchQ =
         !q ||
         post.title.toLowerCase().includes(q) ||
@@ -359,7 +353,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 ? 'Published'
                 : 'Draft'
           }
-          defaultAccess={props.activePostsSub === 'paid' ? 'Paid' : 'Free'}
           tags={props.store.tags()}
           onSave={handleSavePostEditor}
           onCancel={() => {
@@ -431,7 +424,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     Tulis &amp; publikasikan artikel berikutnya
                   </h2>
                   <p class="text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
-                    Kelola draf tulisan, kirim buletin ke pembaca setia, dan pantau performa blog Anda di satu tempat.
+                    Kelola draf tulisan, jadwalkan penerbitan artikel, dan pantau performa blog Anda di satu tempat.
                   </p>
                   <div class="flex flex-wrap items-center gap-2.5 pt-1">
                     <button
@@ -655,16 +648,9 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     {(post) => (
                       <div class={itemRowClass}>
                         <div class="min-w-0 flex-1 space-y-1.5">
-                          <div class="flex items-center gap-2">
-                            <span
-                              class={`w-2 h-2 rounded-full shrink-0 ${
-                                post.access === 'Paid' ? 'bg-green-500' : 'bg-amber-500'
-                              }`}
-                            />
-                            <strong class="text-[13.5px] font-semibold text-[var(--text-primary)] truncate">
-                              {post.title}
-                            </strong>
-                          </div>
+                          <strong class="block text-[13.5px] font-semibold text-[var(--text-primary)] truncate">
+                            {post.title}
+                          </strong>
                           <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
                             <span class={tagPillClass}>{post.tag}</span>
                             <span
@@ -788,13 +774,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     <article class="flex flex-col gap-2.5 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]">
                       <div class="flex items-center justify-between gap-2">
                         <span class={tagPillClass}>{post.tag}</span>
-                        <span
-                          class={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeToneClass(
-                            post.access === 'Paid' ? 'brand' : 'success',
-                          )}`}
-                        >
-                          {post.access === 'Paid' ? 'Berbayar' : 'Gratis'}
-                        </span>
+                        <span class="text-xs text-[var(--text-muted)]">{post.updatedAt}</span>
                       </div>
                       <h3 class="text-[14.5px] font-semibold text-[var(--text-primary)] leading-snug">
                         {post.title}
@@ -806,8 +786,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                         <span>{post.author}</span>
                         <span>•</span>
                         <span>{formatCount(post.views)} pembaca</span>
-                        <span>•</span>
-                        <span>{post.updatedAt}</span>
                       </div>
                     </article>
                   )}
@@ -841,9 +819,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     { id: 'drafts' as PostsSubId, label: 'Draf' },
                     { id: 'scheduled' as PostsSubId, label: 'Dijadwalkan' },
                     { id: 'published' as PostsSubId, label: 'Terbit' },
-                    { id: 'free' as PostsSubId, label: 'Gratis' },
-                    { id: 'paid' as PostsSubId, label: 'Berbayar' },
-                    { id: 'newsletters' as PostsSubId, label: 'Buletin' },
                   ]}
                 >
                   {(chip) => (
@@ -873,27 +848,14 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     <article class={itemRowClass}>
                       <div class="min-w-0 flex-1 space-y-1.5">
                         <div class="flex flex-wrap items-center gap-2">
-                          <span
-                            class={`w-2 h-2 rounded-full shrink-0 ${
-                              post.access === 'Paid' ? 'bg-green-500' : 'bg-amber-500'
-                            }`}
-                          />
                           <h3 class="text-[14.5px] font-semibold text-[var(--text-primary)]">
                             {post.title}
                           </h3>
                           <span class={tagPillClass}>{post.tag}</span>
-                          <Show when={post.isNewsletter}>
-                            <span
-                              class={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeToneClass('neutral')}`}
-                            >
-                              <span class="w-1.5 h-1.5 rounded-full bg-red-500" />
-                              Buletin
-                            </span>
-                          </Show>
                         </div>
                         <p class="text-[12.5px] text-[var(--text-secondary)]">{post.excerpt}</p>
                         <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
-                          <span>Akses {post.access === 'Paid' ? 'berbayar' : 'gratis'}</span>
+                          <span>{post.author}</span>
                           <span>•</span>
                           <span>{formatCount(post.views)} pembaca</span>
                           <span>•</span>

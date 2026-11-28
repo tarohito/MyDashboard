@@ -1,6 +1,5 @@
 import { For, Show, createMemo, createSignal, type Component } from 'solid-js';
 import type {
-  PostAccess,
   PostItem,
   PostStatus,
   TagItem,
@@ -18,8 +17,6 @@ export interface PostEditorPayload {
   excerpt: string;
   tag: string;
   status: PostStatus;
-  access: PostAccess;
-  isNewsletter: boolean;
   author: string;
   scheduledAt?: string;
 }
@@ -27,7 +24,6 @@ export interface PostEditorPayload {
 interface PostEditorProps {
   initialPost?: PostItem | null;
   defaultStatus?: PostStatus;
-  defaultAccess?: PostAccess;
   tags: TagItem[];
   onSave: (payload: PostEditorPayload) => void;
   onCancel: () => void;
@@ -41,15 +37,6 @@ const POST_STATUS_OPTIONS: {
   { value: 'Draft', label: 'Draf', tone: 'neutral' },
   { value: 'Scheduled', label: 'Dijadwalkan', tone: 'brand' },
   { value: 'Published', label: 'Terbit', tone: 'success' },
-];
-
-const POST_ACCESS_OPTIONS: {
-  value: PostAccess;
-  label: string;
-  tone: 'warn' | 'success';
-}[] = [
-  { value: 'Free', label: 'Gratis', tone: 'warn' },
-  { value: 'Paid', label: 'Berbayar', tone: 'success' },
 ];
 
 const BYLINE_OPTIONS = [
@@ -86,14 +73,10 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
   const [status, setStatus] = createSignal<PostStatus>(
     initial?.status ?? props.defaultStatus ?? 'Draft',
   );
-  const [access, setAccess] = createSignal<PostAccess>(
-    initial?.access ?? props.defaultAccess ?? 'Free',
-  );
   const [tag, setTag] = createSignal(
     initial?.tag ?? props.tags[0]?.name ?? 'Engineering',
   );
   const [author, setAuthor] = createSignal(initial?.author ?? 'Admin');
-  const [isNewsletter, setIsNewsletter] = createSignal(initial?.isNewsletter ?? true);
   const [scheduledAt, setScheduledAt] = createSignal(
     initial?.scheduledAt ?? '05 Des 2026 · 09:00',
   );
@@ -140,8 +123,6 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
         'Ringkasan singkat konten publikasi.',
       tag: tag(),
       status: status(),
-      access: access(),
-      isNewsletter: isNewsletter(),
       author: author(),
       scheduledAt: status() === 'Scheduled' ? scheduledAt().trim() : undefined,
     });
@@ -545,11 +526,11 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               </Show>
             </div>
 
-            {/* Pengaturan Lanjutan (Kategori, Akses, Newsletter) */}
+            {/* Pengaturan Lanjutan (Kategori) */}
             <Show when={showAdvancedSidebar()}>
               <div class="p-5 border-b border-[var(--border-subtle)] space-y-3.5">
                 <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">
-                  Kategori &amp; Akses
+                  Kategori
                 </h2>
 
                 <label class="form-field">
@@ -561,34 +542,6 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                     onChange={setTag}
                   />
                 </label>
-
-                <label class="form-field">
-                  <span>Akses pembaca</span>
-                  <SelectDropdown<PostAccess>
-                    ariaLabel="Akses pembaca"
-                    value={access()}
-                    options={POST_ACCESS_OPTIONS}
-                    onChange={setAccess}
-                  />
-                </label>
-
-                <div class="flex items-center justify-between gap-2 pt-1">
-                  <span class="text-[12.5px] font-semibold text-[var(--text-secondary)]">
-                    Kirim ke Newsletter
-                  </span>
-                  <button
-                    type="button"
-                    class="h-8 px-3 rounded-[var(--radius-compact)] border border-[var(--border-input)] bg-[var(--surface-subtle)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-2 hover:bg-[var(--sidebar-hover)]"
-                    onClick={() => setIsNewsletter((v) => !v)}
-                  >
-                    <span>{isNewsletter() ? 'Aktif' : 'Nonaktif'}</span>
-                    <span
-                      class={`w-2 h-2 rounded-full ${
-                        isNewsletter() ? 'bg-red-500' : 'bg-slate-400'
-                      }`}
-                    />
-                  </button>
-                </div>
               </div>
             </Show>
 
