@@ -1,13 +1,17 @@
-import { For, Show, createSignal, onCleanup, type Component, type JSX } from 'solid-js';
-import { formatCount } from '../data/dashboardStore';
+import { For, Show, createMemo, createSignal, onCleanup, type Component, type JSX } from 'solid-js';
+import {
+  canManagePagesAndTags,
+  canManageUsers,
+  type UserRole,
+} from '../services/authClient';
 import {
   ChevronRightIcon,
   CloseIcon,
   HomeIcon,
-  MembersIcon,
   PagesIcon,
   PostsIcon,
   TagsIcon,
+  UserIcon,
   ViewSiteIcon,
 } from './Icons';
 
@@ -17,7 +21,8 @@ export type NavSectionId =
   | 'posts'
   | 'pages'
   | 'tags'
-  | 'members';
+  | 'users'
+  | 'account';
 
 export type PostsSubId =
   | 'all'
@@ -28,7 +33,8 @@ export type PostsSubId =
 interface SidebarProps {
   activeNav: NavSectionId;
   activePostsSub: PostsSubId;
-  memberCount: number;
+  userRole: UserRole;
+  minimized?: boolean;
   mobileOpen: boolean;
   onSelectNav: (nav: NavSectionId) => void;
   onSelectPostsSub: (sub: PostsSubId) => void;
@@ -75,14 +81,22 @@ export const Sidebar: Component<SidebarProps> = (props) => {
     { id: 'published', label: 'Terbit' },
   ];
 
-  const middleItems: NavItemDef[] = [
-    { id: 'pages', label: 'Halaman', icon: () => <PagesIcon size={18} /> },
-    { id: 'tags', label: 'Kategori', icon: () => <TagsIcon size={18} /> },
-    { id: 'members', label: 'Anggota', icon: () => <MembersIcon size={18} /> },
-  ];
+  const middleItems = createMemo<NavItemDef[]>(() => {
+    const items: NavItemDef[] = [];
+    if (canManagePagesAndTags(props.userRole)) {
+      items.push(
+        { id: 'pages', label: 'Halaman', icon: () => <PagesIcon size={18} /> },
+        { id: 'tags', label: 'Kategori', icon: () => <TagsIcon size={18} /> },
+      );
+    }
+    if (canManageUsers(props.userRole)) {
+      items.push({ id: 'users', label: 'Pengguna', icon: () => <UserIcon size={18} /> });
+    }
+    return items;
+  });
 
   const navItemClass = (active: boolean) =>
-    `nav-item group w-full flex items-center gap-[11px] px-3 py-[9px] rounded-[var(--radius-control)] border-0 text-left text-[13.5px] transition-all duration-150 ${
+    `nav-item group w-full flex items-center gap-[11px] rounded-[var(--radius-control)] border-0 text-left text-[13.5px] transition-all duration-150 ${
       active
         ? 'is-active bg-[var(--surface-white)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-active-nav)]'
         : 'bg-transparent text-[#363945] dark:text-slate-300 font-medium hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
@@ -98,11 +112,11 @@ export const Sidebar: Component<SidebarProps> = (props) => {
       <aside
         class={`sidebar shrink-0 bg-[var(--sidebar-bg)] border-r border-[#eaecf0] dark:border-[var(--border-subtle)] flex flex-col justify-between select-none ${
           props.mobileOpen ? 'is-open' : ''
-        }`}
+        } ${props.minimized ? 'is-minimized' : ''}`}
         aria-label="Navigasi utama"
       >
         <div
-          class={`sidebar-scroll flex-1 overflow-y-auto px-2.5 py-3.5 ${
+          class={`sidebar-scroll flex-1 overflow-y-auto ${
             isScrolling() ? 'is-scrolling' : ''
           }`}
           onScroll={handleSidebarScroll}
@@ -206,8 +220,8 @@ export const Sidebar: Component<SidebarProps> = (props) => {
               </Show>
             </div>
 
-            {/* Halaman, Kategori, Anggota, Promo */}
-            <For each={middleItems}>
+            {/* Halaman, Kategori, Anggota, Pengguna */}
+            <For each={middleItems()}>
               {(item) => {
                 const isActive = () => props.activeNav === item.id;
                 return (
@@ -227,11 +241,6 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                       {item.icon()}
                     </span>
                     <span class="nav-label truncate">{item.label}</span>
-                    {item.id === 'members' && (
-                      <span class="members-count-pill ml-auto text-[11.5px] font-medium text-gray-500 dark:text-slate-300 bg-gray-200 dark:bg-[#252b3b] px-[7px] py-[2px] rounded-full leading-[1.3] shrink-0">
-                        {formatCount(props.memberCount)}
-                      </span>
-                    )}
                   </button>
                 );
               }}

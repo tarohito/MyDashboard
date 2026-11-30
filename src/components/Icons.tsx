@@ -896,3 +896,117 @@ export const MonitorIcon: Component<IconProps> = (props) => (
     <path d="M12 17v4" />
   </svg>
 );
+
+export const TabletIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 16}
+    height={props.size ?? 16}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.85"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <rect x="4" y="2.5" width="16" height="19" rx="2" />
+    <path d="M12 18h.01" />
+  </svg>
+);
+
+export const SmartphoneIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 16}
+    height={props.size ?? 16}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.85"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <rect x="6" y="2.5" width="12" height="19" rx="2" />
+    <path d="M12 18h.01" />
+  </svg>
+);
+
+export const RefreshIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 16}
+    height={props.size ?? 16}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.85"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+    <path d="M21 3v6h-6" />
+  </svg>
+);
+
+export const ExternalLinkIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 16}
+    height={props.size ?? 16}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.85"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <path d="M15 3h6v6" />
+    <path d="M10 14 21 3" />
+    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+  </svg>
+);
+
+export const KeyIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 18}
+    height={props.size ?? 18}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <circle cx="7.5" cy="15.5" r="4.5" />
+    <path d="m21 2-9.6 9.6" />
+    <path d="m15.5 7.5 3 3L22 7l-3-3" />
+  </svg>
+);
+
+export const ActivityUserIcon: Component<IconProps> = (props) => (
+  <svg
+    width={props.size ?? 18}
+    height={props.size ?? 18}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={props.class}
+    aria-hidden="true"
+  >
+    <circle cx="10" cy="7.5" r="3.5" />
+    <path d="M3.5 19.5a6.5 6.5 0 0 1 11.2-4.5" />
+    <circle cx="18" cy="17" r="3.5" />
+    <path d="M18 15.5v1.6l1 .9" />
+  </svg>
+);
+
+

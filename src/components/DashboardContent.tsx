@@ -11,34 +11,55 @@ import {
 import {
   formatCount,
   type DashboardStore,
-  type MemberTier,
   type PageItem,
   type PageStatus,
   type PostItem,
   type PostStatus,
 } from '../data/dashboardStore';
 import {
+  CheckIcon,
+  CloseIcon,
   EditIcon,
+  ExternalLinkIcon,
   EyeIcon,
-  MembersIcon,
+  GlobeIcon,
+  MonitorIcon,
   PagesIcon,
   PlusIcon,
   PostsIcon,
+  RefreshIcon,
   SearchIcon,
+  SmartphoneIcon,
+  TabletIcon,
   TagsIcon,
   TrashIcon,
 } from './Icons';
+import { ActionMenu } from './ActionMenu';
+import { ConfirmModal } from './ConfirmModal';
+import { EmptyState } from './EmptyState';
 import { PostEditor, type PostEditorPayload } from './PostEditor';
 import { SelectDropdown } from './SelectDropdown';
 import type { NavSectionId, PostsSubId } from './Sidebar';
+import { UsersView } from './UsersView';
+import {
+  canManageAllPosts,
+  canManagePagesAndTags,
+  canManageUsers,
+  type AuthUser,
+} from '../services/authClient';
+
+const LIVE_SITE_URL = 'https://rolab-web.rolabdesain.workers.dev/';
 
 interface DashboardContentProps {
   store: DashboardStore;
+  currentUser: AuthUser;
+  csrfToken: string;
   activeNav: NavSectionId;
   activePostsSub: PostsSubId;
   newPostTrigger: number;
   onSelectNav: (nav: NavSectionId) => void;
   onSelectPostsSub: (sub: PostsSubId) => void;
+  onCurrentUserUpdated: (user: AuthUser) => void;
 }
 
 const NAV_TITLES: Record<NavSectionId, string> = {
@@ -47,16 +68,18 @@ const NAV_TITLES: Record<NavSectionId, string> = {
   posts: 'Postingan',
   pages: 'Halaman',
   tags: 'Kategori',
-  members: 'Anggota',
+  users: 'Pengguna',
+  account: 'Informasi Akun',
 };
 
 const NAV_SUBTITLES: Record<NavSectionId, string> = {
-  dashboard: 'Ringkasan publikasi, pertumbuhan anggota, dan performa konten terbaru.',
+  dashboard: 'Ringkasan publikasi, draf tulisan, dan performa konten terbaru.',
   'view-site': 'Pratinjau langsung tampilan halaman publik situs Anda.',
   posts: 'Kelola draf, jadwal terbit, dan seluruh artikel yang sudah diterbitkan.',
-  pages: 'Kelola halaman statis seperti Tentang, Keanggotaan, dan Kebijakan.',
+  pages: 'Kelola halaman statis seperti Tentang dan Kebijakan.',
   tags: 'Organisasi topik konten dan pengelompokan artikel publikasi.',
-  members: 'Pantau daftar anggota, rasio buka email, dan paket keanggotaan.',
+  users: 'Kelola akun tim, peran akses (Pemilik, Admin, Editor, Penulis), dan sesi aktif.',
+  account: 'Kelola informasi pribadi, keamanan, dan preferensi akun Anda.',
 };
 
 const POSTS_SUB_LABELS: Record<PostsSubId, string> = {
@@ -85,26 +108,10 @@ const PAGE_STATUS_OPTIONS: {
   { value: 'Draft', label: 'Draf', tone: 'neutral' },
 ];
 
-const MEMBER_TIER_OPTIONS: {
-  value: MemberTier;
-  label: string;
-  tone: 'neutral' | 'success' | 'brand';
-}[] = [
-  { value: 'Free', label: 'Gratis', tone: 'neutral' },
-  { value: 'Paid', label: 'Berbayar', tone: 'success' },
-  { value: 'Complimentary', label: 'Khusus', tone: 'brand' },
-];
-
 function postStatusLabel(status: PostStatus): string {
   if (status === 'Published') return 'Terbit';
   if (status === 'Scheduled') return 'Dijadwalkan';
   return 'Draf';
-}
-
-function memberTierLabel(tier: MemberTier): string {
-  if (tier === 'Paid') return 'Berbayar';
-  if (tier === 'Complimentary') return 'Khusus';
-  return 'Gratis';
 }
 
 function badgeToneClass(tone: 'success' | 'brand' | 'neutral'): string {
@@ -121,31 +128,23 @@ const cardSurfaceClass =
   'bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] p-5';
 
 const itemRowClass =
-  'flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)]';
+  'flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)]';
 
 const filterChipClass = (active: boolean) =>
-  `h-8 px-3 rounded-full text-xs font-medium border transition-colors ${
+  `h-9 px-3.5 rounded-[var(--radius-control)] text-[13px] font-medium border cursor-pointer transition-colors ${
     active
       ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300 border-[var(--brand-primary)]/35 font-semibold'
-      : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
+      : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-input)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
   }`;
 
 const tagPillClass =
   'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300';
 
 const textLinkBtnClass =
-  'px-2.5 py-1 rounded-[var(--radius-compact)] text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-soft)] transition-colors';
-
-const iconBtnClass =
-  'w-8 h-8 rounded-[var(--radius-compact)] border border-[var(--border-subtle)] bg-[var(--surface-white)] text-[var(--text-secondary)] inline-flex items-center justify-center transition-colors hover:bg-[var(--sidebar-bg)] hover:text-[var(--text-primary)]';
-
-const dangerIconBtnClass =
-  'w-8 h-8 rounded-[var(--radius-compact)] border border-[var(--border-subtle)] bg-[var(--surface-white)] text-[var(--text-secondary)] inline-flex items-center justify-center transition-colors hover:bg-red-50 hover:border-red-200 hover:text-red-600 dark:hover:bg-red-500/15 dark:hover:border-red-500/30 dark:hover:text-red-400';
+  'inline-flex items-center h-8 px-2.5 rounded-[var(--radius-compact)] text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-soft)] cursor-pointer transition-colors';
 
 export const DashboardContent: Component<DashboardContentProps> = (props) => {
   const [postQuery, setPostQuery] = createSignal('');
-  const [memberQuery, setMemberQuery] = createSignal('');
-  const [memberTierFilter, setMemberTierFilter] = createSignal<'ALL' | MemberTier>('ALL');
 
   // Full-page Post Editor state
   const [postEditorOpen, setPostEditorOpen] = createSignal(false);
@@ -165,11 +164,12 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
   const [tagDescription, setTagDescription] = createSignal('');
   const [tagColor, setTagColor] = createSignal('#6366f1');
 
-  // Member Modal state
-  const [memberModalOpen, setMemberModalOpen] = createSignal(false);
-  const [memberName, setMemberName] = createSignal('');
-  const [memberEmail, setMemberEmail] = createSignal('');
-  const [memberTier, setMemberTier] = createSignal<MemberTier>('Free');
+  // Delete Confirmation Modal state
+  const [pendingDelete, setPendingDelete] = createSignal<{
+    entityLabel: string;
+    itemName: string;
+    onConfirm: () => void;
+  } | null>(null);
 
   const openNewPostModal = () => {
     setEditingPost(null);
@@ -181,6 +181,15 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     setPostEditorOpen(true);
   };
 
+  const [siteViewport, setSiteViewport] = createSignal<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [siteReloadKey, setSiteReloadKey] = createSignal(0);
+  const [siteLoading, setSiteLoading] = createSignal(true);
+
+  const reloadLiveSite = () => {
+    setSiteLoading(true);
+    setSiteReloadKey((k) => k + 1);
+  };
+
   let lastNav = props.activeNav;
   let lastSub = props.activePostsSub;
   createEffect(() => {
@@ -190,6 +199,9 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
       lastNav = nav;
       lastSub = sub;
       setPostEditorOpen(false);
+      if (nav === 'view-site') {
+        setSiteLoading(true);
+      }
     }
   });
 
@@ -202,12 +214,22 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     }
   });
 
+  const [createUserTrigger, setCreateUserTrigger] = createSignal(0);
+
+  const canEditPost = (post: PostItem) =>
+    canManageAllPosts(props.currentUser.role) ||
+    post.authorId === props.currentUser.id ||
+    post.author === props.currentUser.name;
+
   const handleSavePostEditor = (payload: PostEditorPayload) => {
     const current = editingPost();
     if (current) {
       props.store.updatePost(current.id, payload);
     } else {
-      props.store.addPost(payload);
+      props.store.addPost({
+        ...payload,
+        authorId: props.currentUser.id,
+      });
     }
     setPostEditorOpen(false);
     setEditingPost(null);
@@ -277,20 +299,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     setTagModalOpen(false);
   };
 
-  const handleSaveMember = (e: Event) => {
-    e.preventDefault();
-    if (!memberName().trim() || !memberEmail().trim()) return;
-    props.store.addMember({
-      name: memberName().trim(),
-      email: memberEmail().trim(),
-      tier: memberTier(),
-    });
-    setMemberName('');
-    setMemberEmail('');
-    setMemberTier('Free');
-    setMemberModalOpen(false);
-  };
-
   const publishedPosts = createMemo(() =>
     props.store.posts().filter((p) => p.status === 'Published'),
   );
@@ -322,19 +330,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     });
   });
 
-  const filteredMembers = createMemo(() => {
-    const q = memberQuery().trim().toLowerCase();
-    const tier = memberTierFilter();
-    return props.store.members().filter((m) => {
-      const matchTier = tier === 'ALL' || m.tier === tier;
-      const matchQ =
-        !q ||
-        m.name.toLowerCase().includes(q) ||
-        m.email.toLowerCase().includes(q);
-      return matchTier && matchQ;
-    });
-  });
-
   const pageTitleText = () =>
     props.activeNav === 'posts'
       ? POSTS_SUB_LABELS[props.activePostsSub]
@@ -353,6 +348,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 ? 'Published'
                 : 'Draft'
           }
+          defaultAuthor={props.currentUser.name}
           tags={props.store.tags()}
           onSave={handleSavePostEditor}
           onCancel={() => {
@@ -362,7 +358,11 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         />
       }
     >
-      <div class="main-scroll flex-1 overflow-y-auto px-4 pt-5 pb-20 sm:px-6 sm:pb-8 md:px-8 md:pt-7 space-y-5">
+      <div
+        class={`main-scroll flex-1 overflow-y-auto px-4 pt-5 pb-20 sm:px-6 sm:pb-8 md:px-8 md:pt-7 ${
+          props.activeNav === 'view-site' ? 'flex flex-col gap-4 !pb-6' : 'space-y-5'
+        }`}
+      >
       {/* Page Header */}
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="space-y-1">
@@ -393,10 +393,14 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               <span>Tambah Kategori</span>
             </button>
           </Show>
-          <Show when={props.activeNav === 'members'}>
-            <button type="button" class="btn-primary" onClick={() => setMemberModalOpen(true)}>
+          <Show when={props.activeNav === 'users' && canManageUsers(props.currentUser.role)}>
+            <button
+              type="button"
+              class="btn-primary"
+              onClick={() => setCreateUserTrigger((n) => n + 1)}
+            >
               <PlusIcon size={16} />
-              <span>Tambah Anggota</span>
+              <span>Tambah Pengguna</span>
             </button>
           </Show>
         </div>
@@ -462,7 +466,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     </div>
 
                     {/* Row 1 */}
-                    <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
+                    <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--surface-subtle)]">
                       <div class="flex items-center gap-2.5 min-w-0">
                         <div class="w-12 h-9 rounded-lg bg-gradient-to-br from-violet-500 via-fuchsia-500 to-amber-400 shrink-0 flex items-center justify-center">
                           <span class="w-6 h-5 rounded bg-white/90 block" />
@@ -483,7 +487,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     </div>
 
                     {/* Row 2 peeking */}
-                    <div class="flex items-center gap-2.5 p-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] opacity-70">
+                    <div class="flex items-center gap-2.5 p-2 rounded-xl bg-[var(--surface-subtle)] opacity-70">
                       <div class="w-12 h-7 rounded-lg bg-gradient-to-br from-sky-400 to-indigo-500 shrink-0" />
                       <div class="space-y-1 flex-1">
                         <div class="h-2 w-24 rounded-full bg-[var(--border-strong)]" />
@@ -539,17 +543,17 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               <button
                 type="button"
                 class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)]"
-                onClick={() => props.onSelectNav('members')}
+                onClick={() => props.onSelectPostsSub('drafts')}
               >
-                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
-                  <MembersIcon size={20} />
+                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+                  <EditIcon size={20} />
                 </span>
                 <div class="flex flex-col gap-1 min-w-0">
-                  <span class="text-xs font-medium text-[var(--text-muted)]">Total Anggota</span>
+                  <span class="text-xs font-medium text-[var(--text-muted)]">Draf Postingan</span>
                   <strong class="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                    {formatCount(props.store.totalMemberCount())}
+                    {draftPostsCount()}
                   </strong>
-                  <span class="text-xs text-[var(--text-secondary)]">+18% bulan ini</span>
+                  <span class="text-xs text-[var(--text-secondary)]">Siap disunting</span>
                 </div>
               </button>
 
@@ -558,7 +562,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)] sm:border-l lg:border-l-0 border-[var(--border-subtle)]"
                 onClick={() => props.onSelectPostsSub('published')}
               >
-                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
                   <PostsIcon size={20} />
                 </span>
                 <div class="flex flex-col gap-1 min-w-0">
@@ -577,7 +581,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)]"
                 onClick={() => props.onSelectPostsSub('all')}
               >
-                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
                   <EyeIcon size={20} />
                 </span>
                 <div class="flex flex-col gap-1 min-w-0">
@@ -594,7 +598,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)] sm:border-l lg:border-l-0 border-[var(--border-subtle)]"
                 onClick={() => props.onSelectNav('tags')}
               >
-                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
                   <TagsIcon size={20} />
                 </span>
                 <div class="flex flex-col gap-1 min-w-0">
@@ -613,7 +617,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)] sm:col-span-2 lg:col-span-1"
                 onClick={() => props.onSelectNav('pages')}
               >
-                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
                   <PagesIcon size={20} />
                 </span>
                 <div class="flex flex-col gap-1 min-w-0">
@@ -643,80 +647,114 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   </button>
                 </div>
 
-                <div class="flex flex-col gap-3">
-                  <For each={props.store.posts().slice(0, 4)}>
-                    {(post) => (
-                      <div class={itemRowClass}>
-                        <div class="min-w-0 flex-1 space-y-1.5">
-                          <strong class="block text-[13.5px] font-semibold text-[var(--text-primary)] truncate">
-                            {post.title}
-                          </strong>
-                          <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
-                            <span class={tagPillClass}>{post.tag}</span>
-                            <span
-                              class={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${badgeToneClass(
-                                post.status === 'Published'
-                                  ? 'success'
-                                  : post.status === 'Scheduled'
-                                    ? 'brand'
-                                    : 'neutral',
-                              )}`}
-                            >
-                              {postStatusLabel(post.status)}
-                            </span>
-                            <span>•</span>
-                            <span>{post.updatedAt}</span>
+                <Show
+                  when={props.store.posts().length > 0}
+                  fallback={
+                    <EmptyState
+                      variant="posts"
+                      compact
+                      title="Belum ada postingan"
+                      description="Mulai tulis artikel pertama Anda untuk ditampilkan di sini."
+                      actionLabel="Tulis postingan baru"
+                      onAction={openNewPostModal}
+                    />
+                  }
+                >
+                  <div class="flex flex-col gap-3">
+                    <For each={props.store.posts().slice(0, 4)}>
+                      {(post) => (
+                        <div class={itemRowClass}>
+                          <div class="min-w-0 flex-1 space-y-1.5">
+                            <strong class="block text-[13.5px] font-semibold text-[var(--text-primary)] truncate">
+                              {post.title}
+                            </strong>
+                            <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                              <span class={tagPillClass}>{post.tag}</span>
+                              <span
+                                class={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${badgeToneClass(
+                                  post.status === 'Published'
+                                    ? 'success'
+                                    : post.status === 'Scheduled'
+                                      ? 'brand'
+                                      : 'neutral',
+                                )}`}
+                              >
+                                {postStatusLabel(post.status)}
+                              </span>
+                              <span>•</span>
+                              <span>{post.updatedAt}</span>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    )}
-                  </For>
-                </div>
+                      )}
+                    </For>
+                  </div>
+                </Show>
               </section>
 
-              <section class={`${cardSurfaceClass} space-y-4`} aria-label="Aktivitas anggota">
+              <section class={`${cardSurfaceClass} space-y-4`} aria-label="Kategori populer">
                 <div class="flex items-center justify-between gap-3">
                   <h2 class="text-[15.5px] font-semibold text-[var(--text-primary)]">
-                    Aktivitas Anggota
+                    Kategori Populer
                   </h2>
-                  <button
-                    type="button"
-                    class={textLinkBtnClass}
-                    onClick={() => props.onSelectNav('members')}
-                  >
-                    Kelola anggota
-                  </button>
+                  <Show when={canManagePagesAndTags(props.currentUser.role)}>
+                    <button
+                      type="button"
+                      class={textLinkBtnClass}
+                      onClick={() => props.onSelectNav('tags')}
+                    >
+                      Kelola kategori
+                    </button>
+                  </Show>
                 </div>
 
-                <div class="flex flex-col gap-3">
-                  <For each={props.store.members().slice(0, 4)}>
-                    {(member) => (
-                      <div class={itemRowClass}>
-                        <div class="min-w-0 flex-1 space-y-1">
-                          <strong class="block text-[13.5px] font-semibold text-[var(--text-primary)] truncate">
-                            {member.name}
-                          </strong>
-                          <p class="text-xs text-[var(--text-secondary)] truncate">{member.email}</p>
-                          <div class="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-[var(--text-muted)]">
-                            <span
-                              class={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${badgeToneClass(
-                                member.tier === 'Paid'
-                                  ? 'success'
-                                  : member.tier === 'Complimentary'
-                                    ? 'brand'
-                                    : 'neutral',
-                              )}`}
-                            >
-                              {memberTierLabel(member.tier)}
-                            </span>
-                            <span>•</span>
-                            <span>Rasio buka {member.openRate}%</span>
+                <Show
+                  when={props.store.tags().length > 0}
+                  fallback={
+                    <EmptyState
+                      variant="tags"
+                      compact
+                      title="Belum ada kategori"
+                      description="Tambahkan kategori agar artikel blog tersusun rapi."
+                      actionLabel={
+                        canManagePagesAndTags(props.currentUser.role)
+                          ? 'Tambah kategori baru'
+                          : undefined
+                      }
+                      onAction={() => setTagModalOpen(true)}
+                    />
+                  }
+                >
+                  <div class="flex flex-col gap-3">
+                    <For each={props.store.tags().slice(0, 4)}>
+                      {(tag) => {
+                        const count = () =>
+                          props.store
+                            .posts()
+                            .filter((p) => p.tag.toLowerCase() === tag.name.toLowerCase()).length;
+                        return (
+                          <div class={itemRowClass}>
+                            <div class="min-w-0 flex-1 space-y-1">
+                              <div class="flex items-center gap-2">
+                                <span
+                                  class="w-2.5 h-2.5 rounded-full shrink-0"
+                                  style={{ background: tag.color }}
+                                />
+                                <strong class="block text-[13.5px] font-semibold text-[var(--text-primary)] truncate">
+                                  {tag.name}
+                                </strong>
+                              </div>
+                              <p class="text-xs text-[var(--text-secondary)] truncate">
+                                {tag.description}
+                              </p>
+                            </div>
+                            <span class={tagPillClass}>{count()} artikel</span>
                           </div>
-                        </div>
-                      </div>
-                    )}
-                  </For>
-                </div>
+                        );
+                      }}
+                    </For>
+                  </div>
+                </Show>
               </section>
             </div>
           </div>
@@ -724,70 +762,128 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
 
         {/* 2. LIHAT SITUS */}
         <Match when={props.activeNav === 'view-site'}>
-          <section class={`${cardSurfaceClass} space-y-4`} aria-label="Pratinjau Situs Publik">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <div class="space-y-1">
-                <h2 class="text-[15.5px] font-semibold text-[var(--text-primary)]">
-                  Pratinjau Situs Publikasi
-                </h2>
-                <p class="text-xs text-[var(--text-secondary)]">
-                  Menampilkan artikel terbit dan tautan halaman aktif yang dapat diakses pembaca.
-                </p>
+          <section
+            class="flex-1 flex flex-col min-h-[580px] rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] overflow-hidden"
+            aria-label="Pratinjau Situs Publik"
+          >
+            {/* Preview Browser Toolbar */}
+            <div class="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
+              {/* URL Pill */}
+              <div class="flex items-center gap-2 min-w-0 flex-1 max-w-xl h-9 px-3 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]">
+                <span
+                  class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"
+                  aria-hidden="true"
+                />
+                <GlobeIcon size={14} class="text-[var(--text-muted)] shrink-0" />
+                <span class="text-xs font-medium text-[var(--text-secondary)] truncate select-all">
+                  {LIVE_SITE_URL}
+                </span>
               </div>
-              <div class="flex flex-wrap items-center gap-2">
+
+              {/* Viewport & Actions */}
+              <div class="flex items-center gap-2 shrink-0">
+                <div
+                  class="hidden sm:inline-flex items-center gap-0.5 h-9 p-0.5 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]"
+                  role="group"
+                  aria-label="Ukuran layar pratinjau"
+                >
+                  <button
+                    type="button"
+                    class={`inline-flex items-center justify-center w-[30px] h-[30px] aspect-square shrink-0 rounded-[calc(var(--radius-control)-2px)] transition-colors cursor-pointer ${
+                      siteViewport() === 'desktop'
+                        ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)]'
+                    }`}
+                    aria-label="Tampilan desktop"
+                    aria-pressed={siteViewport() === 'desktop'}
+                    data-tooltip="Tampilan desktop"
+                    onClick={() => setSiteViewport('desktop')}
+                  >
+                    <MonitorIcon size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    class={`inline-flex items-center justify-center w-[30px] h-[30px] aspect-square shrink-0 rounded-[calc(var(--radius-control)-2px)] transition-colors cursor-pointer ${
+                      siteViewport() === 'tablet'
+                        ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)]'
+                    }`}
+                    aria-label="Tampilan tablet"
+                    aria-pressed={siteViewport() === 'tablet'}
+                    data-tooltip="Tampilan tablet"
+                    onClick={() => setSiteViewport('tablet')}
+                  >
+                    <TabletIcon size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    class={`inline-flex items-center justify-center w-[30px] h-[30px] aspect-square shrink-0 rounded-[calc(var(--radius-control)-2px)] transition-colors cursor-pointer ${
+                      siteViewport() === 'mobile'
+                        ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)]'
+                    }`}
+                    aria-label="Tampilan ponsel"
+                    aria-pressed={siteViewport() === 'mobile'}
+                    data-tooltip="Tampilan ponsel"
+                    onClick={() => setSiteViewport('mobile')}
+                  >
+                    <SmartphoneIcon size={15} />
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  class="subview-back-btn"
-                  onClick={() => props.onSelectNav('pages')}
+                  class="btn-icon-square"
+                  aria-label="Muat ulang situs"
+                  data-tooltip="Muat ulang situs"
+                  onClick={reloadLiveSite}
                 >
-                  Kelola Halaman
+                  <RefreshIcon size={15} class={siteLoading() ? 'animate-spin' : ''} />
                 </button>
-                <button
-                  type="button"
-                  class="btn-primary"
-                  onClick={() => props.onSelectPostsSub('published')}
+
+                <a
+                  href={LIVE_SITE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn-icon-square"
+                  aria-label="Buka di tab baru"
+                  data-tooltip="Buka di tab baru"
                 >
-                  Kelola Postingan Terbit
-                </button>
+                  <ExternalLinkIcon size={15} />
+                </a>
               </div>
             </div>
 
-            <div class="rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] p-5 space-y-4">
-              <div class="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[var(--border-subtle)]">
-                <strong class="text-base font-semibold text-[var(--text-primary)]">
-                  Publikasi Editorial
-                </strong>
-                <div class="flex flex-wrap items-center gap-2">
-                  <For each={props.store.pages().filter((p) => p.status === 'Published')}>
-                    {(page) => (
-                      <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
-                        {page.title} ({page.slug})
-                      </span>
-                    )}
-                  </For>
+            {/* Live Embedded Website Canvas */}
+            <div class="relative flex-1 flex justify-center bg-[var(--canvas-bg)] overflow-hidden">
+              <Show when={siteLoading()}>
+                <div class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 bg-[var(--canvas-bg)]/80 backdrop-blur-[2px]">
+                  <span class="w-6 h-6 rounded-full border-2 border-[var(--border-strong)] border-t-[var(--brand-primary)] animate-spin" />
+                  <span class="text-xs font-medium text-[var(--text-secondary)]">
+                    Memuat situs...
+                  </span>
                 </div>
-              </div>
+              </Show>
 
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <For each={publishedPosts()}>
-                  {(post) => (
-                    <article class="flex flex-col gap-2.5 p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]">
-                      <div class="flex items-center justify-between gap-2">
-                        <span class={tagPillClass}>{post.tag}</span>
-                        <span class="text-xs text-[var(--text-muted)]">{post.updatedAt}</span>
-                      </div>
-                      <h3 class="text-[14.5px] font-semibold text-[var(--text-primary)] leading-snug">
-                        {post.title}
-                      </h3>
-                      <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
-                        {post.excerpt}
-                      </p>
-                      <div class="mt-auto pt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
-                        <span>{post.author}</span>
-                        <span>•</span>
-                        <span>{formatCount(post.views)} pembaca</span>
-                      </div>
-                    </article>
+              <div
+                class={`h-full transition-[width] duration-300 ease-out bg-white ${
+                  siteViewport() === 'mobile'
+                    ? 'w-[390px] max-w-full border-x border-[var(--border-subtle)] shadow-lg'
+                    : siteViewport() === 'tablet'
+                      ? 'w-[768px] max-w-full border-x border-[var(--border-subtle)] shadow-lg'
+                      : 'w-full'
+                }`}
+              >
+                <For each={[siteReloadKey()]}>
+                  {() => (
+                    <iframe
+                      src={LIVE_SITE_URL}
+                      title="Pratinjau Situs Publik"
+                      class="w-full h-full border-0 block bg-white"
+                      loading="eager"
+                      referrerPolicy="no-referrer-when-downgrade"
+                      onLoad={() => setSiteLoading(false)}
+                    />
                   )}
                 </For>
               </div>
@@ -837,9 +933,41 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
             <Show
               when={filteredPosts().length > 0}
               fallback={
-                <div class="py-10 px-4 text-center rounded-[var(--radius-panel)] border border-dashed border-[var(--border-subtle)] text-sm text-[var(--text-muted)]">
-                  Tidak ada postingan pada filter ini. Klik &ldquo;Tulis Postingan&rdquo; untuk membuat artikel baru.
-                </div>
+                <EmptyState
+                  variant={postQuery().trim() ? 'search' : 'posts'}
+                  title={
+                    postQuery().trim()
+                      ? 'Postingan tidak ditemukan'
+                      : props.activePostsSub === 'drafts'
+                        ? 'Belum ada draf postingan'
+                        : props.activePostsSub === 'scheduled'
+                          ? 'Belum ada postingan terjadwal'
+                          : 'Belum ada postingan untuk dikelola'
+                  }
+                  description={
+                    postQuery().trim()
+                      ? 'Tidak ada artikel yang cocok dengan kata kunci pencarian Anda.'
+                      : props.activePostsSub === 'drafts'
+                        ? 'Mulai tulis ide artikel Anda dan simpan sebagai draf kapan saja.'
+                        : props.activePostsSub === 'scheduled'
+                          ? 'Atur jadwal terbit agar artikel dipublikasikan secara otomatis.'
+                          : 'Tulis dan publikasikan artikel pertama Anda untuk mulai mengisi blog.'
+                  }
+                  actionLabel={
+                    postQuery().trim()
+                      ? 'Hapus pencarian'
+                      : props.activePostsSub === 'scheduled'
+                        ? 'Jadwalkan postingan'
+                        : 'Tulis postingan baru'
+                  }
+                  onAction={() => {
+                    if (postQuery().trim()) {
+                      setPostQuery('');
+                    } else {
+                      openNewPostModal();
+                    }
+                  }}
+                />
               }
             >
               <div class="flex flex-col gap-3">
@@ -868,33 +996,65 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                       </div>
 
                       <div class="flex items-center gap-2 shrink-0">
-                        <SelectDropdown<PostStatus>
-                          variant="pill"
-                          ariaLabel={`Status postingan ${post.title}`}
-                          value={post.status}
-                          options={POST_STATUS_OPTIONS}
-                          onChange={(nextStatus) =>
-                            props.store.updatePost(post.id, { status: nextStatus })
+                        <Show
+                          when={canEditPost(post)}
+                          fallback={
+                            <span
+                              class={`inline-flex items-center px-2.5 py-1 rounded-full text-[11.5px] font-semibold ${badgeToneClass(
+                                post.status === 'Published'
+                                  ? 'success'
+                                  : post.status === 'Scheduled'
+                                    ? 'brand'
+                                    : 'neutral',
+                              )}`}
+                            >
+                              {postStatusLabel(post.status)}
+                            </span>
                           }
-                        />
-                        <button
-                          type="button"
-                          class={iconBtnClass}
-                          data-tooltip="Edit postingan"
-                          aria-label="Edit postingan"
-                          onClick={() => openEditPostModal(post)}
                         >
-                          <EditIcon />
-                        </button>
-                        <button
-                          type="button"
-                          class={dangerIconBtnClass}
-                          data-tooltip="Hapus postingan"
-                          aria-label="Hapus postingan"
-                          onClick={() => props.store.deletePost(post.id)}
-                        >
-                          <TrashIcon />
-                        </button>
+                          <SelectDropdown<PostStatus>
+                            variant="pill"
+                            ariaLabel={`Status postingan ${post.title}`}
+                            value={post.status}
+                            options={POST_STATUS_OPTIONS}
+                            onChange={(nextStatus) =>
+                              props.store.updatePost(post.id, { status: nextStatus })
+                            }
+                          />
+                          <ActionMenu
+                            ariaLabel={`Opsi aksi postingan ${post.title}`}
+                            items={[
+                              {
+                                label: 'Edit postingan',
+                                icon: () => <EditIcon size={15} />,
+                                onClick: () => openEditPostModal(post),
+                              },
+                              {
+                                label:
+                                  post.status === 'Published'
+                                    ? 'Pindahkan ke draf'
+                                    : 'Terbitkan sekarang',
+                                icon: () => <CheckIcon size={15} />,
+                                onClick: () =>
+                                  props.store.updatePost(post.id, {
+                                    status: post.status === 'Published' ? 'Draft' : 'Published',
+                                  }),
+                              },
+                              {
+                                label: 'Hapus postingan',
+                                icon: () => <TrashIcon size={15} />,
+                                danger: true,
+                                dividerBefore: true,
+                                onClick: () =>
+                                  setPendingDelete({
+                                    entityLabel: 'Postingan',
+                                    itemName: post.title,
+                                    onConfirm: () => props.store.deletePost(post.id),
+                                  }),
+                              },
+                            ]}
+                          />
+                        </Show>
                       </div>
                     </article>
                   )}
@@ -910,9 +1070,13 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
             <Show
               when={props.store.pages().length > 0}
               fallback={
-                <div class="py-10 px-4 text-center rounded-[var(--radius-panel)] border border-dashed border-[var(--border-subtle)] text-sm text-[var(--text-muted)]">
-                  Belum ada halaman statis tersimpan.
-                </div>
+                <EmptyState
+                  variant="pages"
+                  title="Belum ada halaman statis"
+                  description="Buat halaman seperti Tentang, Kontak, atau Kebijakan untuk melengkapi situs Anda."
+                  actionLabel="Buat halaman baru"
+                  onAction={openNewPageModal}
+                />
               }
             >
               <div class="flex flex-col gap-3">
@@ -939,24 +1103,39 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                           options={PAGE_STATUS_OPTIONS}
                           onChange={(next) => props.store.updatePage(page.id, { status: next })}
                         />
-                        <button
-                          type="button"
-                          class={iconBtnClass}
-                          data-tooltip="Edit halaman"
-                          aria-label="Edit halaman"
-                          onClick={() => openEditPageModal(page)}
-                        >
-                          <EditIcon />
-                        </button>
-                        <button
-                          type="button"
-                          class={dangerIconBtnClass}
-                          data-tooltip="Hapus halaman"
-                          aria-label="Hapus halaman"
-                          onClick={() => props.store.deletePage(page.id)}
-                        >
-                          <TrashIcon />
-                        </button>
+                        <ActionMenu
+                          ariaLabel={`Opsi aksi halaman ${page.title}`}
+                          items={[
+                            {
+                              label: 'Edit halaman',
+                              icon: () => <EditIcon size={15} />,
+                              onClick: () => openEditPageModal(page),
+                            },
+                            {
+                              label:
+                                page.status === 'Published'
+                                  ? 'Jadikan draf'
+                                  : 'Terbitkan halaman',
+                              icon: () => <CheckIcon size={15} />,
+                              onClick: () =>
+                                props.store.updatePage(page.id, {
+                                  status: page.status === 'Published' ? 'Draft' : 'Published',
+                                }),
+                            },
+                            {
+                              label: 'Hapus halaman',
+                              icon: () => <TrashIcon size={15} />,
+                              danger: true,
+                              dividerBefore: true,
+                              onClick: () =>
+                                setPendingDelete({
+                                  entityLabel: 'Halaman',
+                                  itemName: page.title,
+                                  onConfirm: () => props.store.deletePage(page.id),
+                                }),
+                            },
+                          ]}
+                        />
                       </div>
                     </article>
                   )}
@@ -968,161 +1147,115 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
 
         {/* 5. TAGS */}
         <Match when={props.activeNav === 'tags'}>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <For each={props.store.tags()}>
-              {(tag) => {
-                const count = () =>
-                  props.store
-                    .posts()
-                    .filter((p) => p.tag.toLowerCase() === tag.name.toLowerCase()).length;
-                return (
-                  <article class="flex flex-col gap-3 p-5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-white)]">
-                    <div class="flex items-center justify-between gap-2">
-                      <div class="inline-flex items-center gap-2">
+          <Show
+            when={props.store.tags().length > 0}
+            fallback={
+              <section class={cardSurfaceClass} aria-label="Kategori kosong">
+                <EmptyState
+                  variant="tags"
+                  title="Belum ada kategori untuk dikelola"
+                  description="Tambahkan kategori untuk mengelompokkan artikel dan memudahkan pembaca menjelajah topik."
+                  actionLabel="Tambah kategori baru"
+                  onAction={() => setTagModalOpen(true)}
+                />
+              </section>
+            }
+          >
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <For each={props.store.tags()}>
+                {(tag) => {
+                  const count = () =>
+                    props.store
+                      .posts()
+                      .filter((p) => p.tag.toLowerCase() === tag.name.toLowerCase()).length;
+                  return (
+                    <article class="flex flex-col gap-3 p-5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-white)]">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="inline-flex items-center gap-2">
+                          <span
+                            class="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ background: tag.color }}
+                          />
+                          <span class={tagPillClass}>/{tag.slug}</span>
+                        </div>
                         <span
-                          class="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ background: tag.color }}
-                        />
-                        <span class={tagPillClass}>/{tag.slug}</span>
+                          class={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeToneClass('neutral')}`}
+                        >
+                          {count()} postingan
+                        </span>
                       </div>
-                      <span
-                        class={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeToneClass('neutral')}`}
-                      >
-                        {count()} postingan
-                      </span>
-                    </div>
 
-                    <div class="space-y-1">
-                      <h3 class="text-[15px] font-semibold text-[var(--text-primary)]">
-                        {tag.name}
-                      </h3>
-                      <p class="text-[12.5px] text-[var(--text-secondary)]">{tag.description}</p>
-                    </div>
+                      <div class="space-y-1">
+                        <h3 class="text-[15px] font-semibold text-[var(--text-primary)]">
+                          {tag.name}
+                        </h3>
+                        <p class="text-[12.5px] text-[var(--text-secondary)]">{tag.description}</p>
+                      </div>
 
-                    <div class="mt-auto pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        class={textLinkBtnClass}
-                        onClick={() => {
-                          setPostQuery(tag.name);
-                          props.onSelectPostsSub('all');
-                        }}
-                      >
-                        Lihat postingan
-                      </button>
-                      <button
-                        type="button"
-                        class={dangerIconBtnClass}
-                        data-tooltip="Hapus kategori"
-                        aria-label="Hapus kategori"
-                        onClick={() => props.store.deleteTag(tag.id)}
-                      >
-                        <TrashIcon />
-                      </button>
-                    </div>
-                  </article>
-                );
-              }}
-            </For>
-          </div>
+                      <div class="mt-auto pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          class={textLinkBtnClass}
+                          onClick={() => {
+                            setPostQuery(tag.name);
+                            props.onSelectPostsSub('all');
+                          }}
+                        >
+                          Lihat postingan
+                        </button>
+                        <ActionMenu
+                          ariaLabel={`Opsi aksi kategori ${tag.name}`}
+                          items={[
+                            {
+                              label: 'Lihat postingan',
+                              icon: () => <EyeIcon size={15} />,
+                              onClick: () => {
+                                setPostQuery(tag.name);
+                                props.onSelectPostsSub('all');
+                              },
+                            },
+                            {
+                              label: 'Hapus kategori',
+                              icon: () => <TrashIcon size={15} />,
+                              danger: true,
+                              dividerBefore: true,
+                              onClick: () =>
+                                setPendingDelete({
+                                  entityLabel: 'Kategori',
+                                  itemName: tag.name,
+                                  onConfirm: () => props.store.deleteTag(tag.id),
+                                }),
+                            },
+                          ]}
+                        />
+                      </div>
+                    </article>
+                  );
+                }}
+              </For>
+            </div>
+          </Show>
         </Match>
 
-        {/* 6. ANGGOTA */}
-        <Match when={props.activeNav === 'members'}>
-          <section class={`${cardSurfaceClass} space-y-4`} aria-label="Daftar Anggota">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div class="relative flex-1 min-w-[220px] max-w-md">
-                <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] inline-flex">
-                  <SearchIcon size={16} />
-                </span>
-                <input
-                  type="search"
-                  class="domain-input !pl-9"
-                  placeholder="Cari nama atau email anggota..."
-                  value={memberQuery()}
-                  onInput={(e) => setMemberQuery(e.currentTarget.value)}
-                />
-              </div>
-
-              <div class="flex flex-wrap items-center gap-2">
-                <span class={tagPillClass}>
-                  Total: {formatCount(props.store.totalMemberCount())}
-                </span>
-                <For
-                  each={[
-                    { id: 'ALL' as const, label: 'Semua' },
-                    { id: 'Free' as const, label: 'Gratis' },
-                    { id: 'Paid' as const, label: 'Berbayar' },
-                    { id: 'Complimentary' as const, label: 'Khusus' },
-                  ]}
-                >
-                  {(chip) => (
-                    <button
-                      type="button"
-                      class={filterChipClass(memberTierFilter() === chip.id)}
-                      onClick={() => setMemberTierFilter(chip.id)}
-                    >
-                      {chip.label}
-                    </button>
-                  )}
-                </For>
-              </div>
-            </div>
-
-            <div class="overflow-x-auto rounded-[var(--radius-panel)] border border-[var(--border-subtle)]">
-              <table class="w-full border-collapse text-left text-[13px]">
-                <thead>
-                  <tr class="bg-[var(--surface-subtle)] border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                    <th class="px-4 py-3">Anggota</th>
-                    <th class="px-4 py-3">Paket</th>
-                    <th class="px-4 py-3">Rasio Buka Email</th>
-                    <th class="px-4 py-3">Bergabung</th>
-                    <th class="px-4 py-3 text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-[var(--border-subtle)]">
-                  <For each={filteredMembers()}>
-                    {(member) => (
-                      <tr class="hover:bg-[var(--sidebar-bg)]/50 transition-colors">
-                        <td class="px-4 py-3">
-                          <strong class="block font-semibold text-[var(--text-primary)]">
-                            {member.name}
-                          </strong>
-                          <span class="text-xs text-[var(--text-muted)]">{member.email}</span>
-                        </td>
-                        <td class="px-4 py-3">
-                          <span
-                            class={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold ${badgeToneClass(
-                              member.tier === 'Paid'
-                                ? 'success'
-                                : member.tier === 'Complimentary'
-                                  ? 'brand'
-                                  : 'neutral',
-                            )}`}
-                          >
-                            {memberTierLabel(member.tier)}
-                          </span>
-                        </td>
-                        <td class="px-4 py-3 text-[var(--text-secondary)]">{member.openRate}%</td>
-                        <td class="px-4 py-3 text-[var(--text-secondary)]">{member.createdAt}</td>
-                        <td class="px-4 py-3 text-right">
-                          <button
-                            type="button"
-                            class={dangerIconBtnClass}
-                            data-tooltip="Hapus anggota"
-                            aria-label="Hapus anggota"
-                            onClick={() => props.store.deleteMember(member.id)}
-                          >
-                            <TrashIcon />
-                          </button>
-                        </td>
-                      </tr>
-                    )}
-                  </For>
-                </tbody>
-              </table>
-            </div>
-          </section>
+        {/* 6. PENGGUNA */}
+        <Match when={props.activeNav === 'users'}>
+          <Show
+            when={canManageUsers(props.currentUser.role)}
+            fallback={
+              <section class={cardSurfaceClass}>
+                <p class="text-sm text-[var(--text-secondary)]">
+                  Anda tidak memiliki izin untuk mengakses halaman manajemen pengguna.
+                </p>
+              </section>
+            }
+          >
+            <UsersView
+              currentUser={props.currentUser}
+              csrfToken={props.csrfToken}
+              createTrigger={createUserTrigger()}
+              onCurrentUserUpdated={props.onCurrentUserUpdated}
+            />
+          </Show>
         </Match>
       </Switch>
 
@@ -1138,7 +1271,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 aria-label="Tutup modal halaman"
                 onClick={() => setPageModalOpen(false)}
               >
-                ×
+                <CloseIcon size={17} />
               </button>
             </div>
             <form class="flex flex-col gap-4" onSubmit={handleSavePage}>
@@ -1164,7 +1297,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     onInput={(e) => setPageSlug(e.currentTarget.value)}
                   />
                 </label>
-                <label class="form-field">
+                <div class="form-field">
                   <span>Status</span>
                   <SelectDropdown<PageStatus>
                     ariaLabel="Status Halaman"
@@ -1172,7 +1305,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     options={PAGE_STATUS_OPTIONS}
                     onChange={setPageStatus}
                   />
-                </label>
+                </div>
               </div>
               <div class="modal-actions">
                 <button
@@ -1203,7 +1336,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 aria-label="Tutup modal kategori"
                 onClick={() => setTagModalOpen(false)}
               >
-                ×
+                <CloseIcon size={17} />
               </button>
             </div>
             <form class="flex flex-col gap-4" onSubmit={handleSaveTag}>
@@ -1265,71 +1398,16 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         </div>
       </Show>
 
-      {/* MODAL: TAMBAH ANGGOTA */}
-      <Show when={memberModalOpen()}>
-        <div class="modal-backdrop" onClick={() => setMemberModalOpen(false)}>
-          <div class="modal-card modal-card-wide" onClick={(e) => e.stopPropagation()}>
-            <div class="modal-header">
-              <h2 class="modal-title">Tambah Anggota Baru</h2>
-              <button
-                type="button"
-                class="modal-close"
-                aria-label="Tutup modal anggota"
-                onClick={() => setMemberModalOpen(false)}
-              >
-                ×
-              </button>
-            </div>
-            <form class="flex flex-col gap-4" onSubmit={handleSaveMember}>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label class="form-field">
-                  <span>Nama Lengkap</span>
-                  <input
-                    type="text"
-                    class="domain-input"
-                    required
-                    placeholder="Nama anggota"
-                    value={memberName()}
-                    onInput={(e) => setMemberName(e.currentTarget.value)}
-                  />
-                </label>
-                <label class="form-field">
-                  <span>Email</span>
-                  <input
-                    type="email"
-                    class="domain-input"
-                    required
-                    placeholder="anggota@email.com"
-                    value={memberEmail()}
-                    onInput={(e) => setMemberEmail(e.currentTarget.value)}
-                  />
-                </label>
-              </div>
-              <label class="form-field">
-                <span>Paket Keanggotaan</span>
-                <SelectDropdown<MemberTier>
-                  ariaLabel="Paket Keanggotaan"
-                  value={memberTier()}
-                  options={MEMBER_TIER_OPTIONS}
-                  onChange={setMemberTier}
-                />
-              </label>
-              <div class="modal-actions">
-                <button
-                  type="button"
-                  class="subview-back-btn"
-                  onClick={() => setMemberModalOpen(false)}
-                >
-                  Batal
-                </button>
-                <button type="submit" class="btn-primary">
-                  Tambah Anggota
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      </Show>
+      <ConfirmModal
+        open={Boolean(pendingDelete())}
+        entityLabel={pendingDelete()?.entityLabel ?? 'Data'}
+        itemName={pendingDelete()?.itemName ?? ''}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          pendingDelete()?.onConfirm();
+          setPendingDelete(null);
+        }}
+      />
       </div>
     </Show>
   );

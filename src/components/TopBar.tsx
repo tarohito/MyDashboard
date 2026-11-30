@@ -1,9 +1,6 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type Component } from 'solid-js';
 import {
   BellIcon,
-  BillingCardIcon,
-  BrandLogoIcon,
-  CoinIcon,
   LogoutIcon,
   MonitorIcon,
   MoonIcon,
@@ -15,18 +12,17 @@ import {
   UserIcon,
 } from './Icons';
 
-import { formatCount } from '../data/dashboardStore';
+import rolabLogo from '../assets/logo.svg';
 import type { ThemePreference } from '../data/themeStore';
-import type { AuthUser } from '../services/authClient';
+import { roleLabel, type AuthUser } from '../services/authClient';
 
 interface TopBarProps {
-  memberCount: number;
   user: AuthUser;
   theme: ThemePreference;
   onChangeTheme: (theme: ThemePreference) => void;
-  onQuickMembers: () => void;
   onQuickPosts: () => void;
   onNavigateHome: () => void;
+  onOpenAccountInfo: () => void;
   onOpenSecurity: () => void;
   onLogout: () => void;
 }
@@ -117,22 +113,13 @@ export const TopBar: Component<TopBarProps> = (props) => {
           aria-label="Dasbor"
           onClick={props.onNavigateHome}
         >
-          <BrandLogoIcon size={28} />
-        </button>
-
-        <button
-          type="button"
-          class="referral-pill"
-          aria-label="Lihat anggota aktif"
-          onClick={props.onQuickMembers}
-        >
-          <span class="referral-coin-badge">
-            <CoinIcon size={15} />
-          </span>
-          <span class="referral-pill-text">
-            <span class="referral-pill-text-full">Anggota terverifikasi saat ini: </span>
-            <strong>{formatCount(props.memberCount)} Anggota</strong>
-          </span>
+          <img
+            src={rolabLogo}
+            alt="Rolab"
+            width={128}
+            height={128}
+            class="brand-logo-img"
+          />
         </button>
       </div>
 
@@ -256,13 +243,21 @@ export const TopBar: Component<TopBarProps> = (props) => {
         <Show when={openMenu() === 'profile'}>
           <div class="topbar-dropdown" role="dialog" aria-label="Menu pengguna">
             <div class="profile-summary">
-              <div class="profile-name">{props.user.name}</div>
-              <div class="profile-email">{props.user.email}</div>
+              <div class="flex items-center justify-between gap-2">
+                <div class="profile-name truncate">{props.user.name}</div>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300 shrink-0">
+                  {roleLabel(props.user.role)}
+                </span>
+              </div>
+              <div class="profile-email truncate">{props.user.email}</div>
             </div>
             <button
               type="button"
               class="dropdown-action-btn"
-              onClick={() => setOpenMenu(null)}
+              onClick={() => {
+                setOpenMenu(null);
+                props.onOpenAccountInfo();
+              }}
             >
               <span class="dropdown-item-icon">
                 <UserIcon size={18} />
@@ -281,19 +276,6 @@ export const TopBar: Component<TopBarProps> = (props) => {
                 <ShieldLockIcon size={18} />
               </span>
               <span>Keamanan &amp; Sesi</span>
-            </button>
-            <button
-              type="button"
-              class="dropdown-action-btn"
-              onClick={() => {
-                setOpenMenu(null);
-                props.onQuickMembers();
-              }}
-            >
-              <span class="dropdown-item-icon">
-                <BillingCardIcon size={18} />
-              </span>
-              <span>Kelola Anggota</span>
             </button>
 
             <div class="flex items-center justify-between gap-2.5 pl-3 pr-1.5 py-1.5 mt-0.5">

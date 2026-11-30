@@ -1,9 +1,36 @@
+export type UserRole = 'Owner' | 'Admin' | 'Editor' | 'Author';
+
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
-  role: string;
+  role: UserRole;
   totpEnabled: boolean;
+  createdAt?: number;
+}
+
+export interface ManagedUser extends AuthUser {
+  createdAt: number;
+  activeSessionsCount: number;
+}
+
+export function roleLabel(role: string): string {
+  if (role === 'Owner') return 'Pemilik';
+  if (role === 'Admin') return 'Admin';
+  if (role === 'Editor') return 'Editor';
+  return 'Penulis';
+}
+
+export function canManageUsers(role: string): boolean {
+  return role === 'Owner' || role === 'Admin';
+}
+
+export function canManageAllPosts(role: string): boolean {
+  return role === 'Owner' || role === 'Admin' || role === 'Editor';
+}
+
+export function canManagePagesAndTags(role: string): boolean {
+  return role === 'Owner' || role === 'Admin' || role === 'Editor';
 }
 
 export interface AuthSessionState {
@@ -155,4 +182,56 @@ export function disableTotpTwoFactor(
     headers: { 'X-CSRF-Token': csrfToken },
     body: JSON.stringify({ password }),
   });
+}
+
+export function fetchUsers(): Promise<{ users: ManagedUser[] }> {
+  return requestJson<{ users: ManagedUser[] }>('/api/users', { method: 'GET' });
+}
+
+export function createUserAccount(
+  payload: {
+    name: string;
+    email: string;
+    password: string;
+    role: UserRole;
+  },
+  csrfToken: string,
+): Promise<{ user: ManagedUser }> {
+  return requestJson<{ user: ManagedUser }>('/api/users', {
+    method: 'POST',
+    headers: { 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateUserAccount(
+  userId: string,
+  payload: {
+    name?: string;
+    role?: UserRole;
+    password?: string;
+  },
+  csrfToken: string,
+): Promise<{ user: ManagedUser }> {
+  return requestJson<{ user: ManagedUser }>(
+    `/api/users/${encodeURIComponent(userId)}`,
+    {
+      method: 'PATCH',
+      headers: { 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function deleteUserAccount(
+  userId: string,
+  csrfToken: string,
+): Promise<{ ok: boolean }> {
+  return requestJson<{ ok: boolean }>(
+    `/api/users/${encodeURIComponent(userId)}`,
+    {
+      method: 'DELETE',
+      headers: { 'X-CSRF-Token': csrfToken },
+    },
+  );
 }

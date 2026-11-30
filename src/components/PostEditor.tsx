@@ -1,12 +1,17 @@
 import { For, Show, createMemo, createSignal, type Component } from 'solid-js';
 import type {
   PostItem,
+  PostSeoMeta,
   PostStatus,
   TagItem,
 } from '../data/dashboardStore';
+import { uploadMediaFile } from '../data/mediaLibrary';
 import { ChevronDownIcon, DockPanelIcon, EditIcon } from './Icons';
+import { ImagePickerModal } from './ImagePickerModal';
 import { InfoTooltip } from './InfoTooltip';
+import { ScheduleCalendarPicker } from './ScheduleCalendarPicker';
 import { SelectDropdown } from './SelectDropdown';
+import { SeoInspectorSection } from './SeoInspectorSection';
 import { TiptapEditor, type OutlineHeading } from './TiptapEditor';
 
 export interface PostEditorPayload {
@@ -14,16 +19,19 @@ export interface PostEditorPayload {
   slug: string;
   content: string;
   featuredImage?: string;
+  featuredImageAlt?: string;
   excerpt: string;
   tag: string;
   status: PostStatus;
   author: string;
   scheduledAt?: string;
+  seo?: PostSeoMeta;
 }
 
 interface PostEditorProps {
   initialPost?: PostItem | null;
   defaultStatus?: PostStatus;
+  defaultAuthor?: string;
   tags: TagItem[];
   onSave: (payload: PostEditorPayload) => void;
   onCancel: () => void;
@@ -65,6 +73,17 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
   const [featuredImage, setFeaturedImage] = createSignal<string | undefined>(
     initial?.featuredImage,
   );
+  const [featuredImageAlt, setFeaturedImageAlt] = createSignal(
+    initial?.featuredImageAlt ?? '',
+  );
+  const [seo, setSeo] = createSignal<PostSeoMeta>({
+    metaTitle: initial?.seo?.metaTitle ?? '',
+    metaDescription: initial?.seo?.metaDescription ?? '',
+    focusKeyword: initial?.seo?.focusKeyword ?? '',
+    canonicalUrl: initial?.seo?.canonicalUrl ?? '',
+    noIndex: Boolean(initial?.seo?.noIndex),
+    tldr: initial?.seo?.tldr ?? '',
+  });
   const [draggingFile, setDraggingFile] = createSignal(false);
   const [content, setContent] = createSignal(initial?.content ?? '');
   const [contentPlainText, setContentPlainText] = createSignal('');
@@ -76,20 +95,37 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
   const [tag, setTag] = createSignal(
     initial?.tag ?? props.tags[0]?.name ?? 'Engineering',
   );
-  const [author, setAuthor] = createSignal(initial?.author ?? 'Admin');
+  const [author, setAuthor] = createSignal(initial?.author ?? props.defaultAuthor ?? 'Admin');
   const [scheduledAt, setScheduledAt] = createSignal(
     initial?.scheduledAt ?? '05 Des 2026 · 09:00',
   );
   const [sidebarOpen, setSidebarOpen] = createSignal(true);
   const [outlineOpen, setOutlineOpen] = createSignal(true);
   const [showAdvancedSidebar, setShowAdvancedSidebar] = createSignal(false);
+  const [imagePickerOpen, setImagePickerOpen] = createSignal(false);
 
-  let fileInputRef: HTMLInputElement | undefined;
   let tiptapControls: { focusHeading: (pos: number) => void } | undefined;
 
   const tagOptions = createMemo(() =>
     props.tags.map((t) => ({ value: t.name, label: t.name, tone: 'neutral' as const })),
   );
+
+  const bylineOptions = createMemo(() => {
+    const names = new Set<string>();
+    const list: { value: string; label: string }[] = [];
+    for (const candidate of [
+      initial?.author,
+      props.defaultAuthor,
+      ...BYLINE_OPTIONS.map((o) => o.value),
+    ]) {
+      const clean = candidate?.trim();
+      if (clean && !names.has(clean)) {
+        names.add(clean);
+        list.push({ value: clean, label: clean });
+      }
+    }
+    return list;
+  });
 
   const handleTitleInput = (value: string) => {
     setTitle(value);
@@ -98,33 +134,39 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
     }
   };
 
-  const loadImageFile = (file: File | undefined) => {
+  const loadImageFile = async (file: File | undefined) => {
     if (!file || !file.type.startsWith('image/')) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setFeaturedImage(reader.result);
+    const uploaded = await uploadMediaFile(file);
+    if (uploaded) {
+      setFeaturedImage(uploaded.url);
+      if (!featuredImageAlt().trim()) {
+        setFeaturedImageAlt(file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '));
       }
-    };
-    reader.readAsDataURL(file);
+    }
   };
 
   const handleSubmit = (e?: Event) => {
     e?.preventDefault();
     const finalTitle = title().trim() || 'Tanpa Judul';
+    const finalExcerpt =
+      excerpt().trim() ||
+      contentPlainText().trim().slice(0, 140) ||
+      'Ringkasan singkat konten publikasi.';
     props.onSave({
       title: finalTitle,
       slug: slug().trim() || slugify(finalTitle) || `post-${Date.now()}`,
       content: content(),
       featuredImage: featuredImage(),
-      excerpt:
-        excerpt().trim() ||
-        contentPlainText().trim().slice(0, 140) ||
-        'Ringkasan singkat konten publikasi.',
+      featuredImageAlt: featuredImageAlt().trim() || undefined,
+      excerpt: finalExcerpt,
       tag: tag(),
       status: status(),
       author: author(),
       scheduledAt: status() === 'Scheduled' ? scheduledAt().trim() : undefined,
+      seo: {
+        ...seo(),
+        tldr: excerpt().trim() || finalExcerpt,
+      },
     });
   };
 
@@ -142,7 +184,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
         <div class="flex items-center gap-2 min-w-0">
           <button
             type="button"
-            class="w-8 h-8 rounded-[var(--radius-compact)] text-[var(--text-secondary)] inline-flex items-center justify-center transition-colors hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]"
+            class="w-9 h-9 aspect-square shrink-0 rounded-[var(--radius-control)] text-[var(--text-secondary)] inline-flex items-center justify-center cursor-pointer transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] active:translate-y-[1px]"
             aria-label="Kembali ke daftar postingan"
             data-tooltip="Kembali ke daftar postingan"
             onClick={props.onCancel}
@@ -165,7 +207,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
           <nav class="flex items-center gap-1.5 text-[13.5px] min-w-0" aria-label="Navigasi halaman">
             <button
               type="button"
-              class="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+              class="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
               onClick={props.onCancel}
             >
               Postingan
@@ -198,10 +240,10 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
 
           <button
             type="button"
-            class={`w-9 h-9 rounded-[var(--radius-control)] border border-[var(--border-subtle)] inline-flex items-center justify-center transition-colors ${
+            class={`btn-icon-square ${
               sidebarOpen()
-                ? 'bg-[var(--surface-subtle)] text-[var(--text-primary)]'
-                : 'bg-[var(--surface-card)] text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)]'
+                ? '!bg-[var(--brand-soft)] !border-[var(--brand-primary)]/35 !text-[var(--brand-primary)] dark:!text-violet-300'
+                : ''
             }`}
             aria-label={sidebarOpen() ? 'Sembunyikan panel pengaturan' : 'Tampilkan panel pengaturan'}
             data-tooltip={sidebarOpen() ? 'Sembunyikan panel pengaturan' : 'Tampilkan panel pengaturan'}
@@ -216,10 +258,10 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
       <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
         {/* Left Writing Canvas */}
         <form
-          class="flex-1 min-h-0 overflow-y-auto px-4 sm:px-8 py-6 pb-20 sm:pb-10"
+          class="flex-1 min-h-0 overflow-y-auto px-4 sm:px-8 pb-20 sm:pb-10"
           onSubmit={handleSubmit}
         >
-          <div class="max-w-3xl mx-auto space-y-6">
+          <div class="max-w-3xl mx-auto pt-6 space-y-6">
             {/* Judul */}
             <div class="space-y-2">
               <label
@@ -250,14 +292,6 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                 />
               </div>
 
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                class="hidden"
-                onChange={(e) => loadImageFile(e.currentTarget.files?.[0])}
-              />
-
               <Show
                 when={featuredImage()}
                 fallback={
@@ -267,7 +301,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                         ? 'border-[var(--brand-primary)] bg-[var(--brand-soft)]'
                         : 'border-[var(--border-input)] bg-[var(--surface-card)] hover:border-[var(--border-strong)]'
                     }`}
-                    onClick={() => fileInputRef?.click()}
+                    onClick={() => setImagePickerOpen(true)}
                     onDragOver={(e) => {
                       e.preventDefault();
                       setDraggingFile(true);
@@ -280,7 +314,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                     }}
                   >
                     <div class="flex flex-col items-center justify-center gap-2.5">
-                      <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center">
+                      <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center">
                         <svg
                           width="18"
                           height="18"
@@ -299,7 +333,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                       <p class="text-[13px] text-[var(--text-secondary)]">
                         Seret gambar ke sini atau{' '}
                         <span class="font-semibold text-[var(--text-primary)] underline underline-offset-2">
-                          pilih file
+                          pilih dari pustaka
                         </span>
                       </p>
                     </div>
@@ -307,28 +341,40 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                 }
               >
                 {(imgUrl) => (
-                  <div class="relative overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]">
-                    <img
-                      src={imgUrl()}
-                      alt="Pratinjau gambar utama"
-                      class="w-full max-h-64 object-cover block"
-                    />
-                    <div class="absolute top-3 right-3 flex items-center gap-2">
-                      <button
-                        type="button"
-                        class="h-8 px-3 rounded-[var(--radius-compact)] bg-[var(--surface-elevated)]/95 border border-[var(--border-strong)] text-xs font-semibold text-[var(--text-primary)] shadow-sm hover:bg-[var(--sidebar-hover)]"
-                        onClick={() => fileInputRef?.click()}
-                      >
-                        Ganti
-                      </button>
-                      <button
-                        type="button"
-                        class="h-8 px-3 rounded-[var(--radius-compact)] bg-red-600 text-xs font-semibold text-white shadow-sm hover:bg-red-700"
-                        onClick={() => setFeaturedImage(undefined)}
-                      >
-                        Hapus
-                      </button>
+                  <div class="space-y-2.5">
+                    <div class="relative overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]">
+                      <img
+                        src={imgUrl()}
+                        alt={featuredImageAlt() || 'Pratinjau gambar utama'}
+                        class="w-full max-h-64 object-cover block"
+                      />
+                      <div class="absolute top-3 right-3 flex items-center gap-2">
+                        <button
+                          type="button"
+                          class="h-8 px-3 rounded-[var(--radius-compact)] bg-[var(--surface-elevated)]/95 border border-[var(--border-strong)] text-xs font-semibold text-[var(--text-primary)] shadow-sm hover:bg-[var(--sidebar-hover)] cursor-pointer"
+                          onClick={() => setImagePickerOpen(true)}
+                        >
+                          Ganti
+                        </button>
+                        <button
+                          type="button"
+                          class="h-8 px-3 rounded-[var(--radius-compact)] bg-red-600 text-xs font-semibold text-white shadow-sm hover:bg-red-700 cursor-pointer"
+                          onClick={() => {
+                            setFeaturedImage(undefined);
+                            setFeaturedImageAlt('');
+                          }}
+                        >
+                          Hapus
+                        </button>
+                      </div>
                     </div>
+                    <input
+                      type="text"
+                      class="domain-input"
+                      placeholder="Teks alt gambar sampul (penting untuk SEO Google, Bing & aksesibilitas)"
+                      value={featuredImageAlt()}
+                      onInput={(e) => setFeaturedImageAlt(e.currentTarget.value)}
+                    />
                   </div>
                 )}
               </Show>
@@ -391,7 +437,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
             <div class="p-5 border-b border-[var(--border-subtle)] space-y-3.5">
               <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">Publikasi</h2>
 
-              <div class="flex items-start gap-2.5 p-3 rounded-[var(--radius-control)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)]">
+              <div class="flex items-start gap-2.5 p-3 rounded-[var(--radius-control)] bg-[var(--surface-subtle)]">
                 <span
                   class={`mt-1 w-2.5 h-2.5 rounded-full shrink-0 ${
                     status() === 'Published'
@@ -420,7 +466,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               </div>
 
               <div class="space-y-3">
-                <label class="form-field">
+                <div class="form-field">
                   <span>Status</span>
                   <SelectDropdown<PostStatus>
                     ariaLabel="Status publikasi"
@@ -428,18 +474,16 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                     options={POST_STATUS_OPTIONS}
                     onChange={setStatus}
                   />
-                </label>
+                </div>
 
                 <Show when={status() === 'Scheduled'}>
-                  <label class="form-field">
+                  <div class="form-field">
                     <span>Jadwal terbit</span>
-                    <input
-                      type="text"
-                      class="domain-input"
+                    <ScheduleCalendarPicker
                       value={scheduledAt()}
-                      onInput={(e) => setScheduledAt(e.currentTarget.value)}
+                      onChange={setScheduledAt}
                     />
-                  </label>
+                  </div>
                 </Show>
               </div>
             </div>
@@ -475,7 +519,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               <SelectDropdown<string>
                 ariaLabel="Pilih penulis artikel"
                 value={author()}
-                options={BYLINE_OPTIONS}
+                options={bylineOptions()}
                 onChange={setAuthor}
               />
             </div>
@@ -526,6 +570,20 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               </Show>
             </div>
 
+            {/* Section 5: SEO & AI Search */}
+            <SeoInspectorSection
+              title={title()}
+              slug={slug()}
+              excerpt={excerpt()}
+              author={author()}
+              tag={tag()}
+              featuredImage={featuredImage()}
+              featuredImageAlt={featuredImageAlt()}
+              headingCount={outlineHeadings().filter((h) => h.level >= 2).length}
+              seo={seo()}
+              onChangeSeo={(patch) => setSeo((prev) => ({ ...prev, ...patch }))}
+            />
+
             {/* Pengaturan Lanjutan (Kategori) */}
             <Show when={showAdvancedSidebar()}>
               <div class="p-5 border-b border-[var(--border-subtle)] space-y-3.5">
@@ -533,7 +591,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                   Kategori
                 </h2>
 
-                <label class="form-field">
+                <div class="form-field">
                   <span>Kategori / Tag</span>
                   <SelectDropdown<string>
                     ariaLabel="Kategori atau tag"
@@ -541,7 +599,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                     options={tagOptions()}
                     onChange={setTag}
                   />
-                </label>
+                </div>
               </div>
             </Show>
 
@@ -563,6 +621,21 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
           </div>
         </aside>
       </div>
+
+      <ImagePickerModal
+        open={imagePickerOpen()}
+        title="Pilih Gambar Utama"
+        subtitle="Pilih gambar dari pustaka media atau unggah file baru."
+        confirmLabel="Pilih"
+        initialUrl={featuredImage()}
+        onSelect={({ url, alt }) => {
+          setFeaturedImage(url);
+          if (alt && !featuredImageAlt().trim()) {
+            setFeaturedImageAlt(alt);
+          }
+        }}
+        onClose={() => setImagePickerOpen(false)}
+      />
     </div>
   );
 };

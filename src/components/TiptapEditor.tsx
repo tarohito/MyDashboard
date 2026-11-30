@@ -1,3 +1,4 @@
+import { computePosition, flip, offset, shift, size } from '@floating-ui/dom';
 import { Editor } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -6,11 +7,14 @@ import StarterKit from '@tiptap/starter-kit';
 import {
   For,
   Show,
+  createEffect,
   createSignal,
   onCleanup,
   onMount,
   type Component,
 } from 'solid-js';
+import { Portal } from 'solid-js/web';
+import { ImagePickerModal } from './ImagePickerModal';
 
 export interface OutlineHeading {
   level: number;
@@ -94,14 +98,34 @@ const SLASH_COMMANDS: SlashCommandItem[] = [
 
 export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
   let mountRef: HTMLDivElement | undefined;
-  let imageInputRef: HTMLInputElement | undefined;
+  let toolbarRef: HTMLDivElement | undefined;
+  let slashMenuRef: HTMLDivElement | undefined;
 
   const [editor, setEditor] = createSignal<Editor | null>(null);
   const [tick, setTick] = createSignal(0);
   const [slashOpen, setSlashOpen] = createSignal(false);
   const [slashFilter, setSlashFilter] = createSignal('');
+  const [slashCoords, setSlashCoords] = createSignal<{ left: number; top: number }>({
+    left: 0,
+    top: 0,
+  });
+  const [slashActiveIndex, setSlashActiveIndex] = createSignal(0);
   const [linkPopoverOpen, setLinkPopoverOpen] = createSignal(false);
   const [linkUrl, setLinkUrl] = createSignal('');
+  const [imagePickerOpen, setImagePickerOpen] = createSignal(false);
+
+  const [wordCount, setWordCount] = createSignal(0);
+  const [charCount, setCharCount] = createSignal(0);
+  const [readMinutes, setReadMinutes] = createSignal(0);
+
+  const updateStats = (plainText: string) => {
+    const trimmed = plainText.trim();
+    const chars = trimmed.length;
+    const words = trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
+    setCharCount(chars);
+    setWordCount(words);
+    setReadMinutes(words > 0 ? Math.max(1, Math.ceil(words / 200)) : 0);
+  };
 
   const extractHeadings = (ed: Editor) => {
     if (!props.onHeadingsChange) return;
@@ -121,17 +145,85 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
     props.onHeadingsChange(headings);
   };
 
+  const updateSlashMenuPosition = (ed: Editor) => {
+    try {
+      const { from } = ed.state.selection;
+      const coords = ed.view.coordsAtPos(from);
+      const virtualEl = {
+        getBoundingClientRect: () => ({
+          width: 0,
+          height: Math.max(1, coords.bottom - coords.top),
+          x: coords.left,
+          y: coords.top,
+          top: coords.top,
+          left: coords.left,
+          right: coords.right,
+          bottom: coords.bottom,
+        }),
+      };
+
+      const formRect = mountRef?.closest('form')?.getBoundingClientRect();
+      const formTop = formRect ? formRect.top : 64;
+      const toolbarBottom = toolbarRef ? toolbarRef.getBoundingClientRect().bottom : 0;
+      const safeTop = Math.max(
+        formTop + 8,
+        toolbarBottom > formTop ? toolbarBottom + 8 : formTop + 8,
+      );
+      const safeBottom = formRect
+        ? Math.max(12, window.innerHeight - formRect.bottom + 12)
+        : 12;
+      const padding = { top: safeTop, bottom: safeBottom, left: 12, right: 12 };
+
+      if (!slashMenuRef) {
+        setSlashCoords({
+          left: Math.max(12, coords.left),
+          top: Math.max(safeTop, coords.bottom + 6),
+        });
+        return;
+      }
+
+      void computePosition(virtualEl, slashMenuRef, {
+        placement: 'bottom-start',
+        strategy: 'fixed',
+        middleware: [
+          offset(6),
+          flip({ padding, fallbackStrategy: 'bestFit' }),
+          shift({ padding }),
+          size({
+            padding,
+            apply({ availableHeight, elements }) {
+              elements.floating.style.maxHeight = `${Math.max(
+                140,
+                Math.min(280, Math.floor(availableHeight)),
+              )}px`;
+            },
+          }),
+        ],
+      }).then(({ x, y }) => {
+        setSlashCoords({ left: x, top: Math.max(safeTop, y) });
+      });
+    } catch {
+      // Ignore transient coordsAtPos errors while editor is updating
+    }
+  };
+
   const checkSlashTrigger = (ed: Editor) => {
     const { from } = ed.state.selection;
     const $from = ed.state.doc.resolve(from);
     const textBefore = $from.parent.textBetween(0, $from.parentOffset, undefined, '\ufffc');
     const match = textBefore.match(/(?:^|\s)\/([a-zA-Z0-9]*)$/);
     if (match) {
-      setSlashFilter(match[1].toLowerCase());
+      const nextFilter = match[1].toLowerCase();
+      if (nextFilter !== slashFilter()) {
+        setSlashActiveIndex(0);
+      }
+      setSlashFilter(nextFilter);
       setSlashOpen(true);
+      updateSlashMenuPosition(ed);
     } else {
       setSlashOpen(false);
       setSlashFilter('');
+      setSlashActiveIndex(0);
     }
   };
 
@@ -149,6 +241,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
     cmd.run(ed);
     setSlashOpen(false);
     setSlashFilter('');
+    setSlashActiveIndex(0);
   };
 
   const filteredSlashCommands = () => {
@@ -162,6 +255,25 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
     );
   };
 
+  createEffect(() => {
+    const isOpen = slashOpen() && filteredSlashCommands().length > 0;
+    if (!isOpen) return;
+
+    const reposition = () => {
+      const ed = editor();
+      if (ed) updateSlashMenuPosition(ed);
+    };
+
+    const raf = requestAnimationFrame(reposition);
+    window.addEventListener('scroll', reposition, true);
+    window.addEventListener('resize', reposition);
+    onCleanup(() => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', reposition, true);
+      window.removeEventListener('resize', reposition);
+    });
+  });
+
   onMount(() => {
     if (!mountRef) return;
     const ed = new Editor({
@@ -170,6 +282,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
       extensions: [
         StarterKit.configure({
           heading: { levels: [1, 2, 3] },
+          trailingNode: false,
           link: {
             openOnClick: false,
             HTMLAttributes: {
@@ -198,11 +311,24 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
             setSlashOpen(false);
             return true;
           }
-          if (slashOpen() && event.key === 'Enter') {
-            const first = filteredSlashCommands()[0];
-            if (first) {
+          if (slashOpen() && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+            const list = filteredSlashCommands();
+            if (list.length > 0) {
               event.preventDefault();
-              executeSlashCommand(first);
+              setSlashActiveIndex((idx) =>
+                event.key === 'ArrowDown'
+                  ? (idx + 1) % list.length
+                  : (idx - 1 + list.length) % list.length,
+              );
+              return true;
+            }
+          }
+          if (slashOpen() && event.key === 'Enter') {
+            const list = filteredSlashCommands();
+            const picked = list[slashActiveIndex()] ?? list[0];
+            if (picked) {
+              event.preventDefault();
+              executeSlashCommand(picked);
               return true;
             }
           }
@@ -211,7 +337,9 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
       },
       onUpdate: ({ editor: instance }) => {
         setTick((t) => t + 1);
-        props.onChange(instance.getHTML(), instance.getText());
+        const text = instance.getText();
+        updateStats(text);
+        props.onChange(instance.getHTML(), text);
         extractHeadings(instance);
         checkSlashTrigger(instance);
       },
@@ -225,6 +353,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
     });
 
     setEditor(ed);
+    updateStats(ed.getText());
     extractHeadings(ed);
     props.onReady?.({
       focusHeading: (pos: number) => {
@@ -240,6 +369,60 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
   const isActive = (name: string, attrs?: Record<string, unknown>) => {
     tick();
     return editor()?.isActive(name, attrs) ?? false;
+  };
+
+  const allSelectedBlocksMatch = (
+    ed: Editor,
+    nodeName: string,
+    attrs?: Record<string, unknown>,
+  ) => {
+    const { from, to } = ed.state.selection;
+    let found = 0;
+    let allMatch = true;
+    ed.state.doc.nodesBetween(from, to, (node) => {
+      if (!node.isTextblock) return;
+      found += 1;
+      if (node.type.name !== nodeName) {
+        allMatch = false;
+        return false;
+      }
+      if (attrs) {
+        for (const [k, v] of Object.entries(attrs)) {
+          if (node.attrs[k] !== v) {
+            allMatch = false;
+            return false;
+          }
+        }
+      }
+    });
+    return found > 0 && allMatch;
+  };
+
+  const isBlockActive = (name: string, attrs?: Record<string, unknown>) => {
+    tick();
+    const ed = editor();
+    if (!ed) return false;
+    return ed.isActive(name, attrs) || allSelectedBlocksMatch(ed, name, attrs);
+  };
+
+  const handleToggleHeading = (level: 1 | 2 | 3) => {
+    const ed = editor();
+    if (!ed) return;
+    if (ed.isActive('heading', { level }) || allSelectedBlocksMatch(ed, 'heading', { level })) {
+      ed.chain().focus().setParagraph().run();
+    } else {
+      ed.chain().focus().setHeading({ level }).run();
+    }
+  };
+
+  const handleToggleCodeBlock = () => {
+    const ed = editor();
+    if (!ed) return;
+    if (ed.isActive('codeBlock') || allSelectedBlocksMatch(ed, 'codeBlock')) {
+      ed.chain().focus().setParagraph().run();
+    } else {
+      ed.chain().focus().setCodeBlock().run();
+    }
   };
 
   const canUndo = () => {
@@ -259,17 +442,6 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         : 'text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
     }`;
 
-  const handleInsertImageFile = (file: File | undefined) => {
-    if (!file || !file.type.startsWith('image/')) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        editor()?.chain().focus().setImage({ src: reader.result, alt: file.name }).run();
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
   const handleApplyLink = (e: Event) => {
     e.preventDefault();
     const ed = editor();
@@ -287,11 +459,16 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
 
   return (
     <div class="space-y-2.5 relative">
-      {/* Formatting Toolbar */}
-      <div
-        class="flex flex-wrap items-center gap-1 p-1.5 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]"
+      {/* Sticky Floating Toolbar & Link Popover */}
+      <div ref={toolbarRef} class="sticky top-0 z-20 bg-[var(--canvas-bg)] pt-2 pb-1.5 space-y-2">
+        {/* Formatting Toolbar */}
+        <div
+          class="flex flex-wrap items-center gap-1 p-1.5 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-card)]"
         role="toolbar"
         aria-label="Format konten"
+        onMouseDown={(e) => {
+          e.preventDefault();
+        }}
       >
         <button
           type="button"
@@ -338,25 +515,37 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
 
         <button
           type="button"
-          class={btnClass(isActive('heading', { level: 1 }))}
+          class={btnClass(
+            isActive('paragraph') &&
+              !isActive('heading') &&
+              !isActive('codeBlock'),
+          )}
+          data-tooltip="Teks biasa"
+          onClick={() => editor()?.chain().focus().setParagraph().run()}
+        >
+          P
+        </button>
+        <button
+          type="button"
+          class={btnClass(isBlockActive('heading', { level: 1 }))}
           data-tooltip="Judul Besar"
-          onClick={() => editor()?.chain().focus().toggleHeading({ level: 1 }).run()}
+          onClick={() => handleToggleHeading(1)}
         >
           H1
         </button>
         <button
           type="button"
-          class={btnClass(isActive('heading', { level: 2 }))}
+          class={btnClass(isBlockActive('heading', { level: 2 }))}
           data-tooltip="Subjudul"
-          onClick={() => editor()?.chain().focus().toggleHeading({ level: 2 }).run()}
+          onClick={() => handleToggleHeading(2)}
         >
           H2
         </button>
         <button
           type="button"
-          class={btnClass(isActive('heading', { level: 3 }))}
+          class={btnClass(isBlockActive('heading', { level: 3 }))}
           data-tooltip="Subjudul Kecil"
-          onClick={() => editor()?.chain().focus().toggleHeading({ level: 3 }).run()}
+          onClick={() => handleToggleHeading(3)}
         >
           H3
         </button>
@@ -403,9 +592,9 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         </button>
         <button
           type="button"
-          class={btnClass(isActive('codeBlock'))}
+          class={btnClass(isBlockActive('codeBlock'))}
           data-tooltip="Blok kode"
-          onClick={() => editor()?.chain().focus().toggleCodeBlock().run()}
+          onClick={handleToggleCodeBlock}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
             <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -417,7 +606,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
           type="button"
           class={btnClass(false)}
           data-tooltip="Sisipkan gambar"
-          onClick={() => imageInputRef?.click()}
+          onClick={() => setImagePickerOpen(true)}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
             <rect x="3" y="3" width="18" height="18" rx="2" />
@@ -508,19 +697,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         </button>
       </div>
 
-      {/* Hidden inline image picker */}
-      <input
-        ref={imageInputRef}
-        type="file"
-        accept="image/*"
-        class="hidden"
-        onChange={(e) => {
-          handleInsertImageFile(e.currentTarget.files?.[0]);
-          e.currentTarget.value = '';
-        }}
-      />
-
-      {/* Inline Link Popover */}
+        {/* Inline Link Popover */}
       <Show when={linkPopoverOpen()}>
         <div class="flex flex-wrap items-center gap-2 p-2.5 rounded-[var(--radius-panel)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-[var(--shadow-popover)]">
           <input
@@ -539,59 +716,98 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
           <button type="button" class="btn-primary !h-9" onClick={handleApplyLink}>
             Terapkan
           </button>
-          <button
-            type="button"
-            class="subview-back-btn !h-9"
-            onClick={() => setLinkPopoverOpen(false)}
-          >
-            Tutup
-          </button>
-        </div>
-      </Show>
+            <button
+              type="button"
+              class="subview-back-btn !h-9"
+              onClick={() => setLinkPopoverOpen(false)}
+            >
+              Tutup
+            </button>
+          </div>
+        </Show>
+      </div>
 
       {/* Tiptap ProseMirror Surface */}
       <div
-        class="min-h-[280px] p-4 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-card)] cursor-text transition-colors focus-within:border-[var(--brand-primary)]"
+        class="min-h-[260px] py-2 flex flex-col justify-between cursor-text"
         onClick={() => editor()?.chain().focus().run()}
       >
         <div ref={mountRef} />
+
+        {/* Live Word / Character / Read-time Divider */}
+        <Show when={charCount() > 0 || wordCount() > 0}>
+          <div
+            class="flex items-center gap-3 pt-5 mt-3 select-none"
+            aria-live="polite"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span class="h-px flex-1 bg-[var(--border-subtle)]" aria-hidden="true" />
+            <span class="text-[12px] font-medium text-[var(--text-muted)] tabular-nums whitespace-nowrap">
+              {wordCount()} kata &nbsp;·&nbsp; {charCount()} karakter &nbsp;·&nbsp; {readMinutes()} menit baca
+            </span>
+            <span class="h-px flex-1 bg-[var(--border-subtle)]" aria-hidden="true" />
+          </div>
+        </Show>
       </div>
 
-      {/* Slash Command '/' Menu */}
+      {/* Slash Command '/' Menu anchored near cursor */}
       <Show when={slashOpen() && filteredSlashCommands().length > 0}>
-        <div
-          class="absolute left-0 mt-1 w-64 p-1.5 rounded-[var(--radius-panel)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-[var(--shadow-popover)] z-30"
-          role="menu"
-          aria-label="Perintah cepat"
-        >
-          <div class="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            Blok Konten
-          </div>
-          <For each={filteredSlashCommands()}>
-            {(cmd) => (
-              <button
-                type="button"
-                role="menuitem"
-                class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[var(--radius-compact)] text-left hover:bg-[var(--sidebar-hover)] transition-colors"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  executeSlashCommand(cmd);
-                }}
-              >
-                <span class="w-7 h-7 rounded-[var(--radius-compact)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center justify-center shrink-0">
-                  {cmd.badge}
-                </span>
-                <div class="min-w-0">
-                  <div class="text-[13px] font-medium text-[var(--text-primary)] leading-tight">
-                    {cmd.label}
+        <Portal>
+          <div
+            ref={slashMenuRef}
+            class="fixed w-64 max-h-[320px] overflow-y-auto p-1.5 rounded-[var(--radius-panel)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-[var(--shadow-popover)] z-50"
+            style={{
+              left: `${slashCoords().left}px`,
+              top: `${slashCoords().top}px`,
+            }}
+            role="menu"
+            aria-label="Perintah cepat"
+          >
+            <div class="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Blok Konten
+            </div>
+            <For each={filteredSlashCommands()}>
+              {(cmd, idx) => (
+                <button
+                  type="button"
+                  role="menuitem"
+                  class={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[var(--radius-compact)] text-left transition-colors ${
+                    slashActiveIndex() === idx()
+                      ? 'bg-[var(--sidebar-hover)]'
+                      : 'hover:bg-[var(--sidebar-hover)]'
+                  }`}
+                  onMouseEnter={() => setSlashActiveIndex(idx())}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    executeSlashCommand(cmd);
+                  }}
+                >
+                  <span class="w-7 h-7 rounded-[var(--radius-compact)] bg-[var(--surface-subtle)] text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center justify-center shrink-0">
+                    {cmd.badge}
+                  </span>
+                  <div class="min-w-0">
+                    <div class="text-[13px] font-medium text-[var(--text-primary)] leading-tight">
+                      {cmd.label}
+                    </div>
+                    <div class="text-[11px] text-[var(--text-muted)] truncate">{cmd.desc}</div>
                   </div>
-                  <div class="text-[11px] text-[var(--text-muted)] truncate">{cmd.desc}</div>
-                </div>
-              </button>
-            )}
-          </For>
-        </div>
+                </button>
+              )}
+            </For>
+          </div>
+        </Portal>
       </Show>
+
+      <ImagePickerModal
+        open={imagePickerOpen()}
+        title="Sisipkan Gambar"
+        subtitle="Pilih gambar dari pustaka media, unggah file baru, atau tempel tautan gambar."
+        confirmLabel="Sisipkan"
+        onSelect={({ url, alt }) => {
+          editor()?.chain().focus().setImage({ src: url, alt }).run();
+        }}
+        onClose={() => setImagePickerOpen(false)}
+      />
     </div>
   );
 };

@@ -1,8 +1,22 @@
-import { createEffect, createMemo, createSignal } from 'solid-js';
+import { createEffect, createSignal } from 'solid-js';
+import {
+  createPostApi,
+  deletePostApi,
+  fetchPostsApi,
+  updatePostApi,
+} from '../services/cmsClient';
 
 export type PostStatus = 'Draft' | 'Scheduled' | 'Published';
 export type PageStatus = 'Published' | 'Draft';
-export type MemberTier = 'Free' | 'Paid' | 'Complimentary';
+
+export interface PostSeoMeta {
+  metaTitle?: string;
+  metaDescription?: string;
+  focusKeyword?: string;
+  canonicalUrl?: string;
+  noIndex?: boolean;
+  tldr?: string;
+}
 
 export interface PostItem {
   id: string;
@@ -10,13 +24,16 @@ export interface PostItem {
   slug?: string;
   content?: string;
   featuredImage?: string;
+  featuredImageAlt?: string;
   excerpt: string;
   tag: string;
   status: PostStatus;
   author: string;
+  authorId?: string;
   views: number;
   updatedAt: string;
   scheduledAt?: string;
+  seo?: PostSeoMeta;
 }
 
 export interface PageItem {
@@ -35,23 +52,11 @@ export interface TagItem {
   color: string;
 }
 
-export interface MemberItem {
-  id: string;
-  name: string;
-  email: string;
-  tier: MemberTier;
-  openRate: number;
-  createdAt: string;
-}
-
 const STORAGE_KEYS = {
   posts: 'ghostdash_v1_posts',
   pages: 'ghostdash_v1_pages',
   tags: 'ghostdash_v1_tags',
-  members: 'ghostdash_v1_members',
 } as const;
-
-const BASE_HISTORICAL_MEMBERS = 13037;
 
 const DEFAULT_POSTS: PostItem[] = [
   {
@@ -176,41 +181,6 @@ const DEFAULT_TAGS: TagItem[] = [
   },
 ];
 
-const DEFAULT_MEMBERS: MemberItem[] = [
-  {
-    id: 'mem-1',
-    name: 'Nadia Larasati',
-    email: 'nadia@studioaksara.id',
-    tier: 'Paid',
-    openRate: 84,
-    createdAt: '26 Nov 2026',
-  },
-  {
-    id: 'mem-2',
-    name: 'Bagas Prakoso',
-    email: 'bagas.prakoso@mail.id',
-    tier: 'Paid',
-    openRate: 78,
-    createdAt: '25 Nov 2026',
-  },
-  {
-    id: 'mem-3',
-    name: 'Citra Dewi',
-    email: 'citra@mediakreatif.co',
-    tier: 'Complimentary',
-    openRate: 92,
-    createdAt: '23 Nov 2026',
-  },
-  {
-    id: 'mem-4',
-    name: 'Reza Mahendra',
-    email: 'reza.m@kantor.id',
-    tier: 'Free',
-    openRate: 61,
-    createdAt: '21 Nov 2026',
-  },
-];
-
 function loadInitial<T>(key: string, fallback: T[]): T[] {
   try {
     const raw = localStorage.getItem(key);
@@ -236,11 +206,6 @@ export function createDashboardStore() {
   const [tags, setTags] = createSignal<TagItem[]>(
     loadInitial(STORAGE_KEYS.tags, DEFAULT_TAGS),
   );
-  const [members, setMembers] = createSignal<MemberItem[]>(
-    loadInitial(STORAGE_KEYS.members, DEFAULT_MEMBERS),
-  );
-
-  const totalMemberCount = createMemo(() => BASE_HISTORICAL_MEMBERS + members().length);
 
   const persist = <T,>(key: string, value: T) => {
     try {
@@ -253,29 +218,60 @@ export function createDashboardStore() {
   createEffect(() => persist(STORAGE_KEYS.posts, posts()));
   createEffect(() => persist(STORAGE_KEYS.pages, pages()));
   createEffect(() => persist(STORAGE_KEYS.tags, tags()));
-  createEffect(() => persist(STORAGE_KEYS.members, members()));
+
+  const syncPostsFromServer = async () => {
+    try {
+      const remotePosts = await fetchPostsApi();
+      setPosts(remotePosts);
+    } catch {
+      // Keep local fallback when unauthenticated or offline
+    }
+  };
 
   const addPost = (
     input: Omit<PostItem, 'id' | 'views' | 'updatedAt' | 'author'> & { author?: string },
   ) => {
-    const item: PostItem = {
+    const tempId = `post-${Date.now()}`;
+    const optimistic: PostItem = {
       ...input,
-      id: `post-${Date.now()}`,
+      id: tempId,
       author: input.author?.trim() || 'Admin',
-      views: input.status === 'Published' ? 1 : 0,
+      views: 0,
       updatedAt: 'Baru saja',
     };
-    setPosts((prev) => [item, ...prev]);
+    setPosts((prev) => [optimistic, ...prev]);
+
+    void createPostApi({
+      ...input,
+      author: input.author?.trim() || 'Admin',
+    })
+      .then((saved) => {
+        setPosts((prev) => prev.map((p) => (p.id === tempId ? saved : p)));
+      })
+      .catch(() => {
+        // Keep optimistic item if network temporarily fails
+      });
   };
 
   const updatePost = (id: string, patch: Partial<PostItem>) => {
     setPosts((prev) =>
       prev.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: 'Baru saja' } : p)),
     );
+    void updatePostApi(id, patch)
+      .then((saved) => {
+        setPosts((prev) => prev.map((p) => (p.id === id ? saved : p)));
+      })
+      .catch(() => {
+        // Ignore transient sync error
+      });
   };
 
   const deletePost = (id: string) => {
     setPosts((prev) => prev.filter((p) => p.id !== id));
+    void deletePostApi(id).catch(() => {
+      // Re-sync from server if delete was rejected (e.g. RBAC)
+      void syncPostsFromServer();
+    });
   };
 
   const addPage = (input: Omit<PageItem, 'id' | 'updatedAt'>) => {
@@ -304,28 +300,11 @@ export function createDashboardStore() {
     setTags((prev) => prev.filter((t) => t.id !== id));
   };
 
-  const addMember = (input: Omit<MemberItem, 'id' | 'openRate' | 'createdAt'>) => {
-    setMembers((prev) => [
-      {
-        ...input,
-        id: `mem-${Date.now()}`,
-        openRate: 100,
-        createdAt: 'Baru saja',
-      },
-      ...prev,
-    ]);
-  };
-
-  const deleteMember = (id: string) => {
-    setMembers((prev) => prev.filter((m) => m.id !== id));
-  };
-
   return {
     posts,
     pages,
     tags,
-    members,
-    totalMemberCount,
+    syncPostsFromServer,
     addPost,
     updatePost,
     deletePost,
@@ -334,8 +313,6 @@ export function createDashboardStore() {
     deletePage,
     addTag,
     deleteTag,
-    addMember,
-    deleteMember,
   };
 }
 

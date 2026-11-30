@@ -6,6 +6,7 @@ import { Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { secureHeaders } from 'hono/secure-headers';
 import { serve } from '@hono/node-server';
+import { registerCmsRoutes } from './cmsRoutes.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, 'data');
@@ -297,13 +298,21 @@ async function readSafeJson(c) {
   }
 }
 
+const VALID_ROLES = new Set(['Owner', 'Admin', 'Editor', 'Author']);
+
+function normalizeRole(role) {
+  if (VALID_ROLES.has(role)) return role;
+  return 'Author';
+}
+
 function sanitizeUser(user) {
   return {
     id: user.id,
     name: user.name,
     email: user.email,
-    role: user.role,
+    role: normalizeRole(user.role),
     totpEnabled: Boolean(user.totpEnabled),
+    createdAt: typeof user.createdAt === 'number' ? user.createdAt : Date.now(),
   };
 }
 
@@ -423,6 +432,15 @@ const requireCsrf = async (c, next) => {
   await next();
 };
 
+const requireRole = (allowedRoles) => async (c, next) => {
+  const { auth } = c.var;
+  const role = normalizeRole(auth?.user?.role);
+  if (!allowedRoles.includes(role)) {
+    return c.json({ error: 'Anda tidak memiliki izin untuk aksi ini.' }, 403);
+  }
+  await next();
+};
+
 // --- Routes ---
 app.get('/api/health', (c) => c.json({ ok: true }));
 
@@ -471,7 +489,7 @@ app.post('/api/auth/register', requireOrigin, async (c) => {
     id: `usr_${crypto.randomBytes(8).toString('hex')}`,
     name,
     email,
-    role: 'Member',
+    role: 'Author',
     passwordHash,
     totpEnabled: false,
     totpSecret: null,
@@ -715,6 +733,199 @@ app.post('/api/auth/2fa/disable', requireAuth, requireCsrf, async (c) => {
   auth.user.pendingTotpSecret = null;
   saveDb();
   return c.json({ user: sanitizeUser(auth.user) });
+});
+
+// --- Multi-User Management Routes (Owner & Admin) ---
+app.get('/api/users', requireAuth, requireRole(['Owner', 'Admin']), (c) => {
+  const now = Date.now();
+  const users = db.users
+    .slice()
+    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
+    .map((u) => ({
+      ...sanitizeUser(u),
+      activeSessionsCount: db.sessions.filter(
+        (s) =>
+          s.userId === u.id &&
+          s.expiresAt > now &&
+          now - s.lastSeenAt <= SESSION_IDLE_MS,
+      ).length,
+    }));
+  return c.json({ users });
+});
+
+app.post(
+  '/api/users',
+  requireAuth,
+  requireCsrf,
+  requireRole(['Owner', 'Admin']),
+  async (c) => {
+    const { auth } = c.var;
+    const actorRole = normalizeRole(auth.user.role);
+    const parsed = await readSafeJson(c);
+    if (parsed.error) return c.json({ error: parsed.error }, parsed.errorStatus);
+    const body = parsed.data;
+
+    const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
+    const email = validateEmail(body.email);
+    const requestedRole = typeof body.role === 'string' ? body.role : 'Author';
+    const passErr = validatePasswordInput(body.password);
+
+    if (!name || name.length < 2) {
+      return c.json({ error: 'Nama minimal 2 karakter.' }, 400);
+    }
+    if (!email) {
+      return c.json({ error: 'Format email tidak valid.' }, 400);
+    }
+    if (!VALID_ROLES.has(requestedRole)) {
+      return c.json({ error: 'Peran pengguna tidak valid.' }, 400);
+    }
+    if (actorRole !== 'Owner' && requestedRole === 'Owner') {
+      return c.json({ error: 'Hanya Pemilik yang dapat menambahkan Pemilik baru.' }, 403);
+    }
+    if (passErr) {
+      return c.json({ error: passErr }, 400);
+    }
+    if (db.users.some((u) => u.email === email)) {
+      return c.json({ error: 'Email tersebut sudah terdaftar.' }, 409);
+    }
+
+    const passwordHash = await hashPassword(body.password);
+    const newUser = {
+      id: `usr_${crypto.randomBytes(8).toString('hex')}`,
+      name,
+      email,
+      role: requestedRole,
+      passwordHash,
+      totpEnabled: false,
+      totpSecret: null,
+      pendingTotpSecret: null,
+      createdAt: Date.now(),
+    };
+    db.users.push(newUser);
+    saveDb();
+
+    return c.json(
+      { user: { ...sanitizeUser(newUser), activeSessionsCount: 0 } },
+      201,
+    );
+  },
+);
+
+app.patch(
+  '/api/users/:id',
+  requireAuth,
+  requireCsrf,
+  requireRole(['Owner', 'Admin']),
+  async (c) => {
+    const { auth } = c.var;
+    const actorRole = normalizeRole(auth.user.role);
+    const targetId = c.req.param('id');
+    const target = db.users.find((u) => u.id === targetId);
+    if (!target) {
+      return c.json({ error: 'Pengguna tidak ditemukan.' }, 404);
+    }
+
+    const targetRole = normalizeRole(target.role);
+    if (actorRole !== 'Owner' && targetRole === 'Owner') {
+      return c.json({ error: 'Admin tidak dapat mengubah akun Pemilik.' }, 403);
+    }
+
+    const parsed = await readSafeJson(c);
+    if (parsed.error) return c.json({ error: parsed.error }, parsed.errorStatus);
+    const body = parsed.data;
+
+    if (typeof body.name === 'string') {
+      const nextName = body.name.trim().slice(0, 80);
+      if (nextName.length < 2) {
+        return c.json({ error: 'Nama minimal 2 karakter.' }, 400);
+      }
+      target.name = nextName;
+    }
+
+    if (typeof body.role === 'string') {
+      if (!VALID_ROLES.has(body.role)) {
+        return c.json({ error: 'Peran pengguna tidak valid.' }, 400);
+      }
+      if (actorRole !== 'Owner' && body.role === 'Owner') {
+        return c.json({ error: 'Hanya Pemilik yang dapat menetapkan peran Pemilik.' }, 403);
+      }
+      if (targetRole === 'Owner' && body.role !== 'Owner') {
+        const ownerCount = db.users.filter((u) => normalizeRole(u.role) === 'Owner').length;
+        if (ownerCount <= 1) {
+          return c.json(
+            { error: 'Minimal harus ada satu akun Pemilik aktif.' },
+            400,
+          );
+        }
+      }
+      target.role = body.role;
+    }
+
+    if (typeof body.password === 'string' && body.password.length > 0) {
+      const passErr = validatePasswordInput(body.password);
+      if (passErr) {
+        return c.json({ error: passErr }, 400);
+      }
+      target.passwordHash = await hashPassword(body.password);
+    }
+
+    saveDb();
+    const now = Date.now();
+    const activeSessionsCount = db.sessions.filter(
+      (s) =>
+        s.userId === target.id &&
+        s.expiresAt > now &&
+        now - s.lastSeenAt <= SESSION_IDLE_MS,
+    ).length;
+
+    return c.json({
+      user: { ...sanitizeUser(target), activeSessionsCount },
+    });
+  },
+);
+
+app.delete(
+  '/api/users/:id',
+  requireAuth,
+  requireCsrf,
+  requireRole(['Owner', 'Admin']),
+  (c) => {
+    const { auth } = c.var;
+    const actorRole = normalizeRole(auth.user.role);
+    const targetId = c.req.param('id');
+
+    if (targetId === auth.user.id) {
+      return c.json({ error: 'Anda tidak dapat menghapus akun Anda sendiri.' }, 400);
+    }
+
+    const target = db.users.find((u) => u.id === targetId);
+    if (!target) {
+      return c.json({ error: 'Pengguna tidak ditemukan.' }, 404);
+    }
+
+    const targetRole = normalizeRole(target.role);
+    if (actorRole !== 'Owner' && targetRole === 'Owner') {
+      return c.json({ error: 'Admin tidak dapat menghapus akun Pemilik.' }, 403);
+    }
+    if (targetRole === 'Owner') {
+      const ownerCount = db.users.filter((u) => normalizeRole(u.role) === 'Owner').length;
+      if (ownerCount <= 1) {
+        return c.json({ error: 'Minimal harus ada satu akun Pemilik aktif.' }, 400);
+      }
+    }
+
+    db.users = db.users.filter((u) => u.id !== targetId);
+    db.sessions = db.sessions.filter((s) => s.userId !== targetId);
+    saveDb();
+    return c.json({ ok: true });
+  },
+);
+
+registerCmsRoutes(app, {
+  dataDir: DATA_DIR,
+  requireAuth,
+  requireCsrf,
+  normalizeRole,
 });
 
 app.notFound((c) => c.json({ error: 'Endpoint tidak ditemukan.' }, 404));

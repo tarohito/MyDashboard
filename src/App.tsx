@@ -1,4 +1,4 @@
-import { Show, createSignal, onMount } from 'solid-js';
+import { Show, createEffect, createSignal, onMount } from 'solid-js';
 import './App.css';
 import { TopBar } from './components/TopBar';
 import {
@@ -6,18 +6,21 @@ import {
   type NavSectionId,
   type PostsSubId,
 } from './components/Sidebar';
+import { AccountSettingsView, type AccountSubId } from './components/AccountSettingsView';
 import { DashboardContent } from './components/DashboardContent';
 import { GlobalTooltipHost } from './components/GlobalTooltipHost';
 import { MenuIcon } from './components/Icons';
 import { LoginPage } from './components/LoginPage';
 import { SecurityModal } from './components/SecurityModal';
 import { createDashboardStore } from './data/dashboardStore';
+import { syncMediaLibrary } from './data/mediaLibrary';
 import { createThemeController } from './data/themeStore';
 import {
   fetchCurrentSession,
   logoutSession,
   type AuthSessionState,
 } from './services/authClient';
+import { setCmsCsrfToken } from './services/cmsClient';
 
 function App() {
   const store = createDashboardStore();
@@ -30,8 +33,18 @@ function App() {
 
   const [activeNav, setActiveNav] = createSignal<NavSectionId>('dashboard');
   const [activePostsSub, setActivePostsSub] = createSignal<PostsSubId>('all');
+  const [accountTab, setAccountTab] = createSignal<AccountSubId>('info');
   const [newPostTrigger, setNewPostTrigger] = createSignal(0);
   const [mobileMenuOpen, setMobileMenuOpen] = createSignal(false);
+
+  createEffect(() => {
+    const active = session();
+    setCmsCsrfToken(active?.csrfToken ?? '');
+    if (active) {
+      void store.syncPostsFromServer();
+      void syncMediaLibrary();
+    }
+  });
 
   onMount(async () => {
     try {
@@ -50,6 +63,7 @@ function App() {
   });
 
   const handleAuthenticated = (newSession: AuthSessionState) => {
+    setActiveNav('dashboard');
     setSession(newSession);
   };
 
@@ -57,6 +71,7 @@ function App() {
     const current = session();
     setSecurityModalOpen(false);
     setMobileMenuOpen(false);
+    setActiveNav('dashboard');
     setSession(null);
     if (current?.csrfToken) {
       await logoutSession(current.csrfToken).catch(() => {});
@@ -74,6 +89,12 @@ function App() {
   const handleSelectPostsSub = (sub: PostsSubId) => {
     setActiveNav('posts');
     setActivePostsSub(sub);
+    setMobileMenuOpen(false);
+  };
+
+  const handleOpenAccountInfo = (tab: AccountSubId = 'info') => {
+    setAccountTab(tab);
+    setActiveNav('account');
     setMobileMenuOpen(false);
   };
 
@@ -99,14 +120,13 @@ function App() {
         {(activeSession) => (
           <div class="app-shell">
             <TopBar
-              memberCount={store.totalMemberCount()}
               user={activeSession().user}
               theme={theme()}
               onChangeTheme={setTheme}
-              onQuickMembers={() => handleSelectNav('members')}
               onQuickPosts={() => handleSelectPostsSub('scheduled')}
               onNavigateHome={() => handleSelectNav('dashboard')}
-              onOpenSecurity={() => setSecurityModalOpen(true)}
+              onOpenAccountInfo={() => handleOpenAccountInfo('info')}
+              onOpenSecurity={() => handleOpenAccountInfo('security')}
               onLogout={handleLogout}
             />
 
@@ -114,7 +134,8 @@ function App() {
               <Sidebar
                 activeNav={activeNav()}
                 activePostsSub={activePostsSub()}
-                memberCount={store.totalMemberCount()}
+                userRole={activeSession().user.role}
+                minimized={activeNav() === 'account'}
                 mobileOpen={mobileMenuOpen()}
                 onSelectNav={handleSelectNav}
                 onSelectPostsSub={handleSelectPostsSub}
@@ -123,14 +144,40 @@ function App() {
               />
 
               <main class="main-stage">
-                <DashboardContent
-                  store={store}
-                  activeNav={activeNav()}
-                  activePostsSub={activePostsSub()}
-                  newPostTrigger={newPostTrigger()}
-                  onSelectNav={handleSelectNav}
-                  onSelectPostsSub={handleSelectPostsSub}
-                />
+                <Show
+                  when={activeNav() !== 'account'}
+                  fallback={
+                    <AccountSettingsView
+                      user={activeSession().user}
+                      csrfToken={activeSession().csrfToken}
+                      activeTab={accountTab()}
+                      onSelectTab={setAccountTab}
+                      onOpenUsers={() => handleSelectNav('users')}
+                      onOpenSecurityModal={() => setSecurityModalOpen(true)}
+                      onLoggedOut={() => {
+                        setSecurityModalOpen(false);
+                        setActiveNav('dashboard');
+                        setSession(null);
+                      }}
+                    />
+                  }
+                >
+                  <DashboardContent
+                    store={store}
+                    currentUser={activeSession().user}
+                    csrfToken={activeSession().csrfToken}
+                    activeNav={activeNav()}
+                    activePostsSub={activePostsSub()}
+                    newPostTrigger={newPostTrigger()}
+                    onSelectNav={handleSelectNav}
+                    onSelectPostsSub={handleSelectPostsSub}
+                    onCurrentUserUpdated={(updatedUser) =>
+                      setSession((prev) =>
+                        prev ? { ...prev, user: updatedUser } : prev,
+                      )
+                    }
+                  />
+                </Show>
 
                 <button
                   type="button"
