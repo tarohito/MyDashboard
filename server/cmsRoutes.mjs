@@ -323,7 +323,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
 
   // --- MEDIA LIBRARY & REAL FILE UPLOAD ---
   app.get('/api/media', requireAuth, (c) => {
-    return c.json({ assets: cmsDb.media });
+    return c.json({ assets: cmsDb.media.filter((m) => !m.deletedAt) });
   });
 
   app.post('/api/media/upload', requireAuth, requireCsrf, async (c) => {
@@ -412,30 +412,19 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     }
 
     const id = c.req.param('id');
-    const target = cmsDb.media.find((m) => m.id === id);
+    const target = cmsDb.media.find((m) => m.id === id && !m.deletedAt);
     if (!target) {
       return c.json({ error: 'Media tidak ditemukan.' }, 404);
     }
 
-    if (target.storedName && /^[a-zA-Z0-9._-]+$/.test(target.storedName)) {
-      const fullPath = path.join(uploadsDir, target.storedName);
-      if (fs.existsSync(fullPath)) {
-        try {
-          fs.unlinkSync(fullPath);
-        } catch {
-          // ignore unlink failure
-        }
-      }
-    }
-
-    cmsDb.media = cmsDb.media.filter((m) => m.id !== id);
+    target.deletedAt = new Date().toISOString();
     saveCmsDb();
-    return c.json({ ok: true });
+    return c.json({ ok: true, asset: target });
   });
 
   // --- POSTS CRUD + SERVER-SIDE SEO / AI SYNC + RBAC ---
   app.get('/api/posts', requireAuth, (c) => {
-    return c.json({ posts: cmsDb.posts });
+    return c.json({ posts: cmsDb.posts.filter((p) => !p.deletedAt) });
   });
 
   app.post('/api/posts', requireAuth, requireCsrf, async (c) => {
@@ -569,7 +558,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
     const id = c.req.param('id');
-    const existing = cmsDb.posts.find((p) => p.id === id);
+    const existing = cmsDb.posts.find((p) => p.id === id && !p.deletedAt);
     if (!existing) {
       return c.json({ error: 'Postingan tidak ditemukan.' }, 404);
     }
@@ -578,7 +567,136 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       return c.json({ error: 'Penulis hanya dapat menghapus postingan miliknya sendiri.' }, 403);
     }
 
+    existing.deletedAt = new Date().toISOString();
+    saveCmsDb();
+    return c.json({ ok: true, post: existing });
+  });
+
+  // --- TRASH (TEMPAT SAMPAH) ENDPOINTS ---
+  function removePhysicalUpload(asset) {
+    if (asset?.storedName && /^[a-zA-Z0-9._-]+$/.test(asset.storedName)) {
+      const fullPath = path.join(uploadsDir, asset.storedName);
+      if (fs.existsSync(fullPath)) {
+        try {
+          fs.unlinkSync(fullPath);
+        } catch {
+          // ignore unlink failure
+        }
+      }
+    }
+  }
+
+  app.get('/api/trash', requireAuth, (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    const canManageMedia = ['Owner', 'Admin', 'Editor'].includes(role);
+
+    const trashedPosts = cmsDb.posts
+      .filter((p) => {
+        if (!p.deletedAt) return false;
+        if (role === 'Author') {
+          return !p.authorId || p.authorId === auth.user.id;
+        }
+        return true;
+      })
+      .sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)));
+
+    const trashedMedia = canManageMedia
+      ? cmsDb.media
+          .filter((m) => Boolean(m.deletedAt))
+          .sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)))
+      : [];
+
+    return c.json({ posts: trashedPosts, media: trashedMedia });
+  });
+
+  app.post('/api/trash/posts/:id/restore', requireAuth, requireCsrf, (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    const id = c.req.param('id');
+    const existing = cmsDb.posts.find((p) => p.id === id && p.deletedAt);
+    if (!existing) {
+      return c.json({ error: 'Postingan di tempat sampah tidak ditemukan.' }, 404);
+    }
+    if (role === 'Author' && existing.authorId && existing.authorId !== auth.user.id) {
+      return c.json({ error: 'Penulis hanya dapat memulihkan postingan miliknya sendiri.' }, 403);
+    }
+
+    delete existing.deletedAt;
+    saveCmsDb();
+    return c.json({ ok: true, post: existing });
+  });
+
+  app.delete('/api/trash/posts/:id', requireAuth, requireCsrf, (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    const id = c.req.param('id');
+    const existing = cmsDb.posts.find((p) => p.id === id && p.deletedAt);
+    if (!existing) {
+      return c.json({ error: 'Postingan di tempat sampah tidak ditemukan.' }, 404);
+    }
+    if (role === 'Author' && existing.authorId && existing.authorId !== auth.user.id) {
+      return c.json({ error: 'Penulis hanya dapat menghapus permanen postingan miliknya sendiri.' }, 403);
+    }
+
     cmsDb.posts = cmsDb.posts.filter((p) => p.id !== id);
+    saveCmsDb();
+    return c.json({ ok: true });
+  });
+
+  app.post('/api/trash/media/:id/restore', requireAuth, requireCsrf, (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin memulihkan media.' }, 403);
+    }
+
+    const id = c.req.param('id');
+    const target = cmsDb.media.find((m) => m.id === id && m.deletedAt);
+    if (!target) {
+      return c.json({ error: 'Media di tempat sampah tidak ditemukan.' }, 404);
+    }
+
+    delete target.deletedAt;
+    saveCmsDb();
+    return c.json({ ok: true, asset: target });
+  });
+
+  app.delete('/api/trash/media/:id', requireAuth, requireCsrf, (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin menghapus permanen media.' }, 403);
+    }
+
+    const id = c.req.param('id');
+    const target = cmsDb.media.find((m) => m.id === id && m.deletedAt);
+    if (!target) {
+      return c.json({ error: 'Media di tempat sampah tidak ditemukan.' }, 404);
+    }
+
+    removePhysicalUpload(target);
+    cmsDb.media = cmsDb.media.filter((m) => m.id !== id);
+    saveCmsDb();
+    return c.json({ ok: true });
+  });
+
+  app.delete('/api/trash/empty', requireAuth, requireCsrf, (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+
+    if (role === 'Author') {
+      cmsDb.posts = cmsDb.posts.filter(
+        (p) => !(p.deletedAt && (!p.authorId || p.authorId === auth.user.id)),
+      );
+      saveCmsDb();
+      return c.json({ ok: true });
+    }
+
+    const trashedMedia = cmsDb.media.filter((m) => Boolean(m.deletedAt));
+    trashedMedia.forEach(removePhysicalUpload);
+    cmsDb.media = cmsDb.media.filter((m) => !m.deletedAt);
+    cmsDb.posts = cmsDb.posts.filter((p) => !p.deletedAt);
     saveCmsDb();
     return c.json({ ok: true });
   });
@@ -586,7 +704,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
   // --- REAL PUBLIC SEO & AI CRAWLER ENDPOINTS ---
   app.get('/api/posts/:slug/schema.json', (c) => {
     const slug = c.req.param('slug');
-    const post = cmsDb.posts.find((p) => p.slug === slug || p.id === slug);
+    const post = cmsDb.posts.find((p) => !p.deletedAt && (p.slug === slug || p.id === slug));
     if (!post) {
       return c.json({ error: 'Postingan tidak ditemukan.' }, 404);
     }
@@ -598,7 +716,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
 
   app.get('/api/seo/sitemap.xml', (c) => {
     const published = cmsDb.posts.filter(
-      (p) => p.status === 'Published' && !p.seo?.noIndex,
+      (p) => !p.deletedAt && p.status === 'Published' && !p.seo?.noIndex,
     );
     const urls = published
       .map((p) => {
@@ -646,7 +764,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
 
   app.get('/api/seo/llms.txt', (c) => {
     const published = cmsDb.posts.filter(
-      (p) => p.status === 'Published' && !p.seo?.noIndex,
+      (p) => !p.deletedAt && p.status === 'Published' && !p.seo?.noIndex,
     );
     const lines = [
       '# Rolab CMS Publication',

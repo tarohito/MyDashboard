@@ -64,26 +64,26 @@ export const SeoInspectorSection: Component<SeoInspectorSectionProps> = (props) 
     const tldrOk = effectiveSummary().length >= 40;
 
     return [
-      { id: 'title', label: 'Judul SEO optimal (30–60 karakter)', ok: titleOk },
-      { id: 'desc', label: 'Deskripsi meta optimal (110–160 karakter)', ok: descOk },
+      { id: 'title', label: 'Meta Title optimal (30–60 karakter)', ok: titleOk },
+      { id: 'desc', label: 'Meta Description optimal (110–160 karakter)', ok: descOk },
       {
         id: 'kw',
         label: kw
-          ? `Kata kunci "${props.seo.focusKeyword?.trim()}" ada di judul & URL`
-          : 'Tentukan kata kunci utama (Focus Keyword)',
+          ? `Focus Keyword "${props.seo.focusKeyword?.trim()}" ada di Meta Title & Slug`
+          : 'Tentukan Focus Keyword',
         ok: kwInTitleAndSlug,
       },
-      { id: 'headings', label: 'Memiliki subjudul (H2/H3) terstruktur', ok: headingsOk },
+      { id: 'headings', label: 'Memiliki subheading (H2/H3) terstruktur', ok: headingsOk },
       {
         id: 'alt',
         label: props.featuredImage
           ? props.featuredImageAlt.trim().length >= 5
-            ? 'Gambar utama memiliki teks alt'
-            : 'Lengkapi teks alt pada gambar utama'
-          : 'Tambahkan gambar utama beserta teks alt',
+            ? 'Featured Image memiliki Alt Text'
+            : 'Lengkapi Alt Text pada Featured Image'
+          : 'Tambahkan Featured Image beserta Alt Text',
         ok: imageAltOk,
       },
-      { id: 'tldr', label: 'Ringkasan artikel siap dikutip AI Search', ok: tldrOk },
+      { id: 'tldr', label: 'Excerpt / Summary siap dikutip AI Search', ok: tldrOk },
     ];
   });
 
@@ -183,9 +183,9 @@ export const SeoInspectorSection: Component<SeoInspectorSectionProps> = (props) 
           <div class="space-y-1.5">
             <div class="flex items-center gap-1.5">
               <label class="text-[12.5px] font-medium text-[var(--text-secondary)]">
-                Kata kunci utama
+                Focus Keyword
               </label>
-              <InfoTooltip text="Frasa utama yang ditargetkan agar artikel muncul di Google, Bing, dan hasil pencarian AI." />
+              <InfoTooltip text="Frasa utama yang ditargetkan agar artikel muncul di Google, Bing, dan hasil AI Search." />
             </div>
             <input
               type="text"
@@ -200,7 +200,7 @@ export const SeoInspectorSection: Component<SeoInspectorSectionProps> = (props) 
           <div class="space-y-1.5">
             <div class="flex items-center justify-between gap-2">
               <label class="text-[12.5px] font-medium text-[var(--text-secondary)]">
-                Judul SEO
+                Meta Title
               </label>
               <span
                 class={`text-[11px] font-medium tabular-nums ${
@@ -227,7 +227,7 @@ export const SeoInspectorSection: Component<SeoInspectorSectionProps> = (props) 
           <div class="space-y-1.5">
             <div class="flex items-center justify-between gap-2">
               <label class="text-[12.5px] font-medium text-[var(--text-secondary)]">
-                Deskripsi meta
+                Meta Description
               </label>
               <span
                 class={`text-[11px] font-medium tabular-nums ${
@@ -256,7 +256,7 @@ export const SeoInspectorSection: Component<SeoInspectorSectionProps> = (props) 
           {/* Real-time SEO & AI Checklist */}
           <div class="p-3.5 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] space-y-2">
             <div class="text-[11.5px] font-semibold text-[var(--text-secondary)]">
-              Checklist SEO &amp; AI
+              SEO &amp; AI Checklist
             </div>
             <ul class="space-y-1.5">
               <For each={checks()}>
@@ -300,7 +300,7 @@ export const SeoInspectorSection: Component<SeoInspectorSectionProps> = (props) 
             >
               {showAdvanced()
                 ? 'Sembunyikan pengaturan lanjutan'
-                : 'Pengaturan indeks, canonical & schema'}
+                : 'Canonical, Indexing & Schema'}
             </button>
 
             <Show when={showAdvanced()}>
@@ -320,7 +320,7 @@ export const SeoInspectorSection: Component<SeoInspectorSectionProps> = (props) 
 
                 <label class="flex items-center justify-between gap-3 p-3 rounded-[var(--radius-control)] bg-[var(--surface-subtle)] cursor-pointer">
                   <span class="text-[12.5px] font-medium text-[var(--text-primary)]">
-                    Izinkan mesin pencari mengindeks
+                    Izinkan Indexing (index, follow)
                   </span>
                   <input
                     type="checkbox"
@@ -335,7 +335,7 @@ export const SeoInspectorSection: Component<SeoInspectorSectionProps> = (props) 
                   class="subview-back-btn w-full"
                   onClick={handleCopySchema}
                 >
-                  {copiedSchema() ? 'Schema JSON-LD disalin!' : 'Salin Schema JSON-LD (BlogPosting)'}
+                  {copiedSchema() ? 'JSON-LD Schema disalin!' : 'Salin JSON-LD Schema (BlogPosting)'}
                 </button>
               </div>
             </Show>

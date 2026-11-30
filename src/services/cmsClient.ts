@@ -106,3 +106,68 @@ export async function deletePostApi(id: string): Promise<void> {
   });
   await parseJsonOrThrow<{ ok: boolean }>(res);
 }
+
+// --- Trash (Tempat Sampah) API ---
+export interface TrashPayload {
+  posts: (PostItem & { deletedAt?: string })[];
+  media: (MediaAsset & { deletedAt?: string })[];
+}
+
+export async function fetchTrashApi(): Promise<TrashPayload> {
+  const res = await fetch('/api/trash', {
+    method: 'GET',
+    credentials: 'include',
+  });
+  const data = await parseJsonOrThrow<TrashPayload>(res);
+  return {
+    posts: Array.isArray(data.posts) ? data.posts : [],
+    media: Array.isArray(data.media) ? data.media : [],
+  };
+}
+
+export async function restorePostApi(id: string): Promise<PostItem> {
+  const res = await fetch(`/api/trash/posts/${encodeURIComponent(id)}/restore`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: activeCsrfToken ? { 'x-csrf-token': activeCsrfToken } : undefined,
+  });
+  const data = await parseJsonOrThrow<{ ok: boolean; post: PostItem }>(res);
+  return data.post;
+}
+
+export async function permanentDeletePostApi(id: string): Promise<void> {
+  const res = await fetch(`/api/trash/posts/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    credentials: 'include',
+    headers: activeCsrfToken ? { 'x-csrf-token': activeCsrfToken } : undefined,
+  });
+  await parseJsonOrThrow<{ ok: boolean }>(res);
+}
+
+export async function restoreMediaApi(id: string): Promise<MediaAsset> {
+  const res = await fetch(`/api/trash/media/${encodeURIComponent(id)}/restore`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: activeCsrfToken ? { 'x-csrf-token': activeCsrfToken } : undefined,
+  });
+  const data = await parseJsonOrThrow<{ ok: boolean; asset: MediaAsset }>(res);
+  return data.asset;
+}
+
+export async function permanentDeleteMediaApi(id: string): Promise<void> {
+  const res = await fetch(`/api/trash/media/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    credentials: 'include',
+    headers: activeCsrfToken ? { 'x-csrf-token': activeCsrfToken } : undefined,
+  });
+  await parseJsonOrThrow<{ ok: boolean }>(res);
+}
+
+export async function emptyTrashApi(): Promise<void> {
+  const res = await fetch('/api/trash/empty', {
+    method: 'DELETE',
+    credentials: 'include',
+    headers: activeCsrfToken ? { 'x-csrf-token': activeCsrfToken } : undefined,
+  });
+  await parseJsonOrThrow<{ ok: boolean }>(res);
+}

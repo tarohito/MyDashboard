@@ -228,9 +228,9 @@ export function createDashboardStore() {
     }
   };
 
-  const addPost = (
+  const addPost = async (
     input: Omit<PostItem, 'id' | 'views' | 'updatedAt' | 'author'> & { author?: string },
-  ) => {
+  ): Promise<PostItem> => {
     const tempId = `post-${Date.now()}`;
     const optimistic: PostItem = {
       ...input,
@@ -241,29 +241,32 @@ export function createDashboardStore() {
     };
     setPosts((prev) => [optimistic, ...prev]);
 
-    void createPostApi({
-      ...input,
-      author: input.author?.trim() || 'Admin',
-    })
-      .then((saved) => {
-        setPosts((prev) => prev.map((p) => (p.id === tempId ? saved : p)));
-      })
-      .catch(() => {
-        // Keep optimistic item if network temporarily fails
+    try {
+      const saved = await createPostApi({
+        ...input,
+        author: input.author?.trim() || 'Admin',
       });
+      setPosts((prev) => prev.map((p) => (p.id === tempId ? saved : p)));
+      return saved;
+    } catch {
+      return optimistic;
+    }
   };
 
-  const updatePost = (id: string, patch: Partial<PostItem>) => {
+  const updatePost = async (
+    id: string,
+    patch: Partial<PostItem>,
+  ): Promise<PostItem | null> => {
     setPosts((prev) =>
       prev.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: 'Baru saja' } : p)),
     );
-    void updatePostApi(id, patch)
-      .then((saved) => {
-        setPosts((prev) => prev.map((p) => (p.id === id ? saved : p)));
-      })
-      .catch(() => {
-        // Ignore transient sync error
-      });
+    try {
+      const saved = await updatePostApi(id, patch);
+      setPosts((prev) => prev.map((p) => (p.id === id ? saved : p)));
+      return saved;
+    } catch {
+      return null;
+    }
   };
 
   const deletePost = (id: string) => {

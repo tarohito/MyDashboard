@@ -78,30 +78,47 @@ function App() {
     }
   };
 
-  const handleSelectNav = (nav: NavSectionId) => {
-    setActiveNav(nav);
-    if (nav === 'posts') {
-      setActivePostsSub('all');
+  let beforeLeaveGuard: ((proceed: () => void) => boolean) | null = null;
+
+  const guardNavigation = (proceed: () => void) => {
+    if (beforeLeaveGuard && beforeLeaveGuard(proceed)) {
+      return;
     }
-    setMobileMenuOpen(false);
+    proceed();
+  };
+
+  const handleSelectNav = (nav: NavSectionId) => {
+    guardNavigation(() => {
+      setActiveNav(nav);
+      if (nav === 'posts') {
+        setActivePostsSub('all');
+      }
+      setMobileMenuOpen(false);
+    });
   };
 
   const handleSelectPostsSub = (sub: PostsSubId) => {
-    setActiveNav('posts');
-    setActivePostsSub(sub);
-    setMobileMenuOpen(false);
+    guardNavigation(() => {
+      setActiveNav('posts');
+      setActivePostsSub(sub);
+      setMobileMenuOpen(false);
+    });
   };
 
   const handleOpenAccountInfo = (tab: AccountSubId = 'info') => {
-    setAccountTab(tab);
-    setActiveNav('account');
-    setMobileMenuOpen(false);
+    guardNavigation(() => {
+      setAccountTab(tab);
+      setActiveNav('account');
+      setMobileMenuOpen(false);
+    });
   };
 
   const handleNewPostFromSidebar = () => {
-    setActiveNav('posts');
-    setMobileMenuOpen(false);
-    setNewPostTrigger((n) => n + 1);
+    guardNavigation(() => {
+      setActiveNav('posts');
+      setMobileMenuOpen(false);
+      setNewPostTrigger((n) => n + 1);
+    });
   };
 
   return (
@@ -171,6 +188,9 @@ function App() {
                     newPostTrigger={newPostTrigger()}
                     onSelectNav={handleSelectNav}
                     onSelectPostsSub={handleSelectPostsSub}
+                    onRegisterLeaveGuard={(fn) => {
+                      beforeLeaveGuard = fn;
+                    }}
                     onCurrentUserUpdated={(updatedUser) =>
                       setSession((prev) =>
                         prev ? { ...prev, user: updatedUser } : prev,

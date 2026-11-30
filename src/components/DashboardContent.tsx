@@ -37,9 +37,11 @@ import {
 import { ActionMenu } from './ActionMenu';
 import { ConfirmModal } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
+import { GalleryView } from './GalleryView';
 import { PostEditor, type PostEditorPayload } from './PostEditor';
 import { SelectDropdown } from './SelectDropdown';
 import type { NavSectionId, PostsSubId } from './Sidebar';
+import { TrashView } from './TrashView';
 import { UsersView } from './UsersView';
 import {
   canManageAllPosts,
@@ -59,6 +61,7 @@ interface DashboardContentProps {
   newPostTrigger: number;
   onSelectNav: (nav: NavSectionId) => void;
   onSelectPostsSub: (sub: PostsSubId) => void;
+  onRegisterLeaveGuard?: (fn: ((proceed: () => void) => boolean) | null) => void;
   onCurrentUserUpdated: (user: AuthUser) => void;
 }
 
@@ -68,7 +71,9 @@ const NAV_TITLES: Record<NavSectionId, string> = {
   posts: 'Postingan',
   pages: 'Halaman',
   tags: 'Kategori',
+  gallery: 'Galeri',
   users: 'Pengguna',
+  trash: 'Tempat Sampah',
   account: 'Informasi Akun',
 };
 
@@ -78,7 +83,9 @@ const NAV_SUBTITLES: Record<NavSectionId, string> = {
   posts: 'Kelola draf, jadwal terbit, dan seluruh artikel yang sudah diterbitkan.',
   pages: 'Kelola halaman statis seperti Tentang dan Kebijakan.',
   tags: 'Organisasi topik konten dan pengelompokan artikel publikasi.',
+  gallery: 'Kelola seluruh gambar dan aset media yang digunakan pada publikasi Anda.',
   users: 'Kelola akun tim, peran akses (Pemilik, Admin, Editor, Penulis), dan sesi aktif.',
+  trash: 'Pulihkan postingan atau gambar yang terhapus, atau hapus secara permanen.',
   account: 'Kelola informasi pribadi, keamanan, dan preferensi akun Anda.',
 };
 
@@ -221,12 +228,30 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     post.authorId === props.currentUser.id ||
     post.author === props.currentUser.name;
 
-  const handleSavePostEditor = (payload: PostEditorPayload) => {
-    const current = editingPost();
-    if (current) {
-      props.store.updatePost(current.id, payload);
+  const handleAutosavePostEditor = async (
+    payload: PostEditorPayload,
+    existingId: string | null,
+  ): Promise<string | null> => {
+    const targetId = existingId || editingPost()?.id || null;
+    if (targetId) {
+      await props.store.updatePost(targetId, payload);
+      return targetId;
+    }
+    const saved = await props.store.addPost({
+      ...payload,
+      status: 'Draft',
+      authorId: props.currentUser.id,
+    });
+    setEditingPost(saved);
+    return saved.id;
+  };
+
+  const handleSavePostEditor = (payload: PostEditorPayload, existingId?: string | null) => {
+    const targetId = existingId || editingPost()?.id || null;
+    if (targetId) {
+      void props.store.updatePost(targetId, payload);
     } else {
-      props.store.addPost({
+      void props.store.addPost({
         ...payload,
         authorId: props.currentUser.id,
       });
@@ -350,6 +375,8 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           }
           defaultAuthor={props.currentUser.name}
           tags={props.store.tags()}
+          onAutosave={handleAutosavePostEditor}
+          onRegisterLeaveGuard={props.onRegisterLeaveGuard}
           onSave={handleSavePostEditor}
           onCancel={() => {
             setPostEditorOpen(false);
@@ -1256,6 +1283,16 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               onCurrentUserUpdated={props.onCurrentUserUpdated}
             />
           </Show>
+        </Match>
+
+        {/* 7. GALERI */}
+        <Match when={props.activeNav === 'gallery'}>
+          <GalleryView userRole={props.currentUser.role} />
+        </Match>
+
+        {/* 8. TEMPAT SAMPAH */}
+        <Match when={props.activeNav === 'trash'}>
+          <TrashView onPostRestored={() => void props.store.syncPostsFromServer()} />
         </Match>
       </Switch>
 

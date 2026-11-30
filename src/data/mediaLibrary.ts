@@ -1,5 +1,9 @@
 import { createSignal } from 'solid-js';
-import { fetchMediaAssetsApi, uploadMediaFileApi } from '../services/cmsClient';
+import {
+  deleteMediaAssetApi,
+  fetchMediaAssetsApi,
+  uploadMediaFileApi,
+} from '../services/cmsClient';
 
 export type MediaFileType = 'JPEG' | 'PNG' | 'WEBP' | 'SVG';
 
@@ -11,6 +15,7 @@ export interface MediaAsset {
   type: MediaFileType;
   sizeLabel?: string;
   addedAt: number;
+  deletedAt?: string;
 }
 
 const [mediaAssets, setMediaAssets] = createSignal<MediaAsset[]>([]);
@@ -58,6 +63,18 @@ export async function uploadMediaFile(file: File): Promise<MediaAsset | null> {
     return null;
   } finally {
     setMediaUploading(false);
+  }
+}
+
+export async function deleteMediaAsset(id: string): Promise<boolean> {
+  setMediaError(null);
+  try {
+    await deleteMediaAssetApi(id);
+    setMediaAssets((prev) => prev.filter((a) => a.id !== id));
+    return true;
+  } catch (err) {
+    setMediaError(err instanceof Error ? err.message : 'Gagal menghapus gambar.');
+    return false;
   }
 }
 

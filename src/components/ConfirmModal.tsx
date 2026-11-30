@@ -62,7 +62,7 @@ export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
 
           <p class="text-[13.5px] leading-relaxed text-[var(--text-secondary)] mb-5">
             Apakah Anda yakin ingin menghapus{' '}
-            <mark class="px-1.5 py-0.5 rounded-[6px] bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 font-semibold break-words">
+            <mark class="px-1.5 py-0.5 rounded-[var(--radius-badge)] bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 font-semibold break-words">
               {props.itemName}
             </mark>
             ? Data yang dihapus tidak dapat dikembalikan.
@@ -79,7 +79,7 @@ export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
             </button>
             <button
               type="button"
-              class="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-[var(--radius-control)] border border-transparent bg-red-600 hover:bg-red-700 text-white text-[13px] font-semibold leading-none cursor-pointer shadow-xs transition-colors active:translate-y-[1px] disabled:opacity-55 disabled:pointer-events-none"
+              class="btn-danger"
               disabled={props.busy}
               onClick={() => void props.onConfirm()}
             >

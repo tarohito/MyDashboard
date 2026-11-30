@@ -1,4 +1,13 @@
-import { For, Show, createMemo, createSignal, type Component } from 'solid-js';
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  type Component,
+} from 'solid-js';
+import { Portal } from 'solid-js/web';
 import type {
   PostItem,
   PostSeoMeta,
@@ -6,7 +15,7 @@ import type {
   TagItem,
 } from '../data/dashboardStore';
 import { uploadMediaFile } from '../data/mediaLibrary';
-import { ChevronDownIcon, DockPanelIcon, EditIcon } from './Icons';
+import { ChevronDownIcon, CloseIcon, DockPanelIcon, EditIcon } from './Icons';
 import { ImagePickerModal } from './ImagePickerModal';
 import { InfoTooltip } from './InfoTooltip';
 import { ScheduleCalendarPicker } from './ScheduleCalendarPicker';
@@ -33,7 +42,12 @@ interface PostEditorProps {
   defaultStatus?: PostStatus;
   defaultAuthor?: string;
   tags: TagItem[];
-  onSave: (payload: PostEditorPayload) => void;
+  onAutosave?: (
+    payload: PostEditorPayload,
+    existingId: string | null,
+  ) => Promise<string | null>;
+  onRegisterLeaveGuard?: (fn: ((proceed: () => void) => boolean) | null) => void;
+  onSave: (payload: PostEditorPayload, existingId?: string | null) => void;
   onCancel: () => void;
 }
 
@@ -104,7 +118,186 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
   const [showAdvancedSidebar, setShowAdvancedSidebar] = createSignal(false);
   const [imagePickerOpen, setImagePickerOpen] = createSignal(false);
 
+  // Autosave & Unsaved Changes Guard state
+  const [savedPostId, setSavedPostId] = createSignal<string | null>(initial?.id ?? null);
+  const [saveState, setSaveState] = createSignal<'idle' | 'unsaved' | 'saving' | 'saved'>('idle');
+  const [lastSavedTime, setLastSavedTime] = createSignal('');
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = createSignal(false);
+
   let tiptapControls: { focusHeading: (pos: number) => void } | undefined;
+  let autosaveTimer: number | undefined;
+  let pendingExitAction: (() => void) | null = null;
+
+  const backupKey = () => `rolab_cms_draft_backup_${savedPostId() ?? 'new'}`;
+
+  const formatClock = (d = new Date()) =>
+    `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+  const buildPayload = (): PostEditorPayload => {
+    const finalTitle = title().trim() || 'Tanpa Judul';
+    const finalExcerpt =
+      excerpt().trim() ||
+      contentPlainText().trim().slice(0, 140) ||
+      'Ringkasan singkat konten publikasi.';
+    return {
+      title: finalTitle,
+      slug: slug().trim() || slugify(finalTitle) || `post-${Date.now()}`,
+      content: content(),
+      featuredImage: featuredImage(),
+      featuredImageAlt: featuredImageAlt().trim() || undefined,
+      excerpt: finalExcerpt,
+      tag: tag(),
+      status: status(),
+      author: author(),
+      scheduledAt: status() === 'Scheduled' ? scheduledAt().trim() : undefined,
+      seo: {
+        ...seo(),
+        tldr: excerpt().trim() || finalExcerpt,
+      },
+    };
+  };
+
+  const draftFingerprint = createMemo(() =>
+    JSON.stringify({
+      title: title(),
+      slug: slug(),
+      content: content(),
+      featuredImage: featuredImage() ?? '',
+      featuredImageAlt: featuredImageAlt(),
+      excerpt: excerpt(),
+      tag: tag(),
+      status: status(),
+      author: author(),
+      scheduledAt: scheduledAt(),
+      seo: seo(),
+    }),
+  );
+
+  const [lastSavedFingerprint, setLastSavedFingerprint] = createSignal(draftFingerprint());
+
+  const hasUnsavedChanges = createMemo(() => draftFingerprint() !== lastSavedFingerprint());
+
+  const hasMeaningfulContent = createMemo(
+    () =>
+      title().trim().length > 0 ||
+      contentPlainText().trim().length > 0 ||
+      excerpt().trim().length > 0 ||
+      Boolean(featuredImage()),
+  );
+
+  const runAutosaveNow = async (forceSave = false) => {
+    if (!hasMeaningfulContent()) return;
+
+    const currentFp = draftFingerprint();
+    const payload = buildPayload();
+
+    try {
+      localStorage.setItem(backupKey(), JSON.stringify({ ...payload, savedAt: Date.now() }));
+    } catch {
+      // ignore localStorage quota issues
+    }
+
+    // Only auto-sync Drafts silently; Published/Scheduled require explicit Save or Ctrl+S
+    if (!forceSave && status() !== 'Draft') {
+      setSaveState('unsaved');
+      return;
+    }
+
+    setSaveState('saving');
+    try {
+      if (props.onAutosave) {
+        const returnedId = await props.onAutosave(payload, savedPostId());
+        if (returnedId) setSavedPostId(returnedId);
+      }
+      setLastSavedFingerprint(currentFp);
+      setLastSavedTime(formatClock());
+      setSaveState('saved');
+    } catch {
+      setSaveState('unsaved');
+    }
+  };
+
+  // Mark unsaved immediately when content changes
+  createEffect(() => {
+    const fp = draftFingerprint();
+    if (fp === lastSavedFingerprint()) return;
+    if (!hasMeaningfulContent()) return;
+    setSaveState('unsaved');
+  });
+
+  // Periodic autosave every 5 minutes when there are unsaved changes
+  createEffect(() => {
+    autosaveTimer = window.setInterval(() => {
+      if (hasUnsavedChanges() && hasMeaningfulContent()) {
+        void runAutosaveNow(false);
+      }
+    }, 5 * 60 * 1000);
+
+    onCleanup(() => {
+      if (autosaveTimer) {
+        window.clearInterval(autosaveTimer);
+        autosaveTimer = undefined;
+      }
+    });
+  });
+
+  // Ctrl+S / Cmd+S quick save shortcut + Escape for leave modal
+  createEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void runAutosaveNow(true);
+      } else if (e.key === 'Escape' && leaveConfirmOpen()) {
+        setLeaveConfirmOpen(false);
+        pendingExitAction = null;
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    onCleanup(() => window.removeEventListener('keydown', handleKeyDown));
+  });
+
+  // Browser tab close / refresh protection when unsaved changes exist
+  createEffect(() => {
+    if (!hasUnsavedChanges() && saveState() !== 'saving') return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    onCleanup(() => window.removeEventListener('beforeunload', handleBeforeUnload));
+  });
+
+  const clearLocalBackup = () => {
+    try {
+      localStorage.removeItem(backupKey());
+      localStorage.removeItem('rolab_cms_draft_backup_new');
+    } catch {
+      // ignore
+    }
+  };
+
+  const interceptExit = (proceed: () => void): boolean => {
+    if (hasUnsavedChanges() && hasMeaningfulContent()) {
+      pendingExitAction = proceed;
+      setLeaveConfirmOpen(true);
+      return true;
+    }
+    clearLocalBackup();
+    return false;
+  };
+
+  // Register navigation guard for Sidebar & TopBar links while editor is open
+  createEffect(() => {
+    props.onRegisterLeaveGuard?.(interceptExit);
+    onCleanup(() => {
+      props.onRegisterLeaveGuard?.(null);
+    });
+  });
+
+  const handleRequestExit = () => {
+    if (interceptExit(props.onCancel)) return;
+    props.onCancel();
+  };
 
   const tagOptions = createMemo(() =>
     props.tags.map((t) => ({ value: t.name, label: t.name, tone: 'neutral' as const })),
@@ -147,27 +340,14 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
 
   const handleSubmit = (e?: Event) => {
     e?.preventDefault();
-    const finalTitle = title().trim() || 'Tanpa Judul';
-    const finalExcerpt =
-      excerpt().trim() ||
-      contentPlainText().trim().slice(0, 140) ||
-      'Ringkasan singkat konten publikasi.';
-    props.onSave({
-      title: finalTitle,
-      slug: slug().trim() || slugify(finalTitle) || `post-${Date.now()}`,
-      content: content(),
-      featuredImage: featuredImage(),
-      featuredImageAlt: featuredImageAlt().trim() || undefined,
-      excerpt: finalExcerpt,
-      tag: tag(),
-      status: status(),
-      author: author(),
-      scheduledAt: status() === 'Scheduled' ? scheduledAt().trim() : undefined,
-      seo: {
-        ...seo(),
-        tldr: excerpt().trim() || finalExcerpt,
-      },
-    });
+    if (autosaveTimer) {
+      window.clearInterval(autosaveTimer);
+      autosaveTimer = undefined;
+    }
+    const payload = buildPayload();
+    setLastSavedFingerprint(draftFingerprint());
+    clearLocalBackup();
+    props.onSave(payload, savedPostId());
   };
 
   const saveLabel = () => {
@@ -187,7 +367,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
             class="w-9 h-9 aspect-square shrink-0 rounded-[var(--radius-control)] text-[var(--text-secondary)] inline-flex items-center justify-center cursor-pointer transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] active:translate-y-[1px]"
             aria-label="Kembali ke daftar postingan"
             data-tooltip="Kembali ke daftar postingan"
-            onClick={props.onCancel}
+            onClick={handleRequestExit}
           >
             <svg
               width="18"
@@ -208,7 +388,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
             <button
               type="button"
               class="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
-              onClick={props.onCancel}
+              onClick={handleRequestExit}
             >
               Postingan
             </button>
@@ -219,7 +399,31 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
           </nav>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center gap-2.5 shrink-0">
+          <Show when={saveState() !== 'idle'}>
+            <span
+              class="hidden sm:inline-flex items-center gap-1.5 text-[12px] text-[var(--text-muted)] tabular-nums select-none"
+              aria-live="polite"
+            >
+              <span
+                class={`w-1.5 h-1.5 rounded-full ${
+                  saveState() === 'saving'
+                    ? 'bg-[var(--brand-primary)] animate-pulse'
+                    : saveState() === 'saved'
+                      ? 'bg-emerald-500'
+                      : 'bg-amber-500'
+                }`}
+              />
+              <span>
+                {saveState() === 'saving'
+                  ? 'Menyimpan...'
+                  : saveState() === 'saved'
+                    ? `Tersimpan · ${lastSavedTime()}`
+                    : 'Belum disimpan'}
+              </span>
+            </span>
+          </Show>
+
           <button type="button" class="btn-primary" onClick={handleSubmit}>
             <svg
               width="15"
@@ -371,7 +575,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                     <input
                       type="text"
                       class="domain-input"
-                      placeholder="Teks alt gambar sampul (penting untuk SEO Google, Bing & aksesibilitas)"
+                      placeholder="Alt Text gambar utama (penting untuk SEO Google, Bing & aksesibilitas)"
                       value={featuredImageAlt()}
                       onInput={(e) => setFeaturedImageAlt(e.currentTarget.value)}
                     />
@@ -488,12 +692,12 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               </div>
             </div>
 
-            {/* Section 2: Tautan (URL) */}
+            {/* Section 2: URL Slug */}
             <div class="p-5 border-b border-[var(--border-subtle)] space-y-3.5">
-              <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">Tautan (URL)</h2>
+              <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">URL Slug</h2>
 
               <label class="form-field">
-                <span>Alamat URL</span>
+                <span>Slug</span>
                 <input
                   type="text"
                   class="domain-input font-mono text-[12.5px]"
@@ -636,6 +840,112 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
         }}
         onClose={() => setImagePickerOpen(false)}
       />
+
+      {/* Unsaved Changes Confirmation Modal */}
+      <Show when={leaveConfirmOpen()}>
+        <Portal>
+          <div
+            class="modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="leave-editor-modal-title"
+            onClick={() => {
+              setLeaveConfirmOpen(false);
+              pendingExitAction = null;
+            }}
+          >
+            <div
+              class="modal-card !max-w-[496px]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div class="modal-header">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="w-9 h-9 rounded-[var(--radius-control)] bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 inline-flex items-center justify-center shrink-0">
+                    <svg
+                      width="17"
+                      height="17"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                      <line x1="12" y1="9" x2="12" y2="13" />
+                      <line x1="12" y1="17" x2="12.01" y2="17" />
+                    </svg>
+                  </span>
+                  <h2 id="leave-editor-modal-title" class="modal-title truncate">
+                    Perubahan belum disimpan
+                  </h2>
+                </div>
+
+                <button
+                  type="button"
+                  class="modal-close"
+                  aria-label="Tutup dialog"
+                  onClick={() => {
+                    setLeaveConfirmOpen(false);
+                    pendingExitAction = null;
+                  }}
+                >
+                  <CloseIcon size={17} />
+                </button>
+              </div>
+
+              <p class="text-[13.5px] leading-relaxed text-[var(--text-secondary)] mb-6">
+                Anda masih memiliki perubahan yang belum disimpan pada artikel ini. Simpan terlebih dahulu agar tulisan tidak hilang, atau keluar tanpa menyimpan.
+              </p>
+
+              <div class="modal-actions">
+                <button
+                  type="button"
+                  class="subview-back-btn"
+                  onClick={() => {
+                    setLeaveConfirmOpen(false);
+                    pendingExitAction = null;
+                  }}
+                >
+                  Tetap menulis
+                </button>
+                <button
+                  type="button"
+                  class="btn-danger-soft"
+                  onClick={() => {
+                    const proceed = pendingExitAction ?? props.onCancel;
+                    pendingExitAction = null;
+                    setLeaveConfirmOpen(false);
+                    setLastSavedFingerprint(draftFingerprint());
+                    clearLocalBackup();
+                    proceed();
+                  }}
+                >
+                  Buang
+                </button>
+                <button
+                  type="button"
+                  class="btn-primary"
+                  onClick={async () => {
+                    const proceed = pendingExitAction;
+                    pendingExitAction = null;
+                    setLeaveConfirmOpen(false);
+                    if (proceed && proceed !== props.onCancel) {
+                      await runAutosaveNow(true);
+                      clearLocalBackup();
+                      proceed();
+                    } else {
+                      handleSubmit();
+                    }
+                  }}
+                >
+                  Simpan &amp; keluar
+                </button>
+              </div>
+            </div>
+          </div>
+        </Portal>
+      </Show>
     </div>
   );
 };

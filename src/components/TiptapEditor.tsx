@@ -2,6 +2,7 @@ import { computePosition, flip, offset, shift, size } from '@floating-ui/dom';
 import { Editor } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
+import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import TextAlign from '@tiptap/extension-text-align';
 import StarterKit from '@tiptap/starter-kit';
 import {
@@ -14,6 +15,7 @@ import {
   type Component,
 } from 'solid-js';
 import { Portal } from 'solid-js/web';
+import { CheckIcon, ChevronDownIcon, TrashIcon } from './Icons';
 import { ImagePickerModal } from './ImagePickerModal';
 
 export interface OutlineHeading {
@@ -88,6 +90,14 @@ const SLASH_COMMANDS: SlashCommandItem[] = [
     run: (ed) => ed.chain().focus().toggleCodeBlock().run(),
   },
   {
+    id: 'table',
+    label: 'Tabel',
+    desc: 'Sisipkan tabel 3×3 dengan header',
+    badge: '▦',
+    run: (ed) =>
+      ed.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+  },
+  {
     id: 'hr',
     label: 'Garis Pemisah',
     desc: 'Pembatas antar bagian',
@@ -100,6 +110,10 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
   let mountRef: HTMLDivElement | undefined;
   let toolbarRef: HTMLDivElement | undefined;
   let slashMenuRef: HTMLDivElement | undefined;
+  let headingTriggerRef: HTMLButtonElement | undefined;
+  let headingMenuRef: HTMLDivElement | undefined;
+  let tableTriggerRef: HTMLButtonElement | undefined;
+  let tableMenuRef: HTMLDivElement | undefined;
 
   const [editor, setEditor] = createSignal<Editor | null>(null);
   const [tick, setTick] = createSignal(0);
@@ -110,6 +124,19 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
     top: 0,
   });
   const [slashActiveIndex, setSlashActiveIndex] = createSignal(0);
+  const [headingMenuOpen, setHeadingMenuOpen] = createSignal(false);
+  const [headingCoords, setHeadingCoords] = createSignal<{ left: number; top: number }>({
+    left: 0,
+    top: 0,
+  });
+  const [tableMenuOpen, setTableMenuOpen] = createSignal(false);
+  const [tableCoords, setTableCoords] = createSignal<{ left: number; top: number }>({
+    left: 0,
+    top: 0,
+  });
+  const [tableHoverRows, setTableHoverRows] = createSignal(0);
+  const [tableHoverCols, setTableHoverCols] = createSignal(0);
+  const [tableWithHeader, setTableWithHeader] = createSignal(true);
   const [linkPopoverOpen, setLinkPopoverOpen] = createSignal(false);
   const [linkUrl, setLinkUrl] = createSignal('');
   const [imagePickerOpen, setImagePickerOpen] = createSignal(false);
@@ -301,6 +328,12 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
           inline: false,
           allowBase64: true,
         }),
+        Table.configure({
+          resizable: true,
+        }),
+        TableRow,
+        TableHeader,
+        TableCell,
       ],
       editorProps: {
         attributes: {
@@ -425,6 +458,101 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
     }
   };
 
+  const activeHeadingKey = (): 'p' | 'h1' | 'h2' | 'h3' => {
+    if (isBlockActive('heading', { level: 1 })) return 'h1';
+    if (isBlockActive('heading', { level: 2 })) return 'h2';
+    if (isBlockActive('heading', { level: 3 })) return 'h3';
+    return 'p';
+  };
+
+  const activeHeadingLabel = () => {
+    const key = activeHeadingKey();
+    if (key === 'h1') return 'Heading 1';
+    if (key === 'h2') return 'Heading 2';
+    if (key === 'h3') return 'Heading 3';
+    return 'Teks biasa';
+  };
+
+  const updateHeadingMenuPosition = () => {
+    if (!headingTriggerRef || !headingMenuRef) return;
+    void computePosition(headingTriggerRef, headingMenuRef, {
+      placement: 'bottom-start',
+      strategy: 'fixed',
+      middleware: [offset(6), flip({ padding: 12 }), shift({ padding: 12 })],
+    }).then(({ x, y }) => {
+      setHeadingCoords({ left: x, top: y });
+    });
+  };
+
+  createEffect(() => {
+    if (!headingMenuOpen()) return;
+    const raf = requestAnimationFrame(updateHeadingMenuPosition);
+    const handlePointerDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (
+        target &&
+        (headingTriggerRef?.contains(target) || headingMenuRef?.contains(target))
+      ) {
+        return;
+      }
+      setHeadingMenuOpen(false);
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHeadingMenuOpen(false);
+    };
+    window.addEventListener('scroll', updateHeadingMenuPosition, true);
+    window.addEventListener('resize', updateHeadingMenuPosition);
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    onCleanup(() => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', updateHeadingMenuPosition, true);
+      window.removeEventListener('resize', updateHeadingMenuPosition);
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    });
+  });
+
+  const updateTableMenuPosition = () => {
+    if (!tableTriggerRef || !tableMenuRef) return;
+    void computePosition(tableTriggerRef, tableMenuRef, {
+      placement: 'bottom-start',
+      strategy: 'fixed',
+      middleware: [offset(6), flip({ padding: 12 }), shift({ padding: 12 })],
+    }).then(({ x, y }) => {
+      setTableCoords({ left: x, top: y });
+    });
+  };
+
+  createEffect(() => {
+    if (!tableMenuOpen()) return;
+    const raf = requestAnimationFrame(updateTableMenuPosition);
+    const handlePointerDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (
+        target &&
+        (tableTriggerRef?.contains(target) || tableMenuRef?.contains(target))
+      ) {
+        return;
+      }
+      setTableMenuOpen(false);
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTableMenuOpen(false);
+    };
+    window.addEventListener('scroll', updateTableMenuPosition, true);
+    window.addEventListener('resize', updateTableMenuPosition);
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    onCleanup(() => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', updateTableMenuPosition, true);
+      window.removeEventListener('resize', updateTableMenuPosition);
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    });
+  });
+
   const canUndo = () => {
     tick();
     return editor()?.can().undo() ?? false;
@@ -514,40 +642,19 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
         <span class="w-px h-5 bg-[var(--border-subtle)] mx-1" aria-hidden="true" />
 
         <button
+          ref={headingTriggerRef}
           type="button"
-          class={btnClass(
-            isActive('paragraph') &&
-              !isActive('heading') &&
-              !isActive('codeBlock'),
-          )}
-          data-tooltip="Teks biasa"
-          onClick={() => editor()?.chain().focus().setParagraph().run()}
+          class={`${btnClass(activeHeadingKey() !== 'p')} gap-1.5 px-2.5`}
+          aria-haspopup="menu"
+          aria-expanded={headingMenuOpen()}
+          aria-label="Gaya teks dan heading"
+          onClick={() => setHeadingMenuOpen((v) => !v)}
         >
-          P
-        </button>
-        <button
-          type="button"
-          class={btnClass(isBlockActive('heading', { level: 1 }))}
-          data-tooltip="Judul Besar"
-          onClick={() => handleToggleHeading(1)}
-        >
-          H1
-        </button>
-        <button
-          type="button"
-          class={btnClass(isBlockActive('heading', { level: 2 }))}
-          data-tooltip="Subjudul"
-          onClick={() => handleToggleHeading(2)}
-        >
-          H2
-        </button>
-        <button
-          type="button"
-          class={btnClass(isBlockActive('heading', { level: 3 }))}
-          data-tooltip="Subjudul Kecil"
-          onClick={() => handleToggleHeading(3)}
-        >
-          H3
+          <span class="whitespace-nowrap">{activeHeadingLabel()}</span>
+          <ChevronDownIcon
+            size={13}
+            class={`transition-transform duration-150 ${headingMenuOpen() ? 'rotate-180' : ''}`}
+          />
         </button>
 
         <span class="w-px h-5 bg-[var(--border-subtle)] mx-1" aria-hidden="true" />
@@ -613,6 +720,33 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
             <circle cx="8.5" cy="8.5" r="1.5" />
             <path d="m21 15-5-5L5 21" />
           </svg>
+        </button>
+        <button
+          ref={tableTriggerRef}
+          type="button"
+          class={`${btnClass(isActive('table'))} gap-1 px-2`}
+          data-tooltip={isActive('table') ? 'Kelola tabel' : 'Sisipkan tabel'}
+          aria-haspopup="menu"
+          aria-expanded={tableMenuOpen()}
+          onClick={() => {
+            if (!tableMenuOpen()) {
+              setTableHoverRows(0);
+              setTableHoverCols(0);
+            }
+            setTableMenuOpen((v) => !v);
+          }}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+            <line x1="3" y1="15" x2="21" y2="15" />
+            <line x1="9" y1="4" x2="9" y2="20" />
+            <line x1="15" y1="4" x2="15" y2="20" />
+          </svg>
+          <ChevronDownIcon
+            size={12}
+            class={`transition-transform duration-150 ${tableMenuOpen() ? 'rotate-180' : ''}`}
+          />
         </button>
         <button
           type="button"
@@ -794,6 +928,329 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
                 </button>
               )}
             </For>
+          </div>
+        </Portal>
+      </Show>
+
+      {/* Heading Dropdown Menu */}
+      <Show when={headingMenuOpen()}>
+        <Portal>
+          <div
+            ref={headingMenuRef}
+            class="fixed w-48 p-1.5 rounded-[var(--radius-panel)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-[var(--shadow-popover)] z-50 space-y-0.5"
+            style={{
+              left: `${headingCoords().left}px`,
+              top: `${headingCoords().top}px`,
+            }}
+            role="menu"
+            aria-label="Pilih gaya teks atau heading"
+            onMouseDown={(e) => {
+              e.preventDefault();
+            }}
+          >
+            {(
+              [
+                { key: 'p', badge: 'P', label: 'Teks biasa', textClass: 'text-[13px] font-normal' },
+                { key: 'h1', badge: 'H1', label: 'Heading 1', textClass: 'text-[15.5px] font-bold' },
+                { key: 'h2', badge: 'H2', label: 'Heading 2', textClass: 'text-[14px] font-bold' },
+                { key: 'h3', badge: 'H3', label: 'Heading 3', textClass: 'text-[13px] font-semibold' },
+              ] as const
+            ).map((opt) => {
+              const selected = () => activeHeadingKey() === opt.key;
+              return (
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={selected()}
+                  class={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[var(--radius-compact)] text-left transition-colors cursor-pointer ${
+                    selected()
+                      ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300'
+                      : 'text-[var(--text-primary)] hover:bg-[var(--sidebar-hover)]'
+                  }`}
+                  onClick={() => {
+                    if (opt.key === 'p') {
+                      editor()?.chain().focus().setParagraph().run();
+                    } else if (opt.key === 'h1') {
+                      handleToggleHeading(1);
+                    } else if (opt.key === 'h2') {
+                      handleToggleHeading(2);
+                    } else {
+                      handleToggleHeading(3);
+                    }
+                    setHeadingMenuOpen(false);
+                  }}
+                >
+                  <span class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-6 h-6 rounded-[6px] bg-[var(--surface-subtle)] text-[10.5px] font-bold text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+                      {opt.badge}
+                    </span>
+                    <span class={`truncate ${opt.textClass}`}>{opt.label}</span>
+                  </span>
+                  <Show when={selected()}>
+                    <CheckIcon size={14} class="shrink-0" />
+                  </Show>
+                </button>
+              );
+            })}
+          </div>
+        </Portal>
+      </Show>
+
+      {/* Table Picker & Actions Popover */}
+      <Show when={tableMenuOpen()}>
+        <Portal>
+          <div
+            ref={tableMenuRef}
+            class={`fixed rounded-[var(--radius-panel)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-[var(--shadow-popover)] z-50 ${
+              isActive('table') ? 'w-56 p-1.5 space-y-0.5' : 'w-[268px] p-3.5'
+            }`}
+            style={{
+              left: `${tableCoords().left}px`,
+              top: `${tableCoords().top}px`,
+            }}
+            role="menu"
+            aria-label={isActive('table') ? 'Kelola tabel' : 'Sisipkan tabel'}
+            onMouseDown={(e) => {
+              e.preventDefault();
+            }}
+          >
+            <Show
+              when={isActive('table')}
+              fallback={
+                <>
+                  {/* Dynamic Dimension Label */}
+                  <div class="flex items-center justify-between mb-2.5">
+                    <span class="text-[13px] font-semibold text-[var(--text-primary)] tabular-nums">
+                      {tableHoverRows() > 0 && tableHoverCols() > 0
+                        ? `${tableHoverRows()} × ${tableHoverCols()} tabel`
+                        : 'Sisipkan tabel'}
+                    </span>
+                    <span class="text-[11px] text-[var(--text-muted)]">
+                      {tableHoverRows() > 0 && tableHoverCols() > 0 ? 'Klik untuk sisipkan' : 'Arahkan kursor'}
+                    </span>
+                  </div>
+
+                  {/* Interactive 10x10 Grid Picker */}
+                  <div
+                    class="grid grid-cols-10 gap-1 mb-3.5"
+                    onMouseLeave={() => {
+                      setTableHoverRows(0);
+                      setTableHoverCols(0);
+                    }}
+                  >
+                    <For each={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}>
+                      {(row) => (
+                        <For each={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}>
+                          {(col) => {
+                            const active = () => row <= tableHoverRows() && col <= tableHoverCols();
+                            return (
+                              <button
+                                type="button"
+                                aria-label={`Sisipkan tabel ${row} kali ${col}`}
+                                class={`w-5 h-5 rounded-[4px] border transition-colors cursor-pointer ${
+                                  active()
+                                    ? 'bg-[var(--brand-primary)] border-[var(--brand-primary)]'
+                                    : 'bg-[var(--surface-card)] border-[var(--border-subtle)] hover:border-[var(--brand-primary)]/50'
+                                }`}
+                                onMouseEnter={() => {
+                                  setTableHoverRows(row);
+                                  setTableHoverCols(col);
+                                }}
+                                onFocus={() => {
+                                  setTableHoverRows(row);
+                                  setTableHoverCols(col);
+                                }}
+                                onClick={() => {
+                                  editor()
+                                    ?.chain()
+                                    .focus()
+                                    .insertTable({
+                                      rows: row,
+                                      cols: col,
+                                      withHeaderRow: tableWithHeader(),
+                                    })
+                                    .run();
+                                  setTableMenuOpen(false);
+                                }}
+                              />
+                            );
+                          }}
+                        </For>
+                      )}
+                    </For>
+                  </div>
+
+                  {/* Header Row Toggle Switch */}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={tableWithHeader()}
+                    class="flex items-center gap-2.5 w-full text-left cursor-pointer select-none"
+                    onClick={() => setTableWithHeader((v) => !v)}
+                  >
+                    <span
+                      class={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                        tableWithHeader() ? 'bg-[var(--brand-primary)]' : 'bg-gray-300 dark:bg-slate-600'
+                      }`}
+                    >
+                      <span
+                        class={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+                          tableWithHeader() ? 'translate-x-[18px]' : 'translate-x-[2px]'
+                        }`}
+                      />
+                    </span>
+                    <span class="text-[13px] font-medium text-[var(--text-primary)]">
+                      Baris header
+                    </span>
+                  </button>
+                </>
+              }
+            >
+              <button
+                type="button"
+                role="menuitem"
+                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--sidebar-hover)] transition-colors cursor-pointer"
+                onClick={() => {
+                  editor()?.chain().focus().addRowBefore().run();
+                  setTableMenuOpen(false);
+                }}
+              >
+                <svg class="shrink-0 text-[var(--text-muted)]" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="13" width="18" height="7" rx="1.5" />
+                  <path d="M12 4v6" />
+                  <path d="M9 7h6" />
+                </svg>
+                <span>Tambah baris di atas</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--sidebar-hover)] transition-colors cursor-pointer"
+                onClick={() => {
+                  editor()?.chain().focus().addRowAfter().run();
+                  setTableMenuOpen(false);
+                }}
+              >
+                <svg class="shrink-0 text-[var(--text-muted)]" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="7" rx="1.5" />
+                  <path d="M12 14v6" />
+                  <path d="M9 17h6" />
+                </svg>
+                <span>Tambah baris di bawah</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--sidebar-hover)] transition-colors cursor-pointer"
+                onClick={() => {
+                  editor()?.chain().focus().addColumnBefore().run();
+                  setTableMenuOpen(false);
+                }}
+              >
+                <svg class="shrink-0 text-[var(--text-muted)]" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="13" y="3" width="7" height="18" rx="1.5" />
+                  <path d="M7 9v6" />
+                  <path d="M4 12h6" />
+                </svg>
+                <span>Tambah kolom di kiri</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--sidebar-hover)] transition-colors cursor-pointer"
+                onClick={() => {
+                  editor()?.chain().focus().addColumnAfter().run();
+                  setTableMenuOpen(false);
+                }}
+              >
+                <svg class="shrink-0 text-[var(--text-muted)]" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="3" width="7" height="18" rx="1.5" />
+                  <path d="M17 9v6" />
+                  <path d="M14 12h6" />
+                </svg>
+                <span>Tambah kolom di kanan</span>
+              </button>
+
+              <div class="my-1 border-t border-[var(--border-subtle)]" />
+              <button
+                type="button"
+                role="menuitem"
+                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--sidebar-hover)] transition-colors cursor-pointer"
+                onClick={() => {
+                  editor()?.chain().focus().mergeOrSplit().run();
+                  setTableMenuOpen(false);
+                }}
+              >
+                <svg class="shrink-0 text-[var(--text-muted)]" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <path d="M12 4v16" />
+                  <path d="m9 10-2 2 2 2" />
+                  <path d="m15 10 2 2-2 2" />
+                </svg>
+                <span>Gabung / Pisah sel</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--sidebar-hover)] transition-colors cursor-pointer"
+                onClick={() => {
+                  editor()?.chain().focus().toggleHeaderRow().run();
+                  setTableMenuOpen(false);
+                }}
+              >
+                <svg class="shrink-0 text-[var(--text-muted)]" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <path d="M3 10h18" />
+                  <path d="M9 10v10" />
+                  <path d="M15 10v10" />
+                </svg>
+                <span>Toggle baris header</span>
+              </button>
+
+              <div class="my-1 border-t border-[var(--border-subtle)]" />
+              <button
+                type="button"
+                role="menuitem"
+                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] transition-colors cursor-pointer"
+                onClick={() => {
+                  editor()?.chain().focus().deleteRow().run();
+                  setTableMenuOpen(false);
+                }}
+              >
+                <svg class="shrink-0 text-[var(--text-muted)]" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="5" width="18" height="7" rx="1.5" />
+                  <path d="M9 17h6" />
+                </svg>
+                <span>Hapus baris</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] transition-colors cursor-pointer"
+                onClick={() => {
+                  editor()?.chain().focus().deleteColumn().run();
+                  setTableMenuOpen(false);
+                }}
+              >
+                <svg class="shrink-0 text-[var(--text-muted)]" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="5" y="3" width="7" height="18" rx="1.5" />
+                  <path d="M15 12h5" />
+                </svg>
+                <span>Hapus kolom</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15 transition-colors cursor-pointer"
+                onClick={() => {
+                  editor()?.chain().focus().deleteTable().run();
+                  setTableMenuOpen(false);
+                }}
+              >
+                <TrashIcon size={15} class="shrink-0" />
+                <span>Hapus tabel</span>
+              </button>
+            </Show>
           </div>
         </Portal>
       </Show>

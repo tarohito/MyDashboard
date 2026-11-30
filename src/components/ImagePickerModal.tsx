@@ -246,7 +246,7 @@ export const ImagePickerModal: Component<ImagePickerModalProps> = (props) => {
             {/* Top Tab & Upload Bar */}
             <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
               <div
-                class="inline-flex items-center gap-1 p-1 rounded-[var(--radius-control)] bg-[var(--surface-subtle)]"
+                class="inline-flex items-center gap-0.5 h-[var(--control-h)] p-[3px] rounded-[var(--radius-control)] bg-[var(--surface-subtle)]"
                 role="tablist"
                 aria-label="Sumber gambar"
               >
@@ -312,16 +312,14 @@ export const ImagePickerModal: Component<ImagePickerModalProps> = (props) => {
 
             {/* Library Tab */}
             <Show when={activeTab() === 'library'}>
-              {/* Filter & View Switcher Row */}
-              <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-[220px]">
-                  <div class="relative flex-1 min-w-[180px] max-w-[280px]">
-                    <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]">
-                      <SearchIcon size={14} />
-                    </span>
+              {/* Filter & View Switcher Row — uniform 38px height matching other pages */}
+              <div class="flex flex-wrap items-center justify-between gap-2.5 mb-4">
+                <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
+                  <label class="search-box !max-w-[300px]">
+                    <SearchIcon size={15} class="text-[var(--text-muted)] shrink-0" />
                     <input
                       type="text"
-                      class="domain-input !h-9 !pl-8 !text-[13px]"
+                      class="search-box-input"
                       placeholder="Cari nama file..."
                       value={searchQuery()}
                       onInput={(e) => {
@@ -329,9 +327,9 @@ export const ImagePickerModal: Component<ImagePickerModalProps> = (props) => {
                         setPage(1);
                       }}
                     />
-                  </div>
+                  </label>
 
-                  <div class="w-[144px]">
+                  <div class="w-[152px] [&_.field-select-trigger]:!h-[38px]">
                     <SelectDropdown
                       value={typeFilter()}
                       options={TYPE_OPTIONS}
@@ -345,7 +343,7 @@ export const ImagePickerModal: Component<ImagePickerModalProps> = (props) => {
                 </div>
 
                 {/* Grid / List View Switcher */}
-                <div class="inline-flex items-center gap-0.5 p-0.5 rounded-[var(--radius-control)] bg-[var(--surface-subtle)] shrink-0">
+                <div class="inline-flex items-center gap-0.5 h-[38px] p-[3px] rounded-[var(--radius-control)] bg-[var(--surface-subtle)] shrink-0">
                   <button
                     type="button"
                     class={`w-8 h-8 aspect-square rounded-[var(--radius-compact)] inline-flex items-center justify-center transition-colors cursor-pointer ${
@@ -402,7 +400,7 @@ export const ImagePickerModal: Component<ImagePickerModalProps> = (props) => {
                       <Show when={searchQuery() || typeFilter() !== 'ALL'}>
                         <button
                           type="button"
-                          class="subview-back-btn mt-1 !h-8 !text-[12.5px]"
+                          class="subview-back-btn mt-1"
                           onClick={() => {
                             setSearchQuery('');
                             setTypeFilter('ALL');
@@ -451,7 +449,7 @@ export const ImagePickerModal: Component<ImagePickerModalProps> = (props) => {
                                     </div>
                                   </Show>
                                 </div>
-                                <span class="px-1.5 py-0.5 rounded-[5px] bg-[var(--surface-elevated)] text-[10.5px] font-semibold text-[var(--text-muted)] shrink-0">
+                                <span class="px-1.5 py-0.5 rounded-[var(--radius-badge)] bg-[var(--surface-elevated)] text-[10.5px] font-semibold text-[var(--text-muted)] shrink-0">
                                   {item.type}
                                 </span>
                                 <Show when={isSelected()}>
@@ -501,7 +499,7 @@ export const ImagePickerModal: Component<ImagePickerModalProps> = (props) => {
                                 <span class="text-[12.5px] font-medium text-[var(--text-primary)] truncate">
                                   {item.name}
                                 </span>
-                                <span class="px-1.5 py-0.5 rounded-[5px] bg-[var(--surface-subtle)] text-[10px] font-semibold text-[var(--text-muted)] shrink-0">
+                                <span class="px-1.5 py-0.5 rounded-[var(--radius-badge)] bg-[var(--surface-subtle)] text-[10px] font-semibold text-[var(--text-muted)] shrink-0">
                                   {item.type}
                                 </span>
                               </div>
@@ -520,10 +518,10 @@ export const ImagePickerModal: Component<ImagePickerModalProps> = (props) => {
                   Menampilkan {rangeStart()}–{rangeEnd()} dari {filteredAssets().length}
                 </span>
 
-                <div class="inline-flex items-center gap-1">
+                <div class="inline-flex items-center gap-1.5">
                   <button
                     type="button"
-                    class="w-8 h-8 aspect-square rounded-[var(--radius-compact)] border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] disabled:opacity-40 disabled:pointer-events-none inline-flex items-center justify-center text-[12px] cursor-pointer"
+                    class="btn-icon-square text-[13px] disabled:opacity-40 disabled:pointer-events-none"
                     aria-label="Halaman pertama"
                     disabled={page() <= 1}
                     onClick={() => setPage(1)}
@@ -532,19 +530,19 @@ export const ImagePickerModal: Component<ImagePickerModalProps> = (props) => {
                   </button>
                   <button
                     type="button"
-                    class="w-8 h-8 aspect-square rounded-[var(--radius-compact)] border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] disabled:opacity-40 disabled:pointer-events-none inline-flex items-center justify-center text-[12px] cursor-pointer"
+                    class="btn-icon-square text-[13px] disabled:opacity-40 disabled:pointer-events-none"
                     aria-label="Halaman sebelumnya"
                     disabled={page() <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                   >
                     &lsaquo;
                   </button>
-                  <span class="min-w-8 h-8 px-2.5 rounded-[var(--radius-compact)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-[12.5px] font-semibold text-[var(--text-primary)] inline-flex items-center justify-center tabular-nums">
+                  <span class="min-w-[var(--control-h)] h-[var(--control-h)] px-2.5 rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-[13px] font-semibold text-[var(--text-primary)] inline-flex items-center justify-center tabular-nums">
                     {page()}
                   </span>
                   <button
                     type="button"
-                    class="w-8 h-8 aspect-square rounded-[var(--radius-compact)] border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] disabled:opacity-40 disabled:pointer-events-none inline-flex items-center justify-center text-[12px] cursor-pointer"
+                    class="btn-icon-square text-[13px] disabled:opacity-40 disabled:pointer-events-none"
                     aria-label="Halaman berikutnya"
                     disabled={page() >= totalPages()}
                     onClick={() => setPage((p) => Math.min(totalPages(), p + 1))}
@@ -553,7 +551,7 @@ export const ImagePickerModal: Component<ImagePickerModalProps> = (props) => {
                   </button>
                   <button
                     type="button"
-                    class="w-8 h-8 aspect-square rounded-[var(--radius-compact)] border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] disabled:opacity-40 disabled:pointer-events-none inline-flex items-center justify-center text-[12px] cursor-pointer"
+                    class="btn-icon-square text-[13px] disabled:opacity-40 disabled:pointer-events-none"
                     aria-label="Halaman terakhir"
                     disabled={page() >= totalPages()}
                     onClick={() => setPage(totalPages())}
@@ -592,7 +590,7 @@ export const ImagePickerModal: Component<ImagePickerModalProps> = (props) => {
                     for="image-picker-alt-input"
                     class="block text-[13px] font-medium text-[var(--text-primary)]"
                   >
-                    Teks Alt <span class="text-[var(--text-muted)] font-normal">(opsional, baik untuk SEO)</span>
+                    Alt Text <span class="text-[var(--text-muted)] font-normal">(opsional, untuk SEO)</span>
                   </label>
                   <input
                     id="image-picker-alt-input"

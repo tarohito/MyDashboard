@@ -7,10 +7,12 @@ import {
 import {
   ChevronRightIcon,
   CloseIcon,
+  GalleryIcon,
   HomeIcon,
   PagesIcon,
   PostsIcon,
   TagsIcon,
+  TrashIcon,
   UserIcon,
   ViewSiteIcon,
 } from './Icons';
@@ -21,7 +23,9 @@ export type NavSectionId =
   | 'posts'
   | 'pages'
   | 'tags'
+  | 'gallery'
   | 'users'
+  | 'trash'
   | 'account';
 
 export type PostsSubId =
@@ -89,9 +93,11 @@ export const Sidebar: Component<SidebarProps> = (props) => {
         { id: 'tags', label: 'Kategori', icon: () => <TagsIcon size={18} /> },
       );
     }
+    items.push({ id: 'gallery', label: 'Galeri', icon: () => <GalleryIcon size={18} /> });
     if (canManageUsers(props.userRole)) {
       items.push({ id: 'users', label: 'Pengguna', icon: () => <UserIcon size={18} /> });
     }
+    items.push({ id: 'trash', label: 'Tempat Sampah', icon: () => <TrashIcon size={18} /> });
     return items;
   });
 
