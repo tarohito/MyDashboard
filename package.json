@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "node server/startDev.mjs",
-    "dev:api": "node server/authServer.mjs",
-    "dev:web": "vite",
+    "dev:api": "node --watch server/authServer.mjs",
+    "dev:web": "vite --host",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },

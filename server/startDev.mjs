@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 
 const args = process.argv.slice(2);
-const apiProc = spawn(process.execPath, ['server/authServer.mjs'], {
+const apiProc = spawn(process.execPath, ['--watch', 'server/authServer.mjs'], {
   stdio: 'inherit',
   env: process.env,
 });
