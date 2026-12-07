@@ -145,13 +145,6 @@ const cardSurfaceClass =
 const itemRowClass =
   'flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)]';
 
-const filterChipClass = (active: boolean) =>
-  `h-9 px-3.5 rounded-[var(--radius-control)] text-[13px] font-medium border cursor-pointer transition-colors ${
-    active
-      ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300 border-[var(--brand-primary)]/35 font-semibold'
-      : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-input)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
-  }`;
-
 const tagPillClass =
   'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300';
 
@@ -1140,27 +1133,85 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
 
         {/* 3. POSTINGAN */}
         <Match when={props.activeNav === 'posts'}>
-          <section class={`${cardSurfaceClass} space-y-4`} aria-label="Daftar Postingan">
-            <Show when={props.store.syncError()}>
-              {(errMsg) => (
-                <div
-                  role="alert"
-                  class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/35 bg-red-50/90 dark:bg-red-500/10 px-3.5 py-2.5 text-[13px] text-red-700 dark:text-red-300"
-                >
-                  <span>{errMsg()}</span>
-                  <button
-                    type="button"
-                    class="px-2.5 py-1 rounded-[var(--radius-compact)] border border-red-300 dark:border-red-500/40 bg-white/80 dark:bg-transparent text-xs font-semibold hover:bg-red-100/80 dark:hover:bg-red-500/20 transition-colors cursor-pointer"
-                    onClick={() => void props.store.syncPostsFromServer()}
-                  >
-                    Coba lagi
-                  </button>
-                </div>
-              )}
-            </Show>
+          <div class="space-y-4">
+            {/* Submenu Status Postingan (di atas pembungkus outline) */}
+            <nav
+              class="flex items-center gap-1 border-b border-[var(--border-subtle)] overflow-x-auto"
+              aria-label="Submenu status postingan"
+            >
+              <For
+                each={[
+                  {
+                    id: 'all' as PostsSubId,
+                    label: 'Semua',
+                    count: () => props.store.posts().length,
+                  },
+                  {
+                    id: 'drafts' as PostsSubId,
+                    label: 'Draf',
+                    count: draftPostsCount,
+                  },
+                  {
+                    id: 'scheduled' as PostsSubId,
+                    label: 'Dijadwalkan',
+                    count: scheduledPostsCount,
+                  },
+                  {
+                    id: 'published' as PostsSubId,
+                    label: 'Terbit',
+                    count: () => publishedPosts().length,
+                  },
+                ]}
+              >
+                {(tab) => {
+                  const isActive = () => props.activePostsSub === tab.id;
+                  return (
+                    <button
+                      type="button"
+                      aria-current={isActive() ? 'page' : undefined}
+                      class={`inline-flex items-center gap-2 px-3.5 py-2.5 text-[13.5px] whitespace-nowrap transition-colors cursor-pointer border-b-2 -mb-px ${
+                        isActive()
+                          ? 'border-[var(--brand-primary)] text-[var(--text-primary)] font-semibold'
+                          : 'border-transparent text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+                      }`}
+                      onClick={() => props.onSelectPostsSub(tab.id)}
+                    >
+                      <span>{tab.label}</span>
+                      <span
+                        class={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums ${
+                          isActive()
+                            ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300'
+                            : 'bg-[var(--surface-subtle)] text-[var(--text-muted)]'
+                        }`}
+                      >
+                        {tab.count()}
+                      </span>
+                    </button>
+                  );
+                }}
+              </For>
+            </nav>
 
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
+            <section class={`${cardSurfaceClass} space-y-4`} aria-label="Daftar Postingan">
+              <Show when={props.store.syncError()}>
+                {(errMsg) => (
+                  <div
+                    role="alert"
+                    class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/35 bg-red-50/90 dark:bg-red-500/10 px-3.5 py-2.5 text-[13px] text-red-700 dark:text-red-300"
+                  >
+                    <span>{errMsg()}</span>
+                    <button
+                      type="button"
+                      class="px-2.5 py-1 rounded-[var(--radius-compact)] border border-red-300 dark:border-red-500/40 bg-white/80 dark:bg-transparent text-xs font-semibold hover:bg-red-100/80 dark:hover:bg-red-500/20 transition-colors cursor-pointer"
+                      onClick={() => void props.store.syncPostsFromServer()}
+                    >
+                      Coba lagi
+                    </button>
+                  </div>
+                )}
+              </Show>
+
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div class="relative flex-1 min-w-[200px] max-w-md">
                   <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] inline-flex">
                     <SearchIcon size={16} />
@@ -1174,7 +1225,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   />
                 </div>
 
-                <div class="w-full sm:w-[190px] shrink-0">
+                <div class="w-full sm:w-[200px] shrink-0">
                   <SelectDropdown<string>
                     ariaLabel="Filter berdasarkan kategori"
                     value={postTagFilter()}
@@ -1183,28 +1234,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   />
                 </div>
               </div>
-
-              <div class="flex flex-wrap items-center gap-2">
-                <For
-                  each={[
-                    { id: 'all' as PostsSubId, label: 'Semua' },
-                    { id: 'drafts' as PostsSubId, label: 'Draf' },
-                    { id: 'scheduled' as PostsSubId, label: 'Dijadwalkan' },
-                    { id: 'published' as PostsSubId, label: 'Terbit' },
-                  ]}
-                >
-                  {(chip) => (
-                    <button
-                      type="button"
-                      class={filterChipClass(props.activePostsSub === chip.id)}
-                      onClick={() => props.onSelectPostsSub(chip.id)}
-                    >
-                      {chip.label}
-                    </button>
-                  )}
-                </For>
-              </div>
-            </div>
 
             <Show
               when={filteredPosts().length > 0}
@@ -1344,7 +1373,8 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 </For>
               </div>
             </Show>
-          </section>
+            </section>
+          </div>
         </Match>
 
         {/* 4. PAGES */}
