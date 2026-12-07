@@ -114,6 +114,43 @@ export function formatCurrencyId(value: number): string {
   }).format(Number.isFinite(value) ? value : 0);
 }
 
+export function formatThousandsId(value: string | number): string {
+  const digits = String(value).replace(/\D+/g, '');
+  if (!digits) return '';
+  const normalized = digits.replace(/^0+(?=\d)/, '');
+  return normalized.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+export function parseCurrencyInputId(value: string): number {
+  const digits = value.replace(/\D+/g, '');
+  if (!digits) return 0;
+  const parsed = Number(digits);
+  return Number.isFinite(parsed) ? Math.max(0, Math.round(parsed)) : 0;
+}
+
+export function handleThousandsInput(
+  el: HTMLInputElement,
+  setter: (formatted: string) => void,
+): void {
+  const raw = el.value;
+  const caret = el.selectionStart ?? raw.length;
+  const digitsBeforeCaret = raw.slice(0, caret).replace(/\D+/g, '').length;
+  const formatted = formatThousandsId(raw);
+
+  el.value = formatted;
+  setter(formatted);
+
+  if (document.activeElement === el) {
+    let nextPos = 0;
+    let seenDigits = 0;
+    while (nextPos < formatted.length && seenDigits < digitsBeforeCaret) {
+      if (/\d/.test(formatted[nextPos])) seenDigits += 1;
+      nextPos += 1;
+    }
+    el.setSelectionRange(nextPos, nextPos);
+  }
+}
+
 export function createDashboardStore() {
   const [posts, setPosts] = createSignal<PostItem[]>([]);
   const [orders, setOrders] = createSignal<OrderItem[]>([]);

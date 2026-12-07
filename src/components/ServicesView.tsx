@@ -9,6 +9,9 @@ import {
 import { Portal } from 'solid-js/web';
 import {
   formatCurrencyId,
+  formatThousandsId,
+  handleThousandsInput,
+  parseCurrencyInputId,
   type DashboardStore,
   type ServiceCategory,
   type ServiceItem,
@@ -56,7 +59,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
   const [saving, setSaving] = createSignal(false);
   const [name, setName] = createSignal('');
   const [category, setCategory] = createSignal<ServiceCategory>('Website');
-  const [price, setPrice] = createSignal('3500000');
+  const [price, setPrice] = createSignal(formatThousandsId(3500000));
   const [estimatedDays, setEstimatedDays] = createSignal('7');
   const [revisionLimit, setRevisionLimit] = createSignal('2');
   const [deliverables, setDeliverables] = createSignal('');
@@ -70,7 +73,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
     setEditingService(null);
     setName('');
     setCategory('Website');
-    setPrice('3500000');
+    setPrice(formatThousandsId(3500000));
     setEstimatedDays('7');
     setRevisionLimit('2');
     setDeliverables('');
@@ -84,7 +87,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
     setEditingService(svc);
     setName(svc.name);
     setCategory(svc.category);
-    setPrice(String(svc.price));
+    setPrice(formatThousandsId(svc.price));
     setEstimatedDays(String(svc.estimatedDays));
     setRevisionLimit(String(svc.revisionLimit));
     setDeliverables(svc.deliverables);
@@ -141,7 +144,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
     const payload = {
       name: name().trim(),
       category: category(),
-      price: Math.max(0, Math.round(Number(price()) || 0)),
+      price: parseCurrencyInputId(price()),
       estimatedDays: Math.min(365, Math.max(1, Math.round(Number(estimatedDays()) || 7))),
       revisionLimit: Math.min(20, Math.max(0, Math.round(Number(revisionLimit()) || 0))),
       deliverables: deliverables().trim(),
@@ -421,16 +424,22 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div class="form-field">
-                    <label for="service-modal-price">Harga Mulai (Rp)</label>
-                    <input
-                      id="service-modal-price"
-                      type="number"
-                      min="0"
-                      step="50000"
-                      class="domain-input tabular-nums"
-                      value={price()}
-                      onInput={(e) => setPrice(e.currentTarget.value)}
-                    />
+                    <label for="service-modal-price">Harga Mulai</label>
+                    <div class="relative">
+                      <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12.5px] font-medium text-[var(--text-muted)] select-none">
+                        Rp
+                      </span>
+                      <input
+                        id="service-modal-price"
+                        type="text"
+                        inputMode="numeric"
+                        autocomplete="off"
+                        placeholder="0"
+                        class="domain-input !pl-9 tabular-nums"
+                        value={price()}
+                        onInput={(e) => handleThousandsInput(e.currentTarget, setPrice)}
+                      />
+                    </div>
                   </div>
                   <div class="form-field">
                     <label for="service-modal-days">Estimasi (Hari)</label>

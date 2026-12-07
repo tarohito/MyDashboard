@@ -7,6 +7,9 @@ import {
 } from 'solid-js';
 import {
   formatCurrencyId,
+  formatThousandsId,
+  handleThousandsInput,
+  parseCurrencyInputId,
   type OrderItem,
   type OrderPaymentMethod,
   type OrderPaymentStatus,
@@ -99,9 +102,9 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
   const [clientEmail, setClientEmail] = createSignal(initial?.clientEmail ?? '');
   const [clientWhatsapp, setClientWhatsapp] = createSignal(initial?.clientWhatsapp ?? '');
   const [totalAmount, setTotalAmount] = createSignal(
-    String(initial?.totalAmount ?? presetSvc?.price ?? 3500000),
+    formatThousandsId(initial?.totalAmount ?? presetSvc?.price ?? 3500000),
   );
-  const [paidAmount, setPaidAmount] = createSignal(String(initial?.paidAmount ?? 0));
+  const [paidAmount, setPaidAmount] = createSignal(formatThousandsId(initial?.paidAmount ?? 0));
   const [paymentTerms, setPaymentTerms] = createSignal<OrderPaymentTerms>(
     initial?.paymentTerms ?? 'DP 50%',
   );
@@ -189,7 +192,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
     const found = props.services.find((s) => s.id === nextSvcId);
     if (found) {
       setServiceName(found.name);
-      setTotalAmount(String(found.price));
+      setTotalAmount(formatThousandsId(found.price));
       setRevisionLimit(String(found.revisionLimit));
       if (!initial) {
         setDeadline(defaultDeadline(found.estimatedDays));
@@ -202,9 +205,9 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
     props.services.find((s) => s.id === serviceId()) ?? null,
   );
 
-  const numericTotal = createMemo(() => Math.max(0, Math.round(Number(totalAmount()) || 0)));
+  const numericTotal = createMemo(() => parseCurrencyInputId(totalAmount()));
   const numericPaid = createMemo(() =>
-    Math.max(0, Math.min(numericTotal(), Math.round(Number(paidAmount()) || 0))),
+    Math.max(0, Math.min(numericTotal(), parseCurrencyInputId(paidAmount()))),
   );
   const remainingBalance = createMemo(() => Math.max(0, numericTotal() - numericPaid()));
   const halfAmount = createMemo(() => Math.round(numericTotal() * 0.5));
@@ -646,21 +649,27 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
 
               <div class="space-y-3">
                 <div class="form-field">
-                  <label for="editor-order-total">Total Harga (Rp)</label>
-                  <input
-                    id="editor-order-total"
-                    type="number"
-                    min="0"
-                    step="50000"
-                    class="domain-input tabular-nums"
-                    value={totalAmount()}
-                    onInput={(e) => setTotalAmount(e.currentTarget.value)}
-                  />
+                  <label for="editor-order-total">Total Harga</label>
+                  <div class="relative">
+                    <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12.5px] font-medium text-[var(--text-muted)] select-none">
+                      Rp
+                    </span>
+                    <input
+                      id="editor-order-total"
+                      type="text"
+                      inputMode="numeric"
+                      autocomplete="off"
+                      placeholder="0"
+                      class="domain-input !pl-9 tabular-nums"
+                      value={totalAmount()}
+                      onInput={(e) => handleThousandsInput(e.currentTarget, setTotalAmount)}
+                    />
+                  </div>
                 </div>
 
                 <div class="form-field">
                   <div class="flex items-center justify-between gap-1.5">
-                    <label for="editor-order-paid">Sudah Dibayar (Rp)</label>
+                    <label for="editor-order-paid">Sudah Dibayar</label>
                     <div class="flex items-center gap-1">
                       <button
                         type="button"
@@ -680,7 +689,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                             ? 'bg-[var(--brand-soft)] border-[var(--brand-primary)]/35 text-[var(--brand-primary)] dark:text-violet-300'
                             : 'bg-[var(--surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)]'
                         }`}
-                        onClick={() => setPaidAmount(String(halfAmount()))}
+                        onClick={() => setPaidAmount(formatThousandsId(halfAmount()))}
                       >
                         50%
                       </button>
@@ -691,21 +700,27 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                             ? 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-500/15 dark:border-emerald-500/35 dark:text-emerald-300'
                             : 'bg-[var(--surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)]'
                         }`}
-                        onClick={() => setPaidAmount(String(numericTotal()))}
+                        onClick={() => setPaidAmount(formatThousandsId(numericTotal()))}
                       >
                         Lunas
                       </button>
                     </div>
                   </div>
-                  <input
-                    id="editor-order-paid"
-                    type="number"
-                    min="0"
-                    step="50000"
-                    class="domain-input tabular-nums"
-                    value={paidAmount()}
-                    onInput={(e) => setPaidAmount(e.currentTarget.value)}
-                  />
+                  <div class="relative">
+                    <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12.5px] font-medium text-[var(--text-muted)] select-none">
+                      Rp
+                    </span>
+                    <input
+                      id="editor-order-paid"
+                      type="text"
+                      inputMode="numeric"
+                      autocomplete="off"
+                      placeholder="0"
+                      class="domain-input !pl-9 tabular-nums"
+                      value={paidAmount()}
+                      onInput={(e) => handleThousandsInput(e.currentTarget, setPaidAmount)}
+                    />
+                  </div>
                 </div>
 
                 <div class="form-field">
