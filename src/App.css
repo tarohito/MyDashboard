@@ -2895,12 +2895,17 @@ td .select-dropdown-wrap {
 
 :root[data-theme='dark'] .nav-item,
 :root[data-theme='dark'] .dropdown-action-btn {
-  color: #cbd5e1;
+  color: #d4d4d8;
+}
+
+:root[data-theme='dark'] .nav-item.is-active {
+  background-color: var(--nav-active-bg);
+  color: var(--text-primary);
 }
 
 :root[data-theme='dark'] .nav-icon,
 :root[data-theme='dark'] .dropdown-item-icon {
-  color: #94a3b8;
+  color: #a1a1aa;
 }
 
 :root[data-theme='dark'] .nav-item:hover,
@@ -2944,13 +2949,13 @@ td .select-dropdown-wrap {
 }
 
 :root[data-theme='dark'] .floating-prompt-bar {
-  background-color: var(--surface-elevated);
-  border-color: var(--border-strong);
+  background-color: var(--surface-card);
+  border-color: var(--border-subtle);
 }
 
 :root[data-theme='dark'] .prompt-spark-icon,
 :root[data-theme='dark'] .prompt-icon-btn {
-  color: #cbd5e1;
+  color: #d4d4d8;
 }
 
 :root[data-theme='dark'] .prompt-icon-btn.is-listening {
@@ -2965,13 +2970,13 @@ td .select-dropdown-wrap {
 }
 
 :root[data-theme='dark'] .subview-back-btn {
-  background-color: var(--surface-card);
+  background-color: var(--surface-subtle);
   border-color: var(--border-input);
   color: var(--text-primary);
 }
 
 :root[data-theme='dark'] .subview-back-btn:hover {
-  background-color: var(--sidebar-hover);
+  background-color: var(--nav-active-bg);
   border-color: var(--border-strong);
 }
 
@@ -3009,8 +3014,8 @@ td .select-dropdown-wrap {
 
 :root[data-theme='dark'] .status-select-trigger.is-neutral,
 :root[data-theme='dark'] .status-pill.is-neutral {
-  background-color: #252c3f;
-  color: #cbd5e1;
+  background-color: #27272a;
+  color: #d4d4d8;
 }
 
 :root[data-theme='dark'] .orders-table th {

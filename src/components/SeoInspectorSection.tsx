@@ -97,7 +97,7 @@ export const SeoInspectorSection: Component<SeoInspectorSectionProps> = (props) 
     if (score >= 3) {
       return 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300';
     }
-    return 'bg-gray-100 text-gray-600 dark:bg-[#252b3b] dark:text-slate-300';
+    return 'bg-gray-100 text-gray-600 dark:bg-[#27272a] dark:text-zinc-300';
   });
 
   const buildJsonLd = () => {

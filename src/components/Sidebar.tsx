@@ -559,8 +559,8 @@ export const Sidebar: Component<SidebarProps> = (props) => {
       nestTarget
         ? 'is-nest-target font-semibold'
         : active
-          ? 'is-active bg-[var(--surface-white)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-active-nav)]'
-          : 'bg-transparent text-[#363945] dark:text-slate-300 font-medium hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
+          ? 'is-active bg-[var(--nav-active-bg)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-active-nav)]'
+          : 'bg-transparent text-[#363945] dark:text-zinc-300 font-medium hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
     } ${isDragged ? 'opacity-40' : ''}`;
 
   const renderDropLine = (id: SidebarItemId, position: 'before' | 'after') => {
@@ -642,7 +642,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                         class={`nav-icon inline-flex items-center justify-center w-[22px] h-[22px] shrink-0 ${
                           isActive() || isNestTarget()
                             ? 'text-[var(--text-primary)]'
-                            : 'text-[#4b4f5e] dark:text-slate-400 group-hover:text-[var(--text-primary)]'
+                            : 'text-[#4b4f5e] dark:text-zinc-400 group-hover:text-[var(--text-primary)]'
                         }`}
                       >
                         {meta().icon()}
@@ -655,7 +655,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                           <Show when={hasChildren()}>
                             <span
                               data-nav-chevron="true"
-                              class="posts-add-btn ml-auto inline-flex items-center justify-center w-5 h-5 shrink-0 text-[#525866] dark:text-slate-400 group-hover:text-[var(--text-primary)]"
+                              class="posts-add-btn ml-auto inline-flex items-center justify-center w-5 h-5 shrink-0 text-[#525866] dark:text-zinc-400 group-hover:text-[var(--text-primary)]"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 toggleParentExpanded(node.id);
@@ -697,8 +697,8 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                                   data-nav-parent-id={node.id}
                                   class={`w-full flex items-center justify-between gap-2 px-2.5 py-[7px] rounded-[var(--radius-compact)] border-0 text-left text-[13.5px] transition-all duration-150 ${
                                     isChildActive()
-                                      ? 'bg-[var(--surface-white)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-active-nav)]'
-                                      : 'bg-transparent text-[#4b4f5e] dark:text-slate-400 font-normal hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
+                                      ? 'bg-[var(--nav-active-bg)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-active-nav)]'
+                                      : 'bg-transparent text-[#4b4f5e] dark:text-zinc-400 font-normal hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
                                   } ${isChildDragged() ? 'opacity-40' : ''}`}
                                   title="Klik untuk buka · Tahan & geser untuk keluarkan atau pindahkan menu"
                                   onPointerDown={(e) => startPointerWatch(childId, e)}

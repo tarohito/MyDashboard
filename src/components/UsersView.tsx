@@ -85,7 +85,7 @@ function roleBadgeClass(role: UserRole): string {
   if (role === 'Editor') {
     return 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300';
   }
-  return 'bg-gray-100 text-gray-600 dark:bg-[#252b3b] dark:text-slate-300';
+  return 'bg-gray-100 text-gray-600 dark:bg-[#27272a] dark:text-zinc-300';
 }
 
 function formatDateId(ts: number): string {
@@ -515,7 +515,7 @@ export const UsersView: Component<UsersViewProps> = (props) => {
                             class={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold ${
                               user.totpEnabled
                                 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                                : 'bg-gray-100 text-gray-600 dark:bg-[#252b3b] dark:text-slate-300'
+                                : 'bg-gray-100 text-gray-600 dark:bg-[#27272a] dark:text-zinc-300'
                             }`}
                           >
                             {user.totpEnabled ? 'Aktif' : 'Nonaktif'}

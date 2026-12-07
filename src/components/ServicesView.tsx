@@ -263,7 +263,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
                         class={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                           svc.active
                             ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                            : 'bg-gray-100 text-gray-600 dark:bg-[#252b3b] dark:text-slate-300'
+                            : 'bg-gray-100 text-gray-600 dark:bg-[#27272a] dark:text-zinc-300'
                         }`}
                       >
                         {svc.active ? 'Aktif' : 'Nonaktif'}

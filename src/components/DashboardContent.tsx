@@ -136,7 +136,7 @@ function badgeToneClass(tone: 'success' | 'brand' | 'neutral'): string {
   if (tone === 'brand') {
     return 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300';
   }
-  return 'bg-gray-100 text-gray-600 dark:bg-[#252b3b] dark:text-slate-300';
+  return 'bg-gray-100 text-gray-600 dark:bg-[#27272a] dark:text-zinc-300';
 }
 
 const cardSurfaceClass =

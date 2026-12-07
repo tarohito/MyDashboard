@@ -470,8 +470,8 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
                   type="button"
                   class={`group shrink-0 md:w-full flex items-center gap-[11px] px-3 py-[9px] rounded-[var(--radius-control)] border-0 text-left text-[13.5px] cursor-pointer transition-all duration-150 ${
                     isActive()
-                      ? 'bg-[var(--surface-white)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-active-nav)]'
-                      : 'bg-transparent text-[#363945] dark:text-slate-300 font-medium hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--nav-active-bg)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-active-nav)]'
+                      : 'bg-transparent text-[#363945] dark:text-zinc-300 font-medium hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
                   }`}
                   onClick={() => props.onSelectTab(item.id)}
                 >
@@ -479,7 +479,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
                     class={`inline-flex items-center justify-center w-[22px] h-[22px] shrink-0 ${
                       isActive()
                         ? 'text-[var(--text-primary)]'
-                        : 'text-[#4b4f5e] dark:text-slate-400 group-hover:text-[var(--text-primary)]'
+                        : 'text-[#4b4f5e] dark:text-zinc-400 group-hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {item.icon()}
