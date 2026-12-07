@@ -30,6 +30,7 @@ import { ConfirmModal } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
 import { FieldError } from './FieldError';
 import { CloseIcon, EditIcon, MailIcon, SearchIcon, TrashIcon } from './Icons';
+import { InfoTooltip } from './InfoTooltip';
 import { SelectDropdown } from './SelectDropdown';
 
 interface UsersViewProps {
@@ -42,12 +43,33 @@ interface UsersViewProps {
 const ALL_ROLE_OPTIONS: {
   value: UserRole;
   label: string;
+  description: string;
   tone: 'brand' | 'success' | 'neutral';
 }[] = [
-  { value: 'Owner', label: 'Pemilik', tone: 'brand' },
-  { value: 'Admin', label: 'Admin', tone: 'success' },
-  { value: 'Editor', label: 'Editor', tone: 'brand' },
-  { value: 'Author', label: 'Penulis', tone: 'neutral' },
+  {
+    value: 'Author',
+    label: 'Penulis',
+    description: 'Tulis dan terbitkan postingan sendiri',
+    tone: 'neutral',
+  },
+  {
+    value: 'Editor',
+    label: 'Editor',
+    description: 'Kelola semua postingan, halaman, kategori, dan media',
+    tone: 'brand',
+  },
+  {
+    value: 'Admin',
+    label: 'Admin',
+    description: 'Kelola semua konten dan akun anggota tim',
+    tone: 'success',
+  },
+  {
+    value: 'Owner',
+    label: 'Pemilik',
+    description: 'Akses penuh sistem, tim, dan pengaturan',
+    tone: 'brand',
+  },
 ];
 
 const ADMIN_ROLE_OPTIONS = ALL_ROLE_OPTIONS.filter((r) => r.value !== 'Owner');
@@ -625,9 +647,15 @@ export const UsersView: Component<UsersViewProps> = (props) => {
               </div>
 
               <div class="space-y-1.5">
-                <span class="block text-xs font-semibold text-[var(--text-secondary)]">
-                  Peran Akses
-                </span>
+                <div class="flex items-center gap-1">
+                  <span class="text-xs font-semibold text-[var(--text-secondary)]">
+                    Peran Akses
+                  </span>
+                  <InfoTooltip
+                    label="Informasi peran akses"
+                    text="Menentukan hak akses anggota tim terhadap artikel, halaman, kategori, media, dan manajemen pengguna."
+                  />
+                </div>
                 <SelectDropdown<UserRole>
                   ariaLabel="Pilih peran pengguna"
                   value={formRole()}

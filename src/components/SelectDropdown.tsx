@@ -1,10 +1,11 @@
 import { For, Show, createSignal, onCleanup, onMount, type Component } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import { CheckIcon, ChevronDownIcon } from './Icons';
+import { CheckIcon, ChevronDownIcon, ChevronsUpDownIcon } from './Icons';
 
 export interface SelectOption<T extends string = string> {
   value: T;
   label: string;
+  description?: string;
   tone?: 'success' | 'brand' | 'warn' | 'neutral';
 }
 
@@ -29,11 +30,17 @@ export function SelectDropdown<T extends string = string>(
   const selectedOption = () =>
     props.options.find((o) => o.value === props.value) ?? props.options[0];
 
+  const hasDescriptions = () => props.options.some((o) => Boolean(o.description));
+
   const updatePosition = () => {
     if (!triggerRef) return;
     const rect = triggerRef.getBoundingClientRect();
-    const minMenuWidth = Math.max(rect.width, 168);
-    const estimatedHeight = props.options.length * 38 + 16;
+    const rich = hasDescriptions();
+    const minMenuWidth = Math.min(
+      window.innerWidth - 16,
+      Math.max(rect.width, rich ? 280 : 168),
+    );
+    const estimatedHeight = props.options.length * (rich ? 58 : 38) + 16;
     const spaceBelow = window.innerHeight - rect.bottom;
     const openUp = spaceBelow < estimatedHeight + 12 && rect.top > estimatedHeight + 12;
 
@@ -115,17 +122,24 @@ export function SelectDropdown<T extends string = string>(
         onClick={toggleOpen}
       >
         <span>{selectedOption()?.label ?? props.value}</span>
-        <ChevronDownIcon
-          size={14}
-          class={`select-chevron ${isOpen() ? 'is-open' : ''}`}
-        />
+        <Show
+          when={hasDescriptions() && props.variant !== 'pill'}
+          fallback={
+            <ChevronDownIcon
+              size={14}
+              class={`select-chevron ${isOpen() ? 'is-open' : ''}`}
+            />
+          }
+        >
+          <ChevronsUpDownIcon size={15} class="select-chevron shrink-0" />
+        </Show>
       </button>
 
       <Show when={isOpen()}>
         <Portal>
           <div
             ref={menuRef}
-            class="unified-dropdown-menu"
+            class={`unified-dropdown-menu ${hasDescriptions() ? 'has-descriptions' : ''}`}
             role="listbox"
             style={{
               top: `${coords().top}px`,
@@ -142,21 +156,34 @@ export function SelectDropdown<T extends string = string>(
                     role="option"
                     aria-selected={isSelected()}
                     class={`dropdown-action-btn select-option-btn ${
-                      isSelected() ? 'is-selected' : ''
-                    }`}
+                      opt.description ? 'has-description' : ''
+                    } ${isSelected() ? 'is-selected' : ''}`}
                     onClick={() => {
                       props.onChange(opt.value);
                       setIsOpen(false);
                     }}
                   >
-                    <span class="select-option-label">
-                      <Show when={opt.tone}>
-                        <span class={`option-dot is-${opt.tone}`} />
-                      </Show>
-                      <span>{opt.label}</span>
-                    </span>
+                    <Show
+                      when={opt.description}
+                      fallback={
+                        <span class="select-option-label">
+                          <Show when={opt.tone}>
+                            <span class={`option-dot is-${opt.tone}`} />
+                          </Show>
+                          <span>{opt.label}</span>
+                        </span>
+                      }
+                    >
+                      <span class="select-option-copy">
+                        <span class="select-option-title">{opt.label}</span>
+                        <span class="select-option-desc">{opt.description}</span>
+                      </span>
+                    </Show>
                     <Show when={isSelected()}>
-                      <CheckIcon size={14} class="select-option-check" />
+                      <CheckIcon
+                        size={opt.description ? 15 : 14}
+                        class="select-option-check"
+                      />
                     </Show>
                   </button>
                 );
