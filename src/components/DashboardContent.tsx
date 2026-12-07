@@ -6,6 +6,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  onCleanup,
   type Component,
 } from 'solid-js';
 import {
@@ -370,10 +371,42 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     setPageModalOpen(false);
   };
 
+  const TAG_COLOR_PRESETS = [
+    { hex: '#6366f1', label: 'Indigo' },
+    { hex: '#8b5cf6', label: 'Ungu' },
+    { hex: '#10b981', label: 'Hijau' },
+    { hex: '#0ea5e9', label: 'Biru Langit' },
+    { hex: '#3b82f6', label: 'Biru' },
+    { hex: '#f59e0b', label: 'Kuning' },
+    { hex: '#f97316', label: 'Oranye' },
+    { hex: '#ef4444', label: 'Merah' },
+  ] as const;
+
+  const [tagSlugTouched, setTagSlugTouched] = createSignal(false);
+
+  const slugifyTag = (raw: string) =>
+    raw
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
+  createEffect(() => {
+    if (!tagModalOpen()) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !savingTag()) {
+        setTagModalOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    onCleanup(() => document.removeEventListener('keydown', onKeyDown));
+  });
+
   const openNewTagModal = () => {
     setEditingTagId(null);
     setTagName('');
     setTagSlug('');
+    setTagSlugTouched(false);
     setTagDescription('');
     setTagColor('#6366f1');
     setTagNameError(null);
@@ -386,6 +419,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     setEditingTagId(tag.id);
     setTagName(tag.name);
     setTagSlug(tag.slug);
+    setTagSlugTouched(true);
     setTagDescription(tag.description);
     setTagColor(tag.color || '#6366f1');
     setTagNameError(null);
@@ -1692,12 +1726,31 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 <CloseIcon size={17} />
               </button>
             </div>
+
             <form
               class="flex flex-col gap-4"
               onSubmit={(e) => void handleSaveTag(e)}
               novalidate
             >
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Pratinjau Kategori */}
+              <div class="rounded-[var(--radius-control)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)] px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span
+                    class="w-2.5 h-2.5 rounded-full shrink-0 transition-colors"
+                    style={{ background: tagColor() }}
+                    aria-hidden="true"
+                  />
+                  <span class="text-[13px] font-semibold text-[var(--text-primary)] truncate">
+                    {tagName().trim() || 'Pratinjau Kategori'}
+                  </span>
+                </div>
+                <span class={`${tagPillClass} shrink-0 font-mono text-[11.5px]`}>
+                  /{tagSlug().trim() || slugifyTag(tagName()) || 'slug-kategori'}
+                </span>
+              </div>
+
+              {/* Nama & Alamat URL */}
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
                 <div class="form-field">
                   <label for="tag-modal-name">
                     Nama Kategori <span aria-hidden="true" class="text-red-500">*</span>
@@ -1713,7 +1766,12 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     aria-invalid={tagNameError() ? 'true' : 'false'}
                     aria-describedby={tagNameError() ? 'tag-modal-name-error' : undefined}
                     onInput={(e) => {
-                      setTagName(e.currentTarget.value);
+                      const val = e.currentTarget.value;
+                      setTagName(val);
+                      if (!tagSlugTouched()) {
+                        setTagSlug(slugifyTag(val));
+                        if (tagSlugError()) setTagSlugError(null);
+                      }
                       if (tagNameError()) setTagNameError(null);
                     }}
                     onBlur={() => {
@@ -1729,45 +1787,69 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   />
                   <FieldError id="tag-modal-name-error" message={tagNameError()} />
                 </div>
+
                 <div class="form-field">
                   <label for="tag-modal-slug">Alamat URL</label>
-                  <input
-                    id="tag-modal-slug"
-                    name="tagSlug"
-                    type="text"
-                    class="domain-input"
-                    autocapitalize="none"
-                    autocorrect="off"
-                    spellcheck={false}
-                    placeholder="studi-kasus"
-                    value={tagSlug()}
-                    aria-invalid={tagSlugError() ? 'true' : 'false'}
-                    aria-describedby={tagSlugError() ? 'tag-modal-slug-error' : undefined}
-                    onInput={(e) => {
-                      setTagSlug(e.currentTarget.value);
-                      if (tagSlugError()) setTagSlugError(null);
-                    }}
-                    onBlur={() => {
-                      if (tagSlug().trim()) {
-                        setTagSlugError(
-                          validateSlug(tagSlug().toLowerCase(), {
-                            allowLeadingSlash: false,
-                            label: 'Alamat URL',
-                          }),
-                        );
-                      }
-                    }}
-                  />
+                  <div class="relative flex items-center">
+                    <span
+                      class="pointer-events-none absolute left-3 text-[13px] font-mono text-[var(--text-muted)] select-none"
+                      aria-hidden="true"
+                    >
+                      /
+                    </span>
+                    <input
+                      id="tag-modal-slug"
+                      name="tagSlug"
+                      type="text"
+                      class="domain-input !pl-6 font-mono text-[12.5px]"
+                      autocapitalize="none"
+                      autocorrect="off"
+                      spellcheck={false}
+                      placeholder="studi-kasus"
+                      value={tagSlug()}
+                      aria-invalid={tagSlugError() ? 'true' : 'false'}
+                      aria-describedby={tagSlugError() ? 'tag-modal-slug-error' : undefined}
+                      onInput={(e) => {
+                        setTagSlugTouched(true);
+                        setTagSlug(e.currentTarget.value);
+                        if (tagSlugError()) setTagSlugError(null);
+                      }}
+                      onBlur={() => {
+                        if (tagSlug().trim()) {
+                          setTagSlugError(
+                            validateSlug(tagSlug().toLowerCase(), {
+                              allowLeadingSlash: false,
+                              label: 'Alamat URL',
+                            }),
+                          );
+                        }
+                      }}
+                    />
+                  </div>
                   <FieldError id="tag-modal-slug-error" message={tagSlugError()} />
                 </div>
               </div>
+
+              {/* Deskripsi */}
               <div class="form-field">
-                <label for="tag-modal-desc">Deskripsi</label>
+                <div class="flex items-center justify-between gap-2">
+                  <label for="tag-modal-desc">Deskripsi</label>
+                  <span
+                    class={`text-[11px] font-medium tabular-nums ${
+                      tagDescription().trim().length > 240
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {tagDescription().trim().length}/240
+                  </span>
+                </div>
                 <textarea
                   id="tag-modal-desc"
                   name="tagDescription"
-                  class="feedback-textarea"
-                  placeholder="Deskripsi singkat kategori ini..."
+                  rows={3}
+                  class="feedback-textarea !min-h-[80px]"
+                  placeholder="Jelaskan topik artikel yang termasuk dalam kategori ini..."
                   value={tagDescription()}
                   aria-invalid={tagDescError() ? 'true' : 'false'}
                   aria-describedby={tagDescError() ? 'tag-modal-desc-error' : undefined}
@@ -1778,17 +1860,61 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 />
                 <FieldError id="tag-modal-desc-error" message={tagDescError()} />
               </div>
+
+              {/* Warna Aksen */}
               <div class="form-field">
-                <label for="tag-modal-color">Warna Aksen</label>
-                <input
-                  id="tag-modal-color"
-                  name="tagColor"
-                  type="color"
-                  value={tagColor()}
-                  onInput={(e) => setTagColor(e.currentTarget.value)}
-                  class="w-14 h-[38px] p-0.5 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-white)]"
-                />
+                <span>Warna Aksen</span>
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-0.5">
+                  <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Pilihan warna kategori">
+                    <For each={TAG_COLOR_PRESETS}>
+                      {(preset) => {
+                        const isSelected = () =>
+                          tagColor().toLowerCase() === preset.hex.toLowerCase();
+                        return (
+                          <button
+                            type="button"
+                            class={`w-7 h-7 rounded-full inline-flex items-center justify-center transition-transform cursor-pointer hover:scale-110 ${
+                              isSelected()
+                                ? 'ring-2 ring-offset-2 ring-[var(--text-primary)] ring-offset-[var(--surface-elevated)] scale-105'
+                                : 'ring-1 ring-black/10 dark:ring-white/15'
+                            }`}
+                            style={{ background: preset.hex }}
+                            aria-label={`Pilih warna ${preset.label}`}
+                            aria-pressed={isSelected()}
+                            onClick={() => setTagColor(preset.hex)}
+                          >
+                            <Show when={isSelected()}>
+                              <CheckIcon size={13} class="text-white drop-shadow-xs" />
+                            </Show>
+                          </button>
+                        );
+                      }}
+                    </For>
+                  </div>
+
+                  <label
+                    for="tag-modal-color"
+                    class="inline-flex items-center gap-2 h-8 px-2.5 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-input)] text-xs font-mono text-[var(--text-secondary)] cursor-pointer hover:border-[var(--border-strong)] focus-within:ring-2 focus-within:ring-[var(--brand-primary)]/40 transition-colors"
+                  >
+                    <span
+                      class="w-3.5 h-3.5 rounded-full border border-black/10 dark:border-white/15 shrink-0"
+                      style={{ background: tagColor() }}
+                      aria-hidden="true"
+                    />
+                    <span>{tagColor().toUpperCase()}</span>
+                    <span class="visually-hidden">Pilih warna aksen kustom</span>
+                    <input
+                      id="tag-modal-color"
+                      name="tagColor"
+                      type="color"
+                      value={tagColor()}
+                      onInput={(e) => setTagColor(e.currentTarget.value)}
+                      class="sr-only"
+                    />
+                  </label>
+                </div>
               </div>
+
               <div class="modal-actions">
                 <button
                   type="button"
