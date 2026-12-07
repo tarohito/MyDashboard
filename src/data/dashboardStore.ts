@@ -325,13 +325,13 @@ export function createDashboardStore() {
           target
             ? `Postingan "${target.title}" dipindahkan ke Tempat Sampah.`
             : 'Postingan dipindahkan ke Tempat Sampah.',
-          { title: 'Berhasil Dihapus' },
+          { title: 'Dipindahkan ke Sampah' },
         );
       })
       .catch((err) => {
         setPosts(previousSnapshot);
         if (!(err instanceof ApiError && err.isUnauthorized)) {
-          notifyError(err, { title: 'Gagal Menghapus Postingan' });
+          notifyError(err, { title: 'Gagal Memindahkan Postingan' });
         }
       });
   };

@@ -1,10 +1,13 @@
 import { Show, createEffect, onCleanup, type Component } from 'solid-js';
 import { CloseIcon, TrashIcon } from './Icons';
 
+export type ConfirmModalMode = 'delete' | 'trash';
+
 interface ConfirmModalProps {
   open: boolean;
   entityLabel: string;
   itemName: string;
+  mode?: ConfirmModalMode;
   warningText?: string;
   confirmLabel?: string;
   cancelLabel?: string;
@@ -14,6 +17,8 @@ interface ConfirmModalProps {
 }
 
 export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
+  const isTrashMode = () => props.mode === 'trash';
+
   createEffect(() => {
     if (!props.open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -42,11 +47,19 @@ export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
         >
           <div class="modal-header">
             <div class="flex items-center gap-3 min-w-0">
-              <span class="w-9 h-9 rounded-[var(--radius-control)] bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400 inline-flex items-center justify-center shrink-0">
+              <span
+                class={`w-9 h-9 rounded-[var(--radius-control)] inline-flex items-center justify-center shrink-0 ${
+                  isTrashMode()
+                    ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                    : 'bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400'
+                }`}
+              >
                 <TrashIcon size={17} />
               </span>
               <h2 id="confirm-modal-title" class="modal-title truncate">
-                Hapus {props.entityLabel}?
+                {isTrashMode()
+                  ? `Pindahkan ${props.entityLabel} ke Sampah?`
+                  : `Hapus ${props.entityLabel}?`}
               </h2>
             </div>
 
@@ -62,11 +75,24 @@ export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
           </div>
 
           <p class="text-[13.5px] leading-relaxed text-[var(--text-secondary)] mb-3">
-            Apakah Anda yakin ingin menghapus{' '}
-            <mark class="px-1.5 py-0.5 rounded-[var(--radius-badge)] bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 font-semibold break-words">
-              {props.itemName}
-            </mark>
-            ? Data yang dihapus tidak dapat dikembalikan.
+            <Show
+              when={isTrashMode()}
+              fallback={
+                <>
+                  Apakah Anda yakin ingin menghapus{' '}
+                  <mark class="px-1.5 py-0.5 rounded-[var(--radius-badge)] bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 font-semibold break-words">
+                    {props.itemName}
+                  </mark>
+                  ? Data yang dihapus tidak dapat dikembalikan.
+                </>
+              }
+            >
+              Apakah Anda yakin ingin memindahkan{' '}
+              <mark class="px-1.5 py-0.5 rounded-[var(--radius-badge)] bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold break-words">
+                {props.itemName}
+              </mark>{' '}
+              ke Tempat Sampah? Anda masih dapat memulihkannya nanti melalui menu Tempat Sampah.
+            </Show>
           </p>
 
           <Show when={props.warningText}>
@@ -96,7 +122,11 @@ export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
               disabled={props.busy}
               onClick={() => void props.onConfirm()}
             >
-              {props.busy ? 'Menghapus...' : (props.confirmLabel ?? 'Ya, Hapus')}
+              {props.busy
+                ? isTrashMode()
+                  ? 'Memindahkan...'
+                  : 'Menghapus...'
+                : (props.confirmLabel ?? (isTrashMode() ? 'Pindahkan ke Sampah' : 'Ya, Hapus'))}
             </button>
           </div>
         </div>

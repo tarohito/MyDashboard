@@ -104,14 +104,14 @@ export async function deleteMediaAsset(id: string): Promise<boolean> {
       existing
         ? `Gambar "${existing.name}" dipindahkan ke Tempat Sampah.`
         : 'Gambar dipindahkan ke Tempat Sampah.',
-      { title: 'Berhasil Dihapus' },
+      { title: 'Dipindahkan ke Sampah' },
     );
     return true;
   } catch (err) {
-    const message = getErrorMessage(err, 'Gagal menghapus gambar.');
+    const message = getErrorMessage(err, 'Gagal memindahkan gambar ke Tempat Sampah.');
     setMediaError(message);
     if (!(err instanceof ApiError && err.isUnauthorized)) {
-      notifyError(message, { title: 'Gagal Menghapus Gambar' });
+      notifyError(message, { title: 'Gagal Memindahkan Gambar' });
     }
     return false;
   }

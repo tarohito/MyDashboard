@@ -37,7 +37,7 @@ import {
   TrashIcon,
 } from './Icons';
 import { ActionMenu } from './ActionMenu';
-import { ConfirmModal } from './ConfirmModal';
+import { ConfirmModal, type ConfirmModalMode } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
 import { FieldError } from './FieldError';
 import { GalleryView } from './GalleryView';
@@ -180,10 +180,11 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
   const [tagDescError, setTagDescError] = createSignal<string | null>(null);
   const [savingTag, setSavingTag] = createSignal(false);
 
-  // Delete Confirmation Modal state
+  // Delete / Move-to-Trash Confirmation Modal state
   const [pendingDelete, setPendingDelete] = createSignal<{
     entityLabel: string;
     itemName: string;
+    mode?: ConfirmModalMode;
     warningText?: string;
     onConfirm: () => void;
   } | null>(null);
@@ -1368,7 +1369,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                                     .catch(() => {}),
                               },
                               {
-                                label: 'Hapus postingan',
+                                label: 'Pindahkan ke sampah',
                                 icon: () => <TrashIcon size={15} />,
                                 danger: true,
                                 dividerBefore: true,
@@ -1376,6 +1377,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                                   setPendingDelete({
                                     entityLabel: 'Postingan',
                                     itemName: post.title,
+                                    mode: 'trash',
                                     onConfirm: () => props.store.deletePost(post.id),
                                   }),
                               },
@@ -1997,6 +1999,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
 
       <ConfirmModal
         open={Boolean(pendingDelete())}
+        mode={pendingDelete()?.mode ?? 'delete'}
         entityLabel={pendingDelete()?.entityLabel ?? 'Data'}
         itemName={pendingDelete()?.itemName ?? ''}
         warningText={pendingDelete()?.warningText}

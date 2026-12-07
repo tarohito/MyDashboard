@@ -485,9 +485,10 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
       {/* Move to Trash Confirmation Modal */}
       <ConfirmModal
         open={Boolean(pendingDelete())}
-        entityLabel="gambar"
+        mode="trash"
+        entityLabel="Gambar"
         itemName={pendingDelete()?.name ?? ''}
-        confirmLabel="Pindahkan ke sampah"
+        confirmLabel="Pindahkan ke Sampah"
         busy={deleting()}
         onConfirm={handleConfirmDelete}
         onCancel={() => setPendingDelete(null)}
