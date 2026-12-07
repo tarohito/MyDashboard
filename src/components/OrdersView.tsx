@@ -22,7 +22,6 @@ import {
   CloseIcon,
   CoinIcon,
   EditIcon,
-  ExternalLinkIcon,
   MessageCircleIcon,
   OrdersIcon,
   PlusIcon,
@@ -475,18 +474,6 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
                             <span>
                               {order.paymentTerms} · {order.paymentMethod}
                             </span>
-                            <Show when={order.previewUrl}>
-                              <span>•</span>
-                              <a
-                                href={order.previewUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="inline-flex items-center gap-1 text-[var(--brand-primary)] hover:underline font-medium"
-                              >
-                                <span>Pratinjau</span>
-                                <ExternalLinkIcon size={12} />
-                              </a>
-                            </Show>
                           </div>
                         </div>
 
