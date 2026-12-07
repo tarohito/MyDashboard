@@ -205,6 +205,7 @@ function App() {
               <div class="dashboard-frame">
                 <Sidebar
                   activeNav={activeNav()}
+                  userId={activeSession().user.id}
                   userRole={activeSession().user.role}
                   minimized={activeNav() === 'account'}
                   mobileOpen={mobileMenuOpen()}
