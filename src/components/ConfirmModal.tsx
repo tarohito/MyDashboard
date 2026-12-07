@@ -2,14 +2,10 @@ import { Show, createEffect, onCleanup, type Component, type JSX } from 'solid-j
 import { Portal } from 'solid-js/web';
 import { CloseIcon, TrashIcon } from './Icons';
 
-export type ConfirmModalMode = 'delete' | 'trash';
-
 interface ConfirmModalProps {
   open: boolean;
-  mode?: ConfirmModalMode;
   title?: string;
   description?: JSX.Element | string;
-  entityLabel?: string;
   itemName?: string;
   warningText?: string;
   confirmLabel?: string;
@@ -21,19 +17,9 @@ interface ConfirmModalProps {
 }
 
 export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
-  const isTrashMode = () => props.mode === 'trash';
-
-  const resolvedTitle = () => {
-    if (props.title) return props.title;
-    if (isTrashMode()) return 'Pindahkan ke sampah?';
-    return props.entityLabel ? `Hapus ${props.entityLabel}?` : 'Hapus data?';
-  };
-
-  const resolvedConfirmLabel = () =>
-    props.confirmLabel ?? (isTrashMode() ? 'Pindahkan' : 'Hapus');
-
-  const resolvedBusyLabel = () =>
-    props.busyLabel ?? (isTrashMode() ? 'Memindahkan...' : 'Menghapus...');
+  const resolvedTitle = () => props.title ?? 'Pindahkan ke sampah?';
+  const resolvedConfirmLabel = () => props.confirmLabel ?? 'Pindahkan';
+  const resolvedBusyLabel = () => props.busyLabel ?? 'Memindahkan...';
 
   createEffect(() => {
     if (!props.open) return;
@@ -64,13 +50,7 @@ export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
           >
             <div class="modal-header">
               <div class="flex items-center gap-3 min-w-0">
-                <span
-                  class={`w-9 h-9 rounded-[var(--radius-control)] inline-flex items-center justify-center shrink-0 ${
-                    isTrashMode()
-                      ? 'bg-[var(--surface-subtle)] text-[var(--text-secondary)]'
-                      : 'bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400'
-                  }`}
-                >
+                <span class="w-9 h-9 rounded-[var(--radius-control)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
                   <TrashIcon size={17} />
                 </span>
                 <h2 id="confirm-modal-title" class="modal-title truncate">
@@ -93,22 +73,12 @@ export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
               <Show
                 when={props.description !== undefined}
                 fallback={
-                  <Show
-                    when={isTrashMode()}
-                    fallback={
-                      <>
-                        <strong class="font-semibold text-[var(--text-primary)] break-words">
-                          {props.itemName ?? 'Data ini'}
-                        </strong>{' '}
-                        akan dihapus permanen dan tidak dapat dikembalikan.
-                      </>
-                    }
-                  >
+                  <>
                     <strong class="font-semibold text-[var(--text-primary)] break-words">
                       {props.itemName ?? 'Item ini'}
                     </strong>{' '}
                     akan dipindahkan ke Tempat Sampah dan masih dapat dipulihkan.
-                  </Show>
+                  </>
                 }
               >
                 {props.description}

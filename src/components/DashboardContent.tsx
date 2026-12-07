@@ -38,7 +38,7 @@ import {
   TrashIcon,
 } from './Icons';
 import { ActionMenu } from './ActionMenu';
-import { ConfirmModal, type ConfirmModalMode } from './ConfirmModal';
+import { ConfirmModal } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
 import { FieldError } from './FieldError';
 import { GalleryView } from './GalleryView';
@@ -94,7 +94,7 @@ const NAV_SUBTITLES: Record<NavSectionId, string> = {
   tags: 'Organisasi topik konten dan pengelompokan artikel publikasi.',
   gallery: 'Kelola seluruh gambar dan aset media yang digunakan pada publikasi Anda.',
   users: 'Kelola akun tim, peran akses (Pemilik, Admin, Editor, Penulis), dan sesi aktif.',
-  trash: 'Pulihkan postingan atau gambar yang terhapus, atau hapus secara permanen.',
+  trash: 'Pulihkan postingan, halaman, kategori, atau gambar yang dipindahkan ke sampah, atau hapus secara permanen.',
   account: 'Kelola informasi pribadi, keamanan, dan preferensi akun Anda.',
 };
 
@@ -181,14 +181,11 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
   const [tagDescError, setTagDescError] = createSignal<string | null>(null);
   const [savingTag, setSavingTag] = createSignal(false);
 
-  // Delete / Move-to-Trash Confirmation Modal state
+  // Move-to-Trash Confirmation Modal state
   const [pendingDelete, setPendingDelete] = createSignal<{
-    entityLabel?: string;
-    itemName?: string;
-    title?: string;
-    description?: () => JSX.Element | string;
+    title: string;
+    description: () => JSX.Element | string;
     confirmLabel?: string;
-    mode?: ConfirmModalMode;
     warningText?: string;
     onConfirm: () => void;
   } | null>(null);
@@ -1379,7 +1376,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                                 dividerBefore: true,
                                 onClick: () =>
                                   setPendingDelete({
-                                    mode: 'trash',
                                     title: 'Pindahkan postingan ke sampah?',
                                     description: () => (
                                       <>
@@ -1466,24 +1462,23 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                                 }),
                             },
                             {
-                              label: 'Hapus halaman',
+                              label: 'Pindahkan ke sampah',
                               icon: () => <TrashIcon size={15} />,
                               danger: true,
                               dividerBefore: true,
                               onClick: () =>
                                 setPendingDelete({
-                                  mode: 'delete',
-                                  title: 'Hapus halaman?',
+                                  title: 'Pindahkan halaman ke sampah?',
                                   description: () => (
                                     <>
                                       Halaman{' '}
                                       <strong class="font-semibold text-[var(--text-primary)] break-words">
                                         {page.title}
                                       </strong>{' '}
-                                      akan dihapus permanen dan tidak dapat dikembalikan.
+                                      akan dipindahkan ke Tempat Sampah dan masih dapat dipulihkan.
                                     </>
                                   ),
-                                  confirmLabel: 'Hapus',
+                                  confirmLabel: 'Pindahkan',
                                   onConfirm: () => props.store.deletePage(page.id),
                                 }),
                             },
@@ -1559,22 +1554,21 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                       const remaining = props.store.tags().filter((t) => t.id !== tag.id);
                       const fallbackName = remaining[0]?.name || 'Umum';
                       setPendingDelete({
-                        mode: 'delete',
-                        title: 'Hapus kategori?',
+                        title: 'Pindahkan kategori ke sampah?',
                         description: () => (
                           <>
                             Kategori{' '}
                             <strong class="font-semibold text-[var(--text-primary)] break-words">
                               {tag.name}
                             </strong>{' '}
-                            akan dihapus permanen.
+                            akan dipindahkan ke Tempat Sampah dan masih dapat dipulihkan.
                           </>
                         ),
                         warningText:
                           affected > 0
                             ? `Digunakan oleh ${affected} postingan dan akan dipindahkan otomatis ke "${fallbackName}".`
                             : undefined,
-                        confirmLabel: 'Hapus',
+                        confirmLabel: 'Pindahkan',
                         onConfirm: () => props.store.deleteTag(tag.id),
                       });
                     };
@@ -1626,7 +1620,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                                 onClick: () => openEditTagModal(tag),
                               },
                               {
-                                label: 'Hapus kategori',
+                                label: 'Pindahkan ke sampah',
                                 icon: () => <TrashIcon size={15} />,
                                 danger: true,
                                 dividerBefore: true,
@@ -1672,7 +1666,14 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
 
         {/* 8. TEMPAT SAMPAH */}
         <Match when={props.activeNav === 'trash'}>
-          <TrashView onPostRestored={() => void props.store.syncPostsFromServer()} />
+          <TrashView
+            trashedPages={props.store.trashedPages()}
+            onPostRestored={() => void props.store.syncPostsFromServer()}
+            onTagRestored={() => void props.store.syncTagsFromServer()}
+            onRestorePage={props.store.restorePage}
+            onPermanentDeletePage={props.store.permanentDeletePage}
+            onEmptyTrashedPages={props.store.emptyTrashedPages}
+          />
         </Match>
       </Switch>
 
@@ -2032,11 +2033,8 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
 
       <ConfirmModal
         open={Boolean(pendingDelete())}
-        mode={pendingDelete()?.mode ?? 'delete'}
         title={pendingDelete()?.title}
-        description={pendingDelete()?.description?.()}
-        entityLabel={pendingDelete()?.entityLabel}
-        itemName={pendingDelete()?.itemName}
+        description={pendingDelete()?.description()}
         confirmLabel={pendingDelete()?.confirmLabel}
         warningText={pendingDelete()?.warningText}
         onCancel={() => setPendingDelete(null)}

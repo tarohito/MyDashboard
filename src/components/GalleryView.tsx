@@ -487,7 +487,6 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
       {/* Move to Trash Confirmation Modal */}
       <ConfirmModal
         open={Boolean(pendingDelete())}
-        mode="trash"
         title="Pindahkan gambar ke sampah?"
         description={
           <>

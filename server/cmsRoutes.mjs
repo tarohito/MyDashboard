@@ -659,7 +659,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
   app.get('/api/trash', requireAuth, (c) => {
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
-    const canManageMedia = ['Owner', 'Admin', 'Editor'].includes(role);
+    const canManageEditorial = ['Owner', 'Admin', 'Editor'].includes(role);
 
     const trashedPosts = cmsDb.posts
       .filter((p) => {
@@ -671,13 +671,19 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       })
       .sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)));
 
-    const trashedMedia = canManageMedia
+    const trashedMedia = canManageEditorial
       ? cmsDb.media
           .filter((m) => Boolean(m.deletedAt))
           .sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)))
       : [];
 
-    return c.json({ posts: trashedPosts, media: trashedMedia });
+    const trashedTags = canManageEditorial
+      ? cmsDb.tags
+          .filter((t) => Boolean(t.deletedAt))
+          .sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)))
+      : [];
+
+    return c.json({ posts: trashedPosts, media: trashedMedia, tags: trashedTags });
   });
 
   app.post('/api/trash/posts/:id/restore', requireAuth, requireCsrf, (c) => {
@@ -751,6 +757,53 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     return c.json({ ok: true });
   });
 
+  app.post('/api/trash/tags/:id/restore', requireAuth, requireCsrf, (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin memulihkan kategori.' }, 403);
+    }
+
+    const id = c.req.param('id');
+    const target = cmsDb.tags.find((t) => t.id === id && t.deletedAt);
+    if (!target) {
+      return c.json({ error: 'Kategori di tempat sampah tidak ditemukan.' }, 404);
+    }
+
+    const nameConflict = cmsDb.tags.some(
+      (t) => !t.deletedAt && t.id !== id && t.name.toLowerCase() === target.name.toLowerCase(),
+    );
+    if (nameConflict) {
+      return c.json(
+        { error: `Kategori aktif dengan nama "${target.name}" sudah ada.` },
+        409,
+      );
+    }
+
+    target.slug = ensureUniqueTagSlug(target.slug || target.name, target.id);
+    delete target.deletedAt;
+    saveCmsDb();
+    return c.json({ ok: true, tag: target });
+  });
+
+  app.delete('/api/trash/tags/:id', requireAuth, requireCsrf, (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin menghapus permanen kategori.' }, 403);
+    }
+
+    const id = c.req.param('id');
+    const target = cmsDb.tags.find((t) => t.id === id && t.deletedAt);
+    if (!target) {
+      return c.json({ error: 'Kategori di tempat sampah tidak ditemukan.' }, 404);
+    }
+
+    cmsDb.tags = cmsDb.tags.filter((t) => t.id !== id);
+    saveCmsDb();
+    return c.json({ ok: true });
+  });
+
   app.delete('/api/trash/empty', requireAuth, requireCsrf, (c) => {
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
@@ -767,11 +820,12 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     trashedMedia.forEach(removePhysicalUpload);
     cmsDb.media = cmsDb.media.filter((m) => !m.deletedAt);
     cmsDb.posts = cmsDb.posts.filter((p) => !p.deletedAt);
+    cmsDb.tags = cmsDb.tags.filter((t) => !t.deletedAt);
     saveCmsDb();
     return c.json({ ok: true });
   });
 
-  // --- TAGS / KATEGORI CRUD + POST SYNC + SAFE DELETE ---
+  // --- TAGS / KATEGORI CRUD + POST SYNC + MOVE TO TRASH ---
   function sanitizeTagColor(raw) {
     const val = String(raw || '').trim();
     return /^#[0-9a-fA-F]{6}$/.test(val) ? val : '#6366f1';
@@ -781,7 +835,11 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     const base = slugify(desired) || `kategori-${Date.now()}`;
     let candidate = base;
     let suffix = 2;
-    while (cmsDb.tags.some((t) => t.slug.toLowerCase() === candidate && t.id !== excludeId)) {
+    while (
+      cmsDb.tags.some(
+        (t) => !t.deletedAt && t.slug.toLowerCase() === candidate && t.id !== excludeId,
+      )
+    ) {
       candidate = `${base}-${suffix}`;
       suffix += 1;
     }
@@ -789,7 +847,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
   }
 
   app.get('/api/tags', requireAuth, (c) => {
-    return c.json({ tags: cmsDb.tags });
+    return c.json({ tags: cmsDb.tags.filter((t) => !t.deletedAt) });
   });
 
   app.post('/api/tags', requireAuth, requireCsrf, async (c) => {
@@ -808,7 +866,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     if (name.length < 2 || name.length > 60) {
       return c.json({ error: 'Nama kategori harus terdiri dari 2 hingga 60 karakter.' }, 400);
     }
-    if (cmsDb.tags.some((t) => t.name.toLowerCase() === name.toLowerCase())) {
+    if (cmsDb.tags.some((t) => !t.deletedAt && t.name.toLowerCase() === name.toLowerCase())) {
       return c.json({ error: `Kategori "${name}" sudah ada.` }, 409);
     }
 
@@ -819,7 +877,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
         400,
       );
     }
-    if (rawSlug && cmsDb.tags.some((t) => t.slug.toLowerCase() === rawSlug)) {
+    if (rawSlug && cmsDb.tags.some((t) => !t.deletedAt && t.slug.toLowerCase() === rawSlug)) {
       return c.json({ error: `Slug "${rawSlug}" sudah digunakan kategori lain.` }, 409);
     }
 
@@ -849,7 +907,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     }
 
     const id = c.req.param('id');
-    const existing = cmsDb.tags.find((t) => t.id === id);
+    const existing = cmsDb.tags.find((t) => t.id === id && !t.deletedAt);
     if (!existing) {
       return c.json({ error: 'Kategori tidak ditemukan.' }, 404);
     }
@@ -867,7 +925,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     }
     if (
       cmsDb.tags.some(
-        (t) => t.id !== id && t.name.toLowerCase() === nextName.toLowerCase(),
+        (t) => !t.deletedAt && t.id !== id && t.name.toLowerCase() === nextName.toLowerCase(),
       )
     ) {
       return c.json({ error: `Kategori "${nextName}" sudah ada.` }, 409);
@@ -883,7 +941,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     }
     if (
       rawSlug &&
-      cmsDb.tags.some((t) => t.id !== id && t.slug.toLowerCase() === rawSlug)
+      cmsDb.tags.some((t) => !t.deletedAt && t.id !== id && t.slug.toLowerCase() === rawSlug)
     ) {
       return c.json({ error: `Slug "${rawSlug}" sudah digunakan kategori lain.` }, 409);
     }
@@ -927,17 +985,17 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
     if (!['Owner', 'Admin', 'Editor'].includes(role)) {
-      return c.json({ error: 'Anda tidak memiliki izin menghapus kategori.' }, 403);
+      return c.json({ error: 'Anda tidak memiliki izin memindahkan kategori ke sampah.' }, 403);
     }
 
     const id = c.req.param('id');
-    const target = cmsDb.tags.find((t) => t.id === id);
+    const target = cmsDb.tags.find((t) => t.id === id && !t.deletedAt);
     if (!target) {
       return c.json({ error: 'Kategori tidak ditemukan.' }, 404);
     }
 
-    const remaining = cmsDb.tags.filter((t) => t.id !== id);
-    const fallbackTag = remaining[0]?.name || 'Umum';
+    const remainingActive = cmsDb.tags.filter((t) => t.id !== id && !t.deletedAt);
+    const fallbackTag = remainingActive[0]?.name || 'Umum';
     let reassignedPostsCount = 0;
 
     cmsDb.posts = cmsDb.posts.map((p) => {
@@ -948,7 +1006,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       return p;
     });
 
-    cmsDb.tags = remaining;
+    target.deletedAt = new Date().toISOString();
     saveCmsDb();
     return c.json({ ok: true, reassignedPostsCount, fallbackTag });
   });
@@ -979,8 +1037,10 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
 
     const today = new Date().toISOString().slice(0, 10);
     const tagUrls = cmsDb.tags
-      .filter((t) =>
-        published.some((p) => String(p.tag || '').toLowerCase() === t.name.toLowerCase()),
+      .filter(
+        (t) =>
+          !t.deletedAt &&
+          published.some((p) => String(p.tag || '').toLowerCase() === t.name.toLowerCase()),
       )
       .map(
         (t) =>

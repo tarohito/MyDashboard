@@ -91,6 +91,7 @@ export async function deletePostApi(id: string): Promise<void> {
 export interface TrashPayload {
   posts: (PostItem & { deletedAt?: string })[];
   media: (MediaAsset & { deletedAt?: string })[];
+  tags: (TagItem & { deletedAt?: string })[];
 }
 
 export async function fetchTrashApi(): Promise<TrashPayload> {
@@ -100,6 +101,7 @@ export async function fetchTrashApi(): Promise<TrashPayload> {
   return {
     posts: Array.isArray(data.posts) ? data.posts : [],
     media: Array.isArray(data.media) ? data.media : [],
+    tags: Array.isArray(data.tags) ? data.tags : [],
   };
 }
 
@@ -127,6 +129,20 @@ export async function restoreMediaApi(id: string): Promise<MediaAsset> {
 
 export async function permanentDeleteMediaApi(id: string): Promise<void> {
   await cmsRequest<{ ok: boolean }>(`/api/trash/media/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function restoreTagApi(id: string): Promise<TagItem> {
+  const data = await cmsRequest<{ ok: boolean; tag: TagItem }>(
+    `/api/trash/tags/${encodeURIComponent(id)}/restore`,
+    { method: 'POST' },
+  );
+  return data.tag;
+}
+
+export async function permanentDeleteTagApi(id: string): Promise<void> {
+  await cmsRequest<{ ok: boolean }>(`/api/trash/tags/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
 }

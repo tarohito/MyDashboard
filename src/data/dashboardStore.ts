@@ -50,6 +50,10 @@ export interface PageItem {
   updatedAt: string;
 }
 
+export interface TrashedPageItem extends PageItem {
+  deletedAt: string;
+}
+
 export interface TagItem {
   id: string;
   name: string;
@@ -61,6 +65,7 @@ export interface TagItem {
 const STORAGE_KEYS = {
   posts: 'ghostdash_v1_posts',
   pages: 'ghostdash_v1_pages',
+  trashedPages: 'ghostdash_v1_trashed_pages',
   tags: 'ghostdash_v1_tags',
 } as const;
 
@@ -209,6 +214,9 @@ export function createDashboardStore() {
   const [pages, setPages] = createSignal<PageItem[]>(
     loadInitial(STORAGE_KEYS.pages, DEFAULT_PAGES),
   );
+  const [trashedPages, setTrashedPages] = createSignal<TrashedPageItem[]>(
+    loadInitial(STORAGE_KEYS.trashedPages, []),
+  );
   const [tags, setTags] = createSignal<TagItem[]>(
     loadInitial(STORAGE_KEYS.tags, DEFAULT_TAGS),
   );
@@ -225,6 +233,7 @@ export function createDashboardStore() {
 
   createEffect(() => persist(STORAGE_KEYS.posts, posts()));
   createEffect(() => persist(STORAGE_KEYS.pages, pages()));
+  createEffect(() => persist(STORAGE_KEYS.trashedPages, trashedPages()));
   createEffect(() => persist(STORAGE_KEYS.tags, tags()));
 
   const syncPostsFromServer = async () => {
@@ -361,11 +370,34 @@ export function createDashboardStore() {
 
   const deletePage = (id: string) => {
     const existing = pages().find((p) => p.id === id);
+    if (!existing) return;
     setPages((prev) => prev.filter((p) => p.id !== id));
-    notifySuccess(
-      existing ? `Halaman "${existing.title}" berhasil dihapus.` : 'Halaman berhasil dihapus.',
-      { title: 'Halaman Dihapus' },
-    );
+    setTrashedPages((prev) => [
+      { ...existing, deletedAt: new Date().toISOString() },
+      ...prev.filter((p) => p.id !== id),
+    ]);
+    notifySuccess(`Halaman "${existing.title}" dipindahkan ke Tempat Sampah.`, {
+      title: 'Dipindahkan ke Sampah',
+    });
+  };
+
+  const restorePage = (id: string) => {
+    const target = trashedPages().find((p) => p.id === id);
+    if (!target) return;
+    const { deletedAt: _removed, ...restored } = target;
+    setTrashedPages((prev) => prev.filter((p) => p.id !== id));
+    setPages((prev) => [restored, ...prev.filter((p) => p.id !== id)]);
+    notifySuccess(`Halaman "${restored.title}" berhasil dipulihkan.`, {
+      title: 'Berhasil Dipulihkan',
+    });
+  };
+
+  const permanentDeletePage = (id: string) => {
+    setTrashedPages((prev) => prev.filter((p) => p.id !== id));
+  };
+
+  const emptyTrashedPages = () => {
+    setTrashedPages([]);
   };
 
   const [tagsSyncError, setTagsSyncError] = createSignal<string | null>(null);
@@ -487,16 +519,16 @@ export function createDashboardStore() {
             : '';
         notifySuccess(
           existing
-            ? `Kategori "${existing.name}" berhasil dihapus.${detail}`
-            : `Kategori berhasil dihapus.${detail}`,
-          { title: 'Kategori Dihapus' },
+            ? `Kategori "${existing.name}" dipindahkan ke Tempat Sampah.${detail}`
+            : `Kategori dipindahkan ke Tempat Sampah.${detail}`,
+          { title: 'Dipindahkan ke Sampah' },
         );
       })
       .catch((err) => {
         setTags(prevTags);
         setPosts(prevPosts);
         if (!(err instanceof ApiError && err.isUnauthorized)) {
-          notifyError(err, { title: 'Gagal Menghapus Kategori' });
+          notifyError(err, { title: 'Gagal Memindahkan Kategori' });
         }
       });
   };
@@ -504,6 +536,7 @@ export function createDashboardStore() {
   return {
     posts,
     pages,
+    trashedPages,
     tags,
     syncError,
     tagsSyncError,
@@ -515,6 +548,9 @@ export function createDashboardStore() {
     addPage,
     updatePage,
     deletePage,
+    restorePage,
+    permanentDeletePage,
+    emptyTrashedPages,
     addTag,
     updateTag,
     deleteTag,

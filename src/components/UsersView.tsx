@@ -705,7 +705,6 @@ export const UsersView: Component<UsersViewProps> = (props) => {
 
       <ConfirmModal
         open={Boolean(pendingDeleteUser())}
-        mode="delete"
         title="Hapus pengguna?"
         description={
           <>

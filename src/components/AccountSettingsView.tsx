@@ -1006,7 +1006,6 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
 
       <ConfirmModal
         open={Boolean(pendingDeleteSsh())}
-        mode="delete"
         title="Hapus SSH key?"
         description={
           <>
