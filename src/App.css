@@ -902,6 +902,10 @@ html.is-dragging-nav * {
   animation: modal-card-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.modal-card-wide {
+  max-width: 680px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .modal-backdrop,
   .modal-card {
