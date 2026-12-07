@@ -1,6 +1,8 @@
 import { For, Show, createMemo, createSignal, onMount, type Component } from 'solid-js';
 import type { PostItem } from '../data/dashboardStore';
+import { notifySuccess } from '../data/errorStore';
 import { syncMediaLibrary, type MediaAsset } from '../data/mediaLibrary';
+import { getErrorMessage } from '../services/apiError';
 import {
   emptyTrashApi,
   fetchTrashApi,
@@ -107,13 +109,19 @@ export const TrashView: Component<TrashViewProps> = (props) => {
         await restorePostApi(entry.id);
         setTrashedPosts((prev) => prev.filter((p) => p.id !== entry.id));
         props.onPostRestored();
+        notifySuccess(`Postingan "${entry.title}" berhasil dipulihkan.`, {
+          title: 'Berhasil Dipulihkan',
+        });
       } else {
         await restoreMediaApi(entry.id);
         setTrashedMedia((prev) => prev.filter((m) => m.id !== entry.id));
         void syncMediaLibrary();
+        notifySuccess(`Gambar "${entry.title}" berhasil dipulihkan.`, {
+          title: 'Berhasil Dipulihkan',
+        });
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memulihkan item.');
+      setError(getErrorMessage(err, 'Gagal memulihkan item.'));
     } finally {
       setBusyId(null);
     }
@@ -133,8 +141,11 @@ export const TrashView: Component<TrashViewProps> = (props) => {
         setTrashedMedia((prev) => prev.filter((m) => m.id !== target.id));
       }
       setPendingPermanent(null);
+      notifySuccess(`"${target.title}" berhasil dihapus secara permanen.`, {
+        title: 'Dihapus Permanen',
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menghapus permanen.');
+      setError(getErrorMessage(err, 'Gagal menghapus permanen.'));
     } finally {
       setBusyId(null);
     }
@@ -148,8 +159,11 @@ export const TrashView: Component<TrashViewProps> = (props) => {
       setTrashedPosts([]);
       setTrashedMedia([]);
       setEmptyConfirmOpen(false);
+      notifySuccess('Semua item di Tempat Sampah berhasil dihapus permanen.', {
+        title: 'Tempat Sampah Dikosongkan',
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mengosongkan tempat sampah.');
+      setError(getErrorMessage(err, 'Gagal mengosongkan tempat sampah.'));
     } finally {
       setEmptying(false);
     }

@@ -5,7 +5,7 @@ import {
   fetchMediaAssetsApi,
   uploadMediaFileApi,
 } from '../services/cmsClient';
-import { notifyError } from './errorStore';
+import { notifyError, notifySuccess } from './errorStore';
 
 export type MediaFileType = 'JPEG' | 'PNG' | 'WEBP' | 'SVG';
 
@@ -78,6 +78,9 @@ export async function uploadMediaFile(file: File): Promise<MediaAsset | null> {
   try {
     const uploaded = await uploadMediaFileApi(file);
     setMediaAssets((prev) => [uploaded, ...prev.filter((a) => a.id !== uploaded.id)]);
+    notifySuccess(`Gambar "${uploaded.name}" berhasil diunggah.`, {
+      title: 'Unggah Berhasil',
+    });
     return uploaded;
   } catch (err) {
     const message = getErrorMessage(err, 'Gagal mengunggah gambar.');
@@ -93,9 +96,16 @@ export async function uploadMediaFile(file: File): Promise<MediaAsset | null> {
 
 export async function deleteMediaAsset(id: string): Promise<boolean> {
   setMediaError(null);
+  const existing = mediaAssets().find((a) => a.id === id);
   try {
     await deleteMediaAssetApi(id);
     setMediaAssets((prev) => prev.filter((a) => a.id !== id));
+    notifySuccess(
+      existing
+        ? `Gambar "${existing.name}" dipindahkan ke Tempat Sampah.`
+        : 'Gambar dipindahkan ke Tempat Sampah.',
+      { title: 'Berhasil Dihapus' },
+    );
     return true;
   } catch (err) {
     const message = getErrorMessage(err, 'Gagal menghapus gambar.');

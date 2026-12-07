@@ -9,7 +9,7 @@ import {
   type Component,
   type JSX,
 } from 'solid-js';
-import { notifyError } from '../data/errorStore';
+import { notifyError, notifySuccess } from '../data/errorStore';
 import { ApiError, getErrorMessage } from '../services/apiError';
 import {
   canManageUsers,
@@ -234,6 +234,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
     setDraftError(null);
     saveProfile({ ...profile(), [field]: trimmed });
     setEditingField(null);
+    notifySuccess(`${label} berhasil diperbarui.`, { title: 'Profil Disimpan' });
   };
 
   const toggleNotif = (key: keyof NotifPrefs) => {
@@ -257,6 +258,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
     try {
       localStorage.setItem(`${storagePrefix()}_ai_memory`, aiMemory());
       setAiSavedNotice(true);
+      notifySuccess('Preferensi Memori AI berhasil disimpan.', { title: 'Tersimpan' });
       window.setTimeout(() => setAiSavedNotice(false), 2500);
     } catch (err) {
       notifyError(err, { title: 'Gagal Menyimpan Memori AI' });
@@ -307,6 +309,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
     setSshKeys(next);
     try {
       localStorage.setItem(`${storagePrefix()}_ssh`, JSON.stringify(next));
+      notifySuccess(`SSH key "${label}" berhasil ditambahkan.`, { title: 'SSH Key Disimpan' });
     } catch (err) {
       notifyError(err, { title: 'Gagal Menyimpan Kunci SSH' });
     }
@@ -317,10 +320,15 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
   };
 
   const removeSshKey = (id: string) => {
+    const target = sshKeys().find((k) => k.id === id);
     const next = sshKeys().filter((k) => k.id !== id);
     setSshKeys(next);
     try {
       localStorage.setItem(`${storagePrefix()}_ssh`, JSON.stringify(next));
+      notifySuccess(
+        target ? `SSH key "${target.label}" berhasil dihapus.` : 'SSH key berhasil dihapus.',
+        { title: 'SSH Key Dihapus' },
+      );
     } catch (err) {
       notifyError(err, { title: 'Gagal Menghapus Kunci SSH' });
     }
@@ -333,6 +341,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
         props.onLoggedOut();
       } else {
         await refreshSessions();
+        notifySuccess('Sesi perangkat berhasil dicabut.', { title: 'Sesi Dicabut' });
       }
     } catch (err) {
       if (!(err instanceof ApiError && err.isUnauthorized)) {

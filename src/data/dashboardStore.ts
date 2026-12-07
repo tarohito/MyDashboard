@@ -6,7 +6,7 @@ import {
   fetchPostsApi,
   updatePostApi,
 } from '../services/cmsClient';
-import { notifyError } from './errorStore';
+import { notifyError, notifySuccess } from './errorStore';
 
 export type PostStatus = 'Draft' | 'Scheduled' | 'Published';
 export type PageStatus = 'Published' | 'Draft';
@@ -239,6 +239,7 @@ export function createDashboardStore() {
 
   const addPost = async (
     input: Omit<PostItem, 'id' | 'views' | 'updatedAt' | 'author'> & { author?: string },
+    options: { silent?: boolean } = {},
   ): Promise<PostItem> => {
     const tempId = `post-${Date.now()}`;
     const optimistic: PostItem = {
@@ -256,6 +257,15 @@ export function createDashboardStore() {
         author: input.author?.trim() || 'Admin',
       });
       setPosts((prev) => prev.map((p) => (p.id === tempId ? saved : p)));
+      if (!options.silent) {
+        const msg =
+          saved.status === 'Published'
+            ? `Postingan "${saved.title}" berhasil diterbitkan.`
+            : saved.status === 'Scheduled'
+              ? `Postingan "${saved.title}" berhasil dijadwalkan.`
+              : `Draf "${saved.title}" berhasil disimpan.`;
+        notifySuccess(msg, { title: 'Postingan Disimpan' });
+      }
       return saved;
     } catch (err) {
       // Roll back optimistic item when server rejects creation
@@ -270,6 +280,7 @@ export function createDashboardStore() {
   const updatePost = async (
     id: string,
     patch: Partial<PostItem>,
+    options: { silent?: boolean } = {},
   ): Promise<PostItem> => {
     const previous = posts().find((p) => p.id === id);
     setPosts((prev) =>
@@ -278,6 +289,16 @@ export function createDashboardStore() {
     try {
       const saved = await updatePostApi(id, patch);
       setPosts((prev) => prev.map((p) => (p.id === id ? saved : p)));
+      if (!options.silent) {
+        const isStatusOnly =
+          Object.keys(patch).length === 1 && patch.status !== undefined;
+        notifySuccess(
+          isStatusOnly
+            ? `Status "${saved.title}" berhasil diperbarui.`
+            : `Perubahan pada "${saved.title}" berhasil disimpan.`,
+          { title: 'Berhasil Disimpan' },
+        );
+      }
       return saved;
     } catch (err) {
       if (previous) {
@@ -292,13 +313,23 @@ export function createDashboardStore() {
 
   const deletePost = (id: string) => {
     const previousSnapshot = posts();
+    const target = previousSnapshot.find((p) => p.id === id);
     setPosts((prev) => prev.filter((p) => p.id !== id));
-    void deletePostApi(id).catch((err) => {
-      setPosts(previousSnapshot);
-      if (!(err instanceof ApiError && err.isUnauthorized)) {
-        notifyError(err, { title: 'Gagal Menghapus Postingan' });
-      }
-    });
+    void deletePostApi(id)
+      .then(() => {
+        notifySuccess(
+          target
+            ? `Postingan "${target.title}" dipindahkan ke Tempat Sampah.`
+            : 'Postingan dipindahkan ke Tempat Sampah.',
+          { title: 'Berhasil Dihapus' },
+        );
+      })
+      .catch((err) => {
+        setPosts(previousSnapshot);
+        if (!(err instanceof ApiError && err.isUnauthorized)) {
+          notifyError(err, { title: 'Gagal Menghapus Postingan' });
+        }
+      });
   };
 
   const addPage = (input: Omit<PageItem, 'id' | 'updatedAt'>) => {
@@ -307,24 +338,46 @@ export function createDashboardStore() {
       { ...input, slug: cleanSlug, id: `page-${Date.now()}`, updatedAt: 'Baru saja' },
       ...prev,
     ]);
+    notifySuccess(`Halaman "${input.title}" berhasil disimpan.`, {
+      title: 'Halaman Disimpan',
+    });
   };
 
   const updatePage = (id: string, patch: Partial<PageItem>) => {
+    const existing = pages().find((p) => p.id === id);
     setPages((prev) =>
       prev.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: 'Baru saja' } : p)),
+    );
+    const label = patch.title ?? existing?.title;
+    notifySuccess(
+      label ? `Perubahan halaman "${label}" berhasil disimpan.` : 'Perubahan halaman berhasil disimpan.',
+      { title: 'Halaman Diperbarui' },
     );
   };
 
   const deletePage = (id: string) => {
+    const existing = pages().find((p) => p.id === id);
     setPages((prev) => prev.filter((p) => p.id !== id));
+    notifySuccess(
+      existing ? `Halaman "${existing.title}" berhasil dihapus.` : 'Halaman berhasil dihapus.',
+      { title: 'Halaman Dihapus' },
+    );
   };
 
   const addTag = (input: Omit<TagItem, 'id'>) => {
     setTags((prev) => [{ ...input, id: `tag-${Date.now()}` }, ...prev]);
+    notifySuccess(`Kategori "${input.name}" berhasil ditambahkan.`, {
+      title: 'Kategori Disimpan',
+    });
   };
 
   const deleteTag = (id: string) => {
+    const existing = tags().find((t) => t.id === id);
     setTags((prev) => prev.filter((t) => t.id !== id));
+    notifySuccess(
+      existing ? `Kategori "${existing.name}" berhasil dihapus.` : 'Kategori berhasil dihapus.',
+      { title: 'Kategori Dihapus' },
+    );
   };
 
   return {

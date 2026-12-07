@@ -7,6 +7,7 @@ import {
   onMount,
   type Component,
 } from 'solid-js';
+import { notifySuccess } from '../data/errorStore';
 import { getErrorMessage } from '../services/apiError';
 import {
   createUserAccount,
@@ -162,6 +163,7 @@ export const UsersView: Component<UsersViewProps> = (props) => {
 
   const showNotice = (msg: string) => {
     setNoticeMsg(msg);
+    notifySuccess(msg, { title: 'Berhasil' });
     window.setTimeout(() => {
       if (noticeMsg() === msg) setNoticeMsg('');
     }, 3500);

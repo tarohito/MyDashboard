@@ -245,14 +245,17 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
   ): Promise<string | null> => {
     const targetId = existingId || editingPost()?.id || null;
     if (targetId) {
-      await props.store.updatePost(targetId, payload);
+      await props.store.updatePost(targetId, payload, { silent: true });
       return targetId;
     }
-    const saved = await props.store.addPost({
-      ...payload,
-      status: 'Draft',
-      authorId: props.currentUser.id,
-    });
+    const saved = await props.store.addPost(
+      {
+        ...payload,
+        status: 'Draft',
+        authorId: props.currentUser.id,
+      },
+      { silent: true },
+    );
     setEditingPost(saved);
     return saved.id;
   };
