@@ -2889,6 +2889,10 @@ td .select-dropdown-wrap {
 }
 
 /* Dark Theme Surface & Control Overrides */
+:root[data-theme='dark'] .main-stage {
+  background-color: var(--canvas-bg);
+}
+
 :root[data-theme='dark'] .sidebar {
   border-right-color: var(--border-subtle);
 }

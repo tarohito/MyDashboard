@@ -288,7 +288,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
   };
 
   return (
-    <div class="flex flex-col flex-1 min-h-0 h-full overflow-hidden bg-[var(--surface-canvas)]">
+    <div class="flex flex-col flex-1 min-h-0 h-full overflow-hidden bg-[var(--canvas-bg)]">
       {/* Top Editor Header Bar (seragam dengan PostEditor) */}
       <header class="shrink-0 h-14 px-4 sm:px-6 border-b border-[var(--border-subtle)] bg-[var(--surface-card)] flex items-center justify-between gap-3">
         <div class="flex items-center gap-2 min-w-0">
