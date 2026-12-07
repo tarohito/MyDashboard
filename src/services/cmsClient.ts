@@ -1,4 +1,4 @@
-import type { PostItem } from '../data/dashboardStore';
+import type { PostItem, TagItem } from '../data/dashboardStore';
 import type { MediaAsset } from '../data/mediaLibrary';
 import { apiFetchJson, type ApiFetchOptions } from './apiError';
 
@@ -135,4 +135,44 @@ export async function emptyTrashApi(): Promise<void> {
   await cmsRequest<{ ok: boolean }>('/api/trash/empty', {
     method: 'DELETE',
   });
+}
+
+// --- Tags (Kategori) API ---
+export async function fetchTagsApi(): Promise<TagItem[]> {
+  const data = await cmsRequest<{ tags: TagItem[] }>('/api/tags', {
+    method: 'GET',
+  });
+  return Array.isArray(data.tags) ? data.tags : [];
+}
+
+export async function createTagApi(payload: Omit<TagItem, 'id'>): Promise<TagItem> {
+  const data = await cmsRequest<{ tag: TagItem }>('/api/tags', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return data.tag;
+}
+
+export async function updateTagApi(
+  id: string,
+  patch: Partial<Omit<TagItem, 'id'>>,
+): Promise<{ tag: TagItem; updatedPostsCount: number }> {
+  return cmsRequest<{ tag: TagItem; updatedPostsCount: number }>(
+    `/api/tags/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    },
+  );
+}
+
+export async function deleteTagApi(
+  id: string,
+): Promise<{ ok: boolean; reassignedPostsCount: number; fallbackTag: string }> {
+  return cmsRequest<{ ok: boolean; reassignedPostsCount: number; fallbackTag: string }>(
+    `/api/tags/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  );
 }

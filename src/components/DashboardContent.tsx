@@ -15,6 +15,7 @@ import {
   type PageStatus,
   type PostItem,
   type PostStatus,
+  type TagItem,
 } from '../data/dashboardStore';
 import {
   CheckIcon,
@@ -158,6 +159,7 @@ const textLinkBtnClass =
 
 export const DashboardContent: Component<DashboardContentProps> = (props) => {
   const [postQuery, setPostQuery] = createSignal('');
+  const [postTagFilter, setPostTagFilter] = createSignal<string>('ALL');
 
   // Full-page Post Editor state
   const [postEditorOpen, setPostEditorOpen] = createSignal(false);
@@ -174,6 +176,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
 
   // Tag Modal state
   const [tagModalOpen, setTagModalOpen] = createSignal(false);
+  const [editingTagId, setEditingTagId] = createSignal<string | null>(null);
   const [tagName, setTagName] = createSignal('');
   const [tagSlug, setTagSlug] = createSignal('');
   const [tagDescription, setTagDescription] = createSignal('');
@@ -181,11 +184,13 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
   const [tagNameError, setTagNameError] = createSignal<string | null>(null);
   const [tagSlugError, setTagSlugError] = createSignal<string | null>(null);
   const [tagDescError, setTagDescError] = createSignal<string | null>(null);
+  const [savingTag, setSavingTag] = createSignal(false);
 
   // Delete Confirmation Modal state
   const [pendingDelete, setPendingDelete] = createSignal<{
     entityLabel: string;
     itemName: string;
+    warningText?: string;
     onConfirm: () => void;
   } | null>(null);
 
@@ -365,8 +370,35 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     setPageModalOpen(false);
   };
 
-  const handleSaveTag = (e: Event) => {
+  const openNewTagModal = () => {
+    setEditingTagId(null);
+    setTagName('');
+    setTagSlug('');
+    setTagDescription('');
+    setTagColor('#6366f1');
+    setTagNameError(null);
+    setTagSlugError(null);
+    setTagDescError(null);
+    setTagModalOpen(true);
+  };
+
+  const openEditTagModal = (tag: TagItem) => {
+    setEditingTagId(tag.id);
+    setTagName(tag.name);
+    setTagSlug(tag.slug);
+    setTagDescription(tag.description);
+    setTagColor(tag.color || '#6366f1');
+    setTagNameError(null);
+    setTagSlugError(null);
+    setTagDescError(null);
+    setTagModalOpen(true);
+  };
+
+  const handleSaveTag = async (e: Event) => {
     e.preventDefault();
+    if (savingTag()) return;
+
+    const editId = editingTagId();
     let nameErr = validateRequiredText(tagName(), 'Nama kategori', {
       minLength: 2,
       maxLength: 60,
@@ -391,14 +423,18 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
 
     if (
       !nameErr &&
-      props.store.tags().some((t) => t.name.toLowerCase() === cleanName.toLowerCase())
+      props.store
+        .tags()
+        .some((t) => t.id !== editId && t.name.toLowerCase() === cleanName.toLowerCase())
     ) {
       nameErr = `Kategori "${cleanName}" sudah ada.`;
     }
     if (
       !slugErr &&
       resolvedSlug &&
-      props.store.tags().some((t) => t.slug.toLowerCase() === resolvedSlug)
+      props.store
+        .tags()
+        .some((t) => t.id !== editId && t.slug.toLowerCase() === resolvedSlug)
     ) {
       slugErr = `Slug "${resolvedSlug}" sudah digunakan kategori lain.`;
     }
@@ -417,19 +453,40 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
       return;
     }
 
-    props.store.addTag({
+    const payload = {
       name: cleanName,
       slug: resolvedSlug || `kategori-${Date.now()}`,
       description: tagDescription().trim() || 'Kategori topik publikasi.',
       color: tagColor(),
-    });
-    setTagName('');
-    setTagSlug('');
-    setTagDescription('');
-    setTagNameError(null);
-    setTagSlugError(null);
-    setTagDescError(null);
-    setTagModalOpen(false);
+    };
+
+    setSavingTag(true);
+    try {
+      if (editId) {
+        const previousTag = props.store.tags().find((t) => t.id === editId);
+        const updated = await props.store.updateTag(editId, payload);
+        if (
+          previousTag &&
+          postTagFilter().toLowerCase() === previousTag.name.toLowerCase()
+        ) {
+          setPostTagFilter(updated.name);
+        }
+      } else {
+        await props.store.addTag(payload);
+      }
+      setEditingTagId(null);
+      setTagName('');
+      setTagSlug('');
+      setTagDescription('');
+      setTagNameError(null);
+      setTagSlugError(null);
+      setTagDescError(null);
+      setTagModalOpen(false);
+    } catch {
+      // Store already rolled back and notified user; keep modal open
+    } finally {
+      setSavingTag(false);
+    }
   };
 
   const publishedPosts = createMemo(() =>
@@ -445,21 +502,42 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     props.store.posts().reduce((acc, p) => acc + p.views, 0),
   );
 
+  const postTagFilterOptions = createMemo(() => [
+    { value: 'ALL', label: 'Semua kategori' },
+    ...props.store.tags().map((t) => ({ value: t.name, label: t.name })),
+  ]);
+
+  // Reset selected category filter if that category was deleted
+  createEffect(() => {
+    const activeTag = postTagFilter();
+    if (activeTag === 'ALL') return;
+    const stillExists = props.store
+      .tags()
+      .some((t) => t.name.toLowerCase() === activeTag.toLowerCase());
+    if (!stillExists) {
+      setPostTagFilter('ALL');
+    }
+  });
+
   const filteredPosts = createMemo(() => {
     const q = postQuery().trim().toLowerCase();
     const sub = props.activePostsSub;
+    const selectedTag = postTagFilter();
     return props.store.posts().filter((post) => {
       const matchSub =
         sub === 'all' ||
         (sub === 'drafts' && post.status === 'Draft') ||
         (sub === 'scheduled' && post.status === 'Scheduled') ||
         (sub === 'published' && post.status === 'Published');
+      const matchTag =
+        selectedTag === 'ALL' ||
+        post.tag.toLowerCase() === selectedTag.toLowerCase();
       const matchQ =
         !q ||
         post.title.toLowerCase().includes(q) ||
         post.tag.toLowerCase().includes(q) ||
         post.excerpt.toLowerCase().includes(q);
-      return matchSub && matchQ;
+      return matchSub && matchTag && matchQ;
     });
   });
 
@@ -523,7 +601,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
             </button>
           </Show>
           <Show when={props.activeNav === 'tags'}>
-            <button type="button" class="btn-primary" onClick={() => setTagModalOpen(true)}>
+            <button type="button" class="btn-primary" onClick={openNewTagModal}>
               <PlusIcon size={16} />
               <span>Tambah Kategori</span>
             </button>
@@ -856,7 +934,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                           ? 'Tambah kategori baru'
                           : undefined
                       }
-                      onAction={() => setTagModalOpen(true)}
+                      onAction={openNewTagModal}
                     />
                   }
                 >
@@ -1048,17 +1126,28 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
             </Show>
 
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div class="relative flex-1 min-w-[220px] max-w-md">
-                <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] inline-flex">
-                  <SearchIcon size={16} />
-                </span>
-                <input
-                  type="search"
-                  class="domain-input !pl-9"
-                  placeholder="Cari judul, kategori, atau ringkasan postingan..."
-                  value={postQuery()}
-                  onInput={(e) => setPostQuery(e.currentTarget.value)}
-                />
+              <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
+                <div class="relative flex-1 min-w-[200px] max-w-md">
+                  <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] inline-flex">
+                    <SearchIcon size={16} />
+                  </span>
+                  <input
+                    type="search"
+                    class="domain-input !pl-9"
+                    placeholder="Cari judul, kategori, atau ringkasan postingan..."
+                    value={postQuery()}
+                    onInput={(e) => setPostQuery(e.currentTarget.value)}
+                  />
+                </div>
+
+                <div class="w-full sm:w-[190px] shrink-0">
+                  <SelectDropdown<string>
+                    ariaLabel="Filter berdasarkan kategori"
+                    value={postTagFilter()}
+                    options={postTagFilterOptions()}
+                    onChange={setPostTagFilter}
+                  />
+                </div>
               </div>
 
               <div class="flex flex-wrap items-center gap-2">
@@ -1087,9 +1176,9 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               when={filteredPosts().length > 0}
               fallback={
                 <EmptyState
-                  variant={postQuery().trim() ? 'search' : 'posts'}
+                  variant={postQuery().trim() || postTagFilter() !== 'ALL' ? 'search' : 'posts'}
                   title={
-                    postQuery().trim()
+                    postQuery().trim() || postTagFilter() !== 'ALL'
                       ? 'Postingan tidak ditemukan'
                       : props.activePostsSub === 'drafts'
                         ? 'Belum ada draf postingan'
@@ -1098,24 +1187,27 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                           : 'Belum ada postingan untuk dikelola'
                   }
                   description={
-                    postQuery().trim()
-                      ? 'Tidak ada artikel yang cocok dengan kata kunci pencarian Anda.'
-                      : props.activePostsSub === 'drafts'
-                        ? 'Mulai tulis ide artikel Anda dan simpan sebagai draf kapan saja.'
-                        : props.activePostsSub === 'scheduled'
-                          ? 'Atur jadwal terbit agar artikel dipublikasikan secara otomatis.'
-                          : 'Tulis dan publikasikan artikel pertama Anda untuk mulai mengisi blog.'
+                    postTagFilter() !== 'ALL' && !postQuery().trim()
+                      ? `Belum ada postingan pada kategori "${postTagFilter()}".`
+                      : postQuery().trim() || postTagFilter() !== 'ALL'
+                        ? 'Tidak ada artikel yang cocok dengan filter dan kata kunci pencarian Anda.'
+                        : props.activePostsSub === 'drafts'
+                          ? 'Mulai tulis ide artikel Anda dan simpan sebagai draf kapan saja.'
+                          : props.activePostsSub === 'scheduled'
+                            ? 'Atur jadwal terbit agar artikel dipublikasikan secara otomatis.'
+                            : 'Tulis dan publikasikan artikel pertama Anda untuk mulai mengisi blog.'
                   }
                   actionLabel={
-                    postQuery().trim()
-                      ? 'Hapus pencarian'
+                    postQuery().trim() || postTagFilter() !== 'ALL'
+                      ? 'Reset filter'
                       : props.activePostsSub === 'scheduled'
                         ? 'Jadwalkan postingan'
                         : 'Tulis postingan baru'
                   }
                   onAction={() => {
-                    if (postQuery().trim()) {
+                    if (postQuery().trim() || postTagFilter() !== 'ALL') {
                       setPostQuery('');
+                      setPostTagFilter('ALL');
                     } else {
                       openNewPostModal();
                     }
@@ -1304,6 +1396,24 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
 
         {/* 5. TAGS */}
         <Match when={props.activeNav === 'tags'}>
+          <Show when={props.store.tagsSyncError()}>
+            {(errMsg) => (
+              <div
+                role="alert"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/35 bg-red-50/90 dark:bg-red-500/10 px-3.5 py-2.5 text-[13px] text-red-700 dark:text-red-300"
+              >
+                <span>{errMsg()}</span>
+                <button
+                  type="button"
+                  class="px-2.5 py-1 rounded-[var(--radius-compact)] border border-red-300 dark:border-red-500/40 bg-white/80 dark:bg-transparent text-xs font-semibold hover:bg-red-100/80 dark:hover:bg-red-500/20 transition-colors cursor-pointer"
+                  onClick={() => void props.store.syncTagsFromServer()}
+                >
+                  Coba lagi
+                </button>
+              </div>
+            )}
+          </Show>
+
           <Show
             when={props.store.tags().length > 0}
             fallback={
@@ -1313,7 +1423,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   title="Belum ada kategori untuk dikelola"
                   description="Tambahkan kategori untuk mengelompokkan artikel dan memudahkan pembaca menjelajah topik."
                   actionLabel="Tambah kategori baru"
-                  onAction={() => setTagModalOpen(true)}
+                  onAction={openNewTagModal}
                 />
               </section>
             }
@@ -1325,6 +1435,25 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     props.store
                       .posts()
                       .filter((p) => p.tag.toLowerCase() === tag.name.toLowerCase()).length;
+                  const openTagPosts = () => {
+                    setPostQuery('');
+                    setPostTagFilter(tag.name);
+                    props.onSelectPostsSub('all');
+                  };
+                  const requestDeleteTag = () => {
+                    const affected = count();
+                    const remaining = props.store.tags().filter((t) => t.id !== tag.id);
+                    const fallbackName = remaining[0]?.name || 'Umum';
+                    setPendingDelete({
+                      entityLabel: 'Kategori',
+                      itemName: tag.name,
+                      warningText:
+                        affected > 0
+                          ? `Kategori ini sedang digunakan oleh ${affected} postingan. Postingan tersebut akan dipindahkan otomatis ke kategori "${fallbackName}".`
+                          : undefined,
+                      onConfirm: () => props.store.deleteTag(tag.id),
+                    });
+                  };
                   return (
                     <article class="flex flex-col gap-3 p-5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-white)]">
                       <div class="flex items-center justify-between gap-2">
@@ -1353,10 +1482,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                         <button
                           type="button"
                           class={textLinkBtnClass}
-                          onClick={() => {
-                            setPostQuery(tag.name);
-                            props.onSelectPostsSub('all');
-                          }}
+                          onClick={openTagPosts}
                         >
                           Lihat postingan
                         </button>
@@ -1366,22 +1492,19 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                             {
                               label: 'Lihat postingan',
                               icon: () => <EyeIcon size={15} />,
-                              onClick: () => {
-                                setPostQuery(tag.name);
-                                props.onSelectPostsSub('all');
-                              },
+                              onClick: openTagPosts,
+                            },
+                            {
+                              label: 'Edit kategori',
+                              icon: () => <EditIcon size={15} />,
+                              onClick: () => openEditTagModal(tag),
                             },
                             {
                               label: 'Hapus kategori',
                               icon: () => <TrashIcon size={15} />,
                               danger: true,
                               dividerBefore: true,
-                              onClick: () =>
-                                setPendingDelete({
-                                  entityLabel: 'Kategori',
-                                  itemName: tag.name,
-                                  onConfirm: () => props.store.deleteTag(tag.id),
-                                }),
+                              onClick: requestDeleteTag,
                             },
                           ]}
                         />
@@ -1540,9 +1663,14 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         </div>
       </Show>
 
-      {/* MODAL: TAMBAH KATEGORI */}
+      {/* MODAL: TAMBAH / EDIT KATEGORI */}
       <Show when={tagModalOpen()}>
-        <div class="modal-backdrop" onClick={() => setTagModalOpen(false)}>
+        <div
+          class="modal-backdrop"
+          onClick={() => {
+            if (!savingTag()) setTagModalOpen(false);
+          }}
+        >
           <div
             class="modal-card modal-card-wide"
             role="dialog"
@@ -1552,18 +1680,23 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           >
             <div class="modal-header">
               <h2 id="tag-modal-heading" class="modal-title">
-                Tambah Kategori Baru
+                {editingTagId() ? 'Edit Kategori' : 'Tambah Kategori Baru'}
               </h2>
               <button
                 type="button"
                 class="modal-close"
                 aria-label="Tutup modal kategori"
+                disabled={savingTag()}
                 onClick={() => setTagModalOpen(false)}
               >
                 <CloseIcon size={17} />
               </button>
             </div>
-            <form class="flex flex-col gap-4" onSubmit={handleSaveTag} novalidate>
+            <form
+              class="flex flex-col gap-4"
+              onSubmit={(e) => void handleSaveTag(e)}
+              novalidate
+            >
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="form-field">
                   <label for="tag-modal-name">
@@ -1660,12 +1793,17 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 <button
                   type="button"
                   class="subview-back-btn"
+                  disabled={savingTag()}
                   onClick={() => setTagModalOpen(false)}
                 >
                   Batal
                 </button>
-                <button type="submit" class="btn-primary">
-                  Simpan Kategori
+                <button type="submit" class="btn-primary" disabled={savingTag()}>
+                  {savingTag()
+                    ? 'Menyimpan...'
+                    : editingTagId()
+                      ? 'Simpan Perubahan'
+                      : 'Simpan Kategori'}
                 </button>
               </div>
             </form>
@@ -1677,6 +1815,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         open={Boolean(pendingDelete())}
         entityLabel={pendingDelete()?.entityLabel ?? 'Data'}
         itemName={pendingDelete()?.itemName ?? ''}
+        warningText={pendingDelete()?.warningText}
         onCancel={() => setPendingDelete(null)}
         onConfirm={() => {
           pendingDelete()?.onConfirm();

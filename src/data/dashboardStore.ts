@@ -2,9 +2,13 @@ import { createEffect, createSignal } from 'solid-js';
 import { ApiError, getErrorMessage } from '../services/apiError';
 import {
   createPostApi,
+  createTagApi,
   deletePostApi,
+  deleteTagApi,
   fetchPostsApi,
+  fetchTagsApi,
   updatePostApi,
+  updateTagApi,
 } from '../services/cmsClient';
 import { notifyError, notifySuccess } from './errorStore';
 
@@ -364,20 +368,137 @@ export function createDashboardStore() {
     );
   };
 
-  const addTag = (input: Omit<TagItem, 'id'>) => {
-    setTags((prev) => [{ ...input, id: `tag-${Date.now()}` }, ...prev]);
-    notifySuccess(`Kategori "${input.name}" berhasil ditambahkan.`, {
-      title: 'Kategori Disimpan',
-    });
+  const [tagsSyncError, setTagsSyncError] = createSignal<string | null>(null);
+
+  const syncTagsFromServer = async () => {
+    setTagsSyncError(null);
+    try {
+      const remoteTags = await fetchTagsApi();
+      setTags(remoteTags);
+    } catch (err) {
+      const message = getErrorMessage(err, 'Gagal menyinkronkan daftar kategori.');
+      setTagsSyncError(message);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Memuat Kategori' });
+      }
+    }
+  };
+
+  const addTag = async (input: Omit<TagItem, 'id'>): Promise<TagItem> => {
+    const tempId = `tag-${Date.now()}`;
+    const optimistic: TagItem = { ...input, id: tempId };
+    setTags((prev) => [optimistic, ...prev]);
+
+    try {
+      const saved = await createTagApi(input);
+      setTags((prev) => prev.map((t) => (t.id === tempId ? saved : t)));
+      notifySuccess(`Kategori "${saved.name}" berhasil ditambahkan.`, {
+        title: 'Kategori Disimpan',
+      });
+      return saved;
+    } catch (err) {
+      setTags((prev) => prev.filter((t) => t.id !== tempId));
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Menyimpan Kategori' });
+      }
+      throw err;
+    }
+  };
+
+  const updateTag = async (
+    id: string,
+    patch: Partial<Omit<TagItem, 'id'>>,
+  ): Promise<TagItem> => {
+    const prevTags = tags();
+    const prevPosts = posts();
+    const existing = prevTags.find((t) => t.id === id);
+
+    if (existing) {
+      setTags((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+      if (patch.name && patch.name !== existing.name) {
+        setPosts((prev) =>
+          prev.map((p) =>
+            p.tag.toLowerCase() === existing.name.toLowerCase()
+              ? { ...p, tag: patch.name! }
+              : p,
+          ),
+        );
+      }
+    }
+
+    try {
+      const res = await updateTagApi(id, patch);
+      setTags((prev) => prev.map((t) => (t.id === id ? res.tag : t)));
+      const suffix =
+        res.updatedPostsCount > 0
+          ? ` (${res.updatedPostsCount} postingan ikut diperbarui).`
+          : '.';
+      notifySuccess(`Kategori "${res.tag.name}" berhasil diperbarui${suffix}`, {
+        title: 'Kategori Diperbarui',
+      });
+      return res.tag;
+    } catch (err) {
+      setTags(prevTags);
+      setPosts(prevPosts);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Memperbarui Kategori' });
+      }
+      throw err;
+    }
   };
 
   const deleteTag = (id: string) => {
-    const existing = tags().find((t) => t.id === id);
-    setTags((prev) => prev.filter((t) => t.id !== id));
-    notifySuccess(
-      existing ? `Kategori "${existing.name}" berhasil dihapus.` : 'Kategori berhasil dihapus.',
-      { title: 'Kategori Dihapus' },
-    );
+    const prevTags = tags();
+    const prevPosts = posts();
+    const existing = prevTags.find((t) => t.id === id);
+    const remaining = prevTags.filter((t) => t.id !== id);
+    const localFallback = remaining[0]?.name || 'Umum';
+
+    setTags(remaining);
+    if (existing) {
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.tag.toLowerCase() === existing.name.toLowerCase()
+            ? { ...p, tag: localFallback }
+            : p,
+        ),
+      );
+    }
+
+    void deleteTagApi(id)
+      .then((res) => {
+        if (existing && res.fallbackTag && res.fallbackTag !== localFallback) {
+          setPosts((prev) =>
+            prev.map((p) =>
+              p.tag.toLowerCase() === localFallback.toLowerCase() &&
+              prevPosts.some(
+                (orig) =>
+                  orig.id === p.id &&
+                  orig.tag.toLowerCase() === existing.name.toLowerCase(),
+              )
+                ? { ...p, tag: res.fallbackTag }
+                : p,
+            ),
+          );
+        }
+        const detail =
+          res.reassignedPostsCount > 0
+            ? ` ${res.reassignedPostsCount} postingan dipindahkan ke "${res.fallbackTag}".`
+            : '';
+        notifySuccess(
+          existing
+            ? `Kategori "${existing.name}" berhasil dihapus.${detail}`
+            : `Kategori berhasil dihapus.${detail}`,
+          { title: 'Kategori Dihapus' },
+        );
+      })
+      .catch((err) => {
+        setTags(prevTags);
+        setPosts(prevPosts);
+        if (!(err instanceof ApiError && err.isUnauthorized)) {
+          notifyError(err, { title: 'Gagal Menghapus Kategori' });
+        }
+      });
   };
 
   return {
@@ -385,7 +506,9 @@ export function createDashboardStore() {
     pages,
     tags,
     syncError,
+    tagsSyncError,
     syncPostsFromServer,
+    syncTagsFromServer,
     addPost,
     updatePost,
     deletePost,
@@ -393,6 +516,7 @@ export function createDashboardStore() {
     updatePage,
     deletePage,
     addTag,
+    updateTag,
     deleteTag,
   };
 }

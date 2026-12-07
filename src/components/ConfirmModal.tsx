@@ -5,6 +5,7 @@ interface ConfirmModalProps {
   open: boolean;
   entityLabel: string;
   itemName: string;
+  warningText?: string;
   confirmLabel?: string;
   cancelLabel?: string;
   busy?: boolean;
@@ -60,13 +61,25 @@ export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
             </button>
           </div>
 
-          <p class="text-[13.5px] leading-relaxed text-[var(--text-secondary)] mb-5">
+          <p class="text-[13.5px] leading-relaxed text-[var(--text-secondary)] mb-3">
             Apakah Anda yakin ingin menghapus{' '}
             <mark class="px-1.5 py-0.5 rounded-[var(--radius-badge)] bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 font-semibold break-words">
               {props.itemName}
             </mark>
             ? Data yang dihapus tidak dapat dikembalikan.
           </p>
+
+          <Show when={props.warningText}>
+            {(note) => (
+              <p class="text-[12.5px] leading-relaxed text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-[var(--radius-control)] px-3 py-2 mb-5">
+                {note()}
+              </p>
+            )}
+          </Show>
+
+          <Show when={!props.warningText}>
+            <div class="mb-2" />
+          </Show>
 
           <div class="modal-actions">
             <button

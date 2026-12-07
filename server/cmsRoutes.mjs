@@ -246,6 +246,44 @@ function buildBlogPostingJsonLd(post) {
   return schema;
 }
 
+const DEFAULT_TAGS = [
+  {
+    id: 'tag-1',
+    name: 'Engineering',
+    slug: 'engineering',
+    description: 'Artikel teknis arsitektur sistem, API, dan performa web.',
+    color: '#6366f1',
+  },
+  {
+    id: 'tag-2',
+    name: 'Growth',
+    slug: 'growth',
+    description: 'Strategi pertumbuhan pembaca, konversi paid member, dan retensi.',
+    color: '#10b981',
+  },
+  {
+    id: 'tag-3',
+    name: 'Design',
+    slug: 'design',
+    description: 'Sistem desain antarmuka, tipografi editorial, dan riset UX.',
+    color: '#f59e0b',
+  },
+  {
+    id: 'tag-4',
+    name: 'Newsletter',
+    slug: 'newsletter',
+    description: 'Edisi kurasi mingguan untuk pelanggan email.',
+    color: '#ef4444',
+  },
+  {
+    id: 'tag-5',
+    name: 'Product',
+    slug: 'product',
+    description: 'Pembaruan fitur dan catatan rilis produk.',
+    color: '#3b82f6',
+  },
+];
+
 export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, normalizeRole }) {
   const cmsDbPath = path.join(dataDir, 'cms-db.json');
   const uploadsDir = path.join(dataDir, 'uploads');
@@ -260,6 +298,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
         return {
           posts: Array.isArray(parsed.posts) ? parsed.posts : DEFAULT_POSTS,
           media: Array.isArray(parsed.media) ? parsed.media : DEFAULT_MEDIA_ASSETS,
+          tags: Array.isArray(parsed.tags) ? parsed.tags : DEFAULT_TAGS,
         };
       } catch {
         // fall through to defaults
@@ -268,6 +307,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     const initial = {
       posts: DEFAULT_POSTS,
       media: DEFAULT_MEDIA_ASSETS,
+      tags: DEFAULT_TAGS,
     };
     fs.writeFileSync(cmsDbPath, JSON.stringify(initial, null, 2));
     return initial;
@@ -731,6 +771,188 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     return c.json({ ok: true });
   });
 
+  // --- TAGS / KATEGORI CRUD + POST SYNC + SAFE DELETE ---
+  function sanitizeTagColor(raw) {
+    const val = String(raw || '').trim();
+    return /^#[0-9a-fA-F]{6}$/.test(val) ? val : '#6366f1';
+  }
+
+  function ensureUniqueTagSlug(desired, excludeId = null) {
+    const base = slugify(desired) || `kategori-${Date.now()}`;
+    let candidate = base;
+    let suffix = 2;
+    while (cmsDb.tags.some((t) => t.slug.toLowerCase() === candidate && t.id !== excludeId)) {
+      candidate = `${base}-${suffix}`;
+      suffix += 1;
+    }
+    return candidate;
+  }
+
+  app.get('/api/tags', requireAuth, (c) => {
+    return c.json({ tags: cmsDb.tags });
+  });
+
+  app.post('/api/tags', requireAuth, requireCsrf, async (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin mengelola kategori.' }, 403);
+    }
+
+    const parsed = await readLargeJson(c);
+    if (parsed.error) {
+      return c.json({ error: parsed.error }, parsed.errorStatus);
+    }
+    const body = parsed.data;
+    const name = String(body.name || '').trim();
+    if (name.length < 2 || name.length > 60) {
+      return c.json({ error: 'Nama kategori harus terdiri dari 2 hingga 60 karakter.' }, 400);
+    }
+    if (cmsDb.tags.some((t) => t.name.toLowerCase() === name.toLowerCase())) {
+      return c.json({ error: `Kategori "${name}" sudah ada.` }, 409);
+    }
+
+    const rawSlug = String(body.slug || '').trim().toLowerCase();
+    if (rawSlug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rawSlug)) {
+      return c.json(
+        { error: 'Alamat URL kategori hanya boleh berisi huruf kecil, angka, dan tanda hubung (-).' },
+        400,
+      );
+    }
+    if (rawSlug && cmsDb.tags.some((t) => t.slug.toLowerCase() === rawSlug)) {
+      return c.json({ error: `Slug "${rawSlug}" sudah digunakan kategori lain.` }, 409);
+    }
+
+    const description = String(body.description || '').trim();
+    if (description.length > 240) {
+      return c.json({ error: 'Deskripsi kategori maksimal 240 karakter.' }, 400);
+    }
+
+    const tag = {
+      id: `tag-${crypto.randomUUID()}`,
+      name,
+      slug: rawSlug || ensureUniqueTagSlug(name),
+      description: description || 'Kategori topik publikasi.',
+      color: sanitizeTagColor(body.color),
+    };
+
+    cmsDb.tags.unshift(tag);
+    saveCmsDb();
+    return c.json({ tag }, 201);
+  });
+
+  app.patch('/api/tags/:id', requireAuth, requireCsrf, async (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin mengubah kategori.' }, 403);
+    }
+
+    const id = c.req.param('id');
+    const existing = cmsDb.tags.find((t) => t.id === id);
+    if (!existing) {
+      return c.json({ error: 'Kategori tidak ditemukan.' }, 404);
+    }
+
+    const parsed = await readLargeJson(c);
+    if (parsed.error) {
+      return c.json({ error: parsed.error }, parsed.errorStatus);
+    }
+    const body = parsed.data;
+
+    const nextName =
+      typeof body.name === 'string' ? body.name.trim() : existing.name;
+    if (nextName.length < 2 || nextName.length > 60) {
+      return c.json({ error: 'Nama kategori harus terdiri dari 2 hingga 60 karakter.' }, 400);
+    }
+    if (
+      cmsDb.tags.some(
+        (t) => t.id !== id && t.name.toLowerCase() === nextName.toLowerCase(),
+      )
+    ) {
+      return c.json({ error: `Kategori "${nextName}" sudah ada.` }, 409);
+    }
+
+    const rawSlug =
+      typeof body.slug === 'string' ? body.slug.trim().toLowerCase() : existing.slug;
+    if (rawSlug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rawSlug)) {
+      return c.json(
+        { error: 'Alamat URL kategori hanya boleh berisi huruf kecil, angka, dan tanda hubung (-).' },
+        400,
+      );
+    }
+    if (
+      rawSlug &&
+      cmsDb.tags.some((t) => t.id !== id && t.slug.toLowerCase() === rawSlug)
+    ) {
+      return c.json({ error: `Slug "${rawSlug}" sudah digunakan kategori lain.` }, 409);
+    }
+
+    const nextDesc =
+      typeof body.description === 'string'
+        ? body.description.trim()
+        : existing.description;
+    if (nextDesc.length > 240) {
+      return c.json({ error: 'Deskripsi kategori maksimal 240 karakter.' }, 400);
+    }
+
+    const oldName = existing.name;
+    const updated = {
+      ...existing,
+      name: nextName,
+      slug: rawSlug || ensureUniqueTagSlug(nextName, id),
+      description: nextDesc || 'Kategori topik publikasi.',
+      color: typeof body.color === 'string' ? sanitizeTagColor(body.color) : existing.color,
+    };
+
+    cmsDb.tags = cmsDb.tags.map((t) => (t.id === id ? updated : t));
+
+    // Automatically synchronize posts referencing the renamed category
+    let updatedPostsCount = 0;
+    if (oldName.toLowerCase() !== nextName.toLowerCase() || oldName !== nextName) {
+      cmsDb.posts = cmsDb.posts.map((p) => {
+        if (String(p.tag || '').toLowerCase() === oldName.toLowerCase()) {
+          updatedPostsCount += 1;
+          return { ...p, tag: nextName };
+        }
+        return p;
+      });
+    }
+
+    saveCmsDb();
+    return c.json({ tag: updated, updatedPostsCount });
+  });
+
+  app.delete('/api/tags/:id', requireAuth, requireCsrf, (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin menghapus kategori.' }, 403);
+    }
+
+    const id = c.req.param('id');
+    const target = cmsDb.tags.find((t) => t.id === id);
+    if (!target) {
+      return c.json({ error: 'Kategori tidak ditemukan.' }, 404);
+    }
+
+    const remaining = cmsDb.tags.filter((t) => t.id !== id);
+    const fallbackTag = remaining[0]?.name || 'Umum';
+    let reassignedPostsCount = 0;
+
+    cmsDb.posts = cmsDb.posts.map((p) => {
+      if (String(p.tag || '').toLowerCase() === target.name.toLowerCase()) {
+        reassignedPostsCount += 1;
+        return { ...p, tag: fallbackTag };
+      }
+      return p;
+    });
+
+    cmsDb.tags = remaining;
+    saveCmsDb();
+    return c.json({ ok: true, reassignedPostsCount, fallbackTag });
+  });
+
   // --- REAL PUBLIC SEO & AI CRAWLER ENDPOINTS ---
   app.get('/api/posts/:slug/schema.json', (c) => {
     const slug = c.req.param('slug');
@@ -748,14 +970,24 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     const published = cmsDb.posts.filter(
       (p) => !p.deletedAt && p.status === 'Published' && !p.seo?.noIndex,
     );
-    const urls = published
-      .map((p) => {
-        const cleanSlug = (p.slug || slugify(p.title) || p.id).replace(/^\/+/, '');
-        const loc = (p.seo?.canonicalUrl || '').trim() || `${SITE_BASE_URL}/blog/${cleanSlug}`;
-        const lastmod = (p.updatedAtIso || new Date().toISOString()).slice(0, 10);
-        return `  <url>\n    <loc>${escapeXml(loc)}</loc>\n    <lastmod>${escapeXml(lastmod)}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`;
-      })
-      .join('\n');
+    const postUrls = published.map((p) => {
+      const cleanSlug = (p.slug || slugify(p.title) || p.id).replace(/^\/+/, '');
+      const loc = (p.seo?.canonicalUrl || '').trim() || `${SITE_BASE_URL}/blog/${cleanSlug}`;
+      const lastmod = (p.updatedAtIso || new Date().toISOString()).slice(0, 10);
+      return `  <url>\n    <loc>${escapeXml(loc)}</loc>\n    <lastmod>${escapeXml(lastmod)}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`;
+    });
+
+    const today = new Date().toISOString().slice(0, 10);
+    const tagUrls = cmsDb.tags
+      .filter((t) =>
+        published.some((p) => String(p.tag || '').toLowerCase() === t.name.toLowerCase()),
+      )
+      .map(
+        (t) =>
+          `  <url>\n    <loc>${escapeXml(`${SITE_BASE_URL}/kategori/${t.slug}`)}</loc>\n    <lastmod>${escapeXml(today)}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.6</priority>\n  </url>`,
+      );
+
+    const urls = [...postUrls, ...tagUrls].join('\n');
 
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
     return new Response(xml, {

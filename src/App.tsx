@@ -46,6 +46,7 @@ function App() {
     setCmsCsrfToken(active?.csrfToken ?? '');
     if (active) {
       void store.syncPostsFromServer();
+      void store.syncTagsFromServer();
       void syncMediaLibrary();
     }
   });
