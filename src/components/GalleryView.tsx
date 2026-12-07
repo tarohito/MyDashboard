@@ -324,6 +324,7 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
                               ? [
                                   {
                                     label: 'Pindahkan ke sampah',
+                                    icon: () => <TrashIcon size={15} />,
                                     danger: true,
                                     dividerBefore: true,
                                     onClick: () => setPendingDelete(asset),
@@ -386,6 +387,7 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
                             ? [
                                 {
                                   label: 'Pindahkan ke sampah',
+                                  icon: () => <TrashIcon size={15} />,
                                   danger: true,
                                   dividerBefore: true,
                                   onClick: () => setPendingDelete(asset),
