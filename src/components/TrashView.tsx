@@ -1,5 +1,5 @@
 import { For, Match, Show, Switch, createMemo, createSignal, onMount, type Component } from 'solid-js';
-import type { PostItem, TagItem, TrashedPageItem } from '../data/dashboardStore';
+import type { PageItem, PostItem, TagItem } from '../data/dashboardStore';
 import { notifySuccess } from '../data/errorStore';
 import { syncMediaLibrary, type MediaAsset } from '../data/mediaLibrary';
 import { getErrorMessage } from '../services/apiError';
@@ -7,9 +7,11 @@ import {
   emptyTrashApi,
   fetchTrashApi,
   permanentDeleteMediaApi,
+  permanentDeletePageApi,
   permanentDeletePostApi,
   permanentDeleteTagApi,
   restoreMediaApi,
+  restorePageApi,
   restorePostApi,
   restoreTagApi,
 } from '../services/cmsClient';
@@ -18,19 +20,16 @@ import { EmptyState } from './EmptyState';
 import { PagesIcon, PostsIcon, SearchIcon, TagsIcon, TrashIcon } from './Icons';
 
 interface TrashViewProps {
-  trashedPages: TrashedPageItem[];
   onPostRestored: () => void;
+  onPageRestored: () => void;
   onTagRestored: () => void;
-  onRestorePage: (id: string) => void;
-  onPermanentDeletePage: (id: string) => void;
-  onEmptyTrashedPages: () => void;
 }
 
 type TrashTab = 'all' | 'posts' | 'pages' | 'tags' | 'media';
 
 type TrashedEntry =
   | { kind: 'post'; id: string; title: string; subtitle: string; deletedAt?: string; post: PostItem }
-  | { kind: 'page'; id: string; title: string; subtitle: string; deletedAt?: string; page: TrashedPageItem }
+  | { kind: 'page'; id: string; title: string; subtitle: string; deletedAt?: string; page: PageItem }
   | { kind: 'tag'; id: string; title: string; subtitle: string; deletedAt?: string; tag: TagItem }
   | { kind: 'media'; id: string; title: string; subtitle: string; deletedAt?: string; asset: MediaAsset };
 
@@ -56,6 +55,7 @@ function entryKindLabel(kind: TrashedEntry['kind']): string {
 
 export const TrashView: Component<TrashViewProps> = (props) => {
   const [trashedPosts, setTrashedPosts] = createSignal<(PostItem & { deletedAt?: string })[]>([]);
+  const [trashedPages, setTrashedPages] = createSignal<(PageItem & { deletedAt?: string })[]>([]);
   const [trashedTags, setTrashedTags] = createSignal<(TagItem & { deletedAt?: string })[]>([]);
   const [trashedMedia, setTrashedMedia] = createSignal<(MediaAsset & { deletedAt?: string })[]>([]);
   const [loading, setLoading] = createSignal(true);
@@ -73,6 +73,7 @@ export const TrashView: Component<TrashViewProps> = (props) => {
     try {
       const data = await fetchTrashApi();
       setTrashedPosts(data.posts);
+      setTrashedPages(data.pages);
       setTrashedTags(data.tags);
       setTrashedMedia(data.media);
     } catch (err) {
@@ -95,7 +96,7 @@ export const TrashView: Component<TrashViewProps> = (props) => {
       deletedAt: p.deletedAt,
       post: p,
     }));
-    const pages: TrashedEntry[] = props.trashedPages.map((pg) => ({
+    const pages: TrashedEntry[] = trashedPages().map((pg) => ({
       kind: 'page',
       id: pg.id,
       title: pg.title,
@@ -149,7 +150,12 @@ export const TrashView: Component<TrashViewProps> = (props) => {
           title: 'Berhasil Dipulihkan',
         });
       } else if (entry.kind === 'page') {
-        props.onRestorePage(entry.id);
+        await restorePageApi(entry.id);
+        setTrashedPages((prev) => prev.filter((p) => p.id !== entry.id));
+        props.onPageRestored();
+        notifySuccess(`Halaman "${entry.title}" berhasil dipulihkan.`, {
+          title: 'Berhasil Dipulihkan',
+        });
       } else if (entry.kind === 'tag') {
         await restoreTagApi(entry.id);
         setTrashedTags((prev) => prev.filter((t) => t.id !== entry.id));
@@ -182,7 +188,8 @@ export const TrashView: Component<TrashViewProps> = (props) => {
         await permanentDeletePostApi(target.id);
         setTrashedPosts((prev) => prev.filter((p) => p.id !== target.id));
       } else if (target.kind === 'page') {
-        props.onPermanentDeletePage(target.id);
+        await permanentDeletePageApi(target.id);
+        setTrashedPages((prev) => prev.filter((p) => p.id !== target.id));
       } else if (target.kind === 'tag') {
         await permanentDeleteTagApi(target.id);
         setTrashedTags((prev) => prev.filter((t) => t.id !== target.id));
@@ -207,9 +214,9 @@ export const TrashView: Component<TrashViewProps> = (props) => {
     try {
       await emptyTrashApi();
       setTrashedPosts([]);
+      setTrashedPages([]);
       setTrashedTags([]);
       setTrashedMedia([]);
-      props.onEmptyTrashedPages();
       setEmptyConfirmOpen(false);
       notifySuccess('Semua item di Tempat Sampah berhasil dihapus permanen.', {
         title: 'Tempat Sampah Dikosongkan',
@@ -232,7 +239,7 @@ export const TrashView: Component<TrashViewProps> = (props) => {
           each={[
             { id: 'all' as TrashTab, label: 'Semua', count: () => allEntries().length },
             { id: 'posts' as TrashTab, label: 'Postingan', count: () => trashedPosts().length },
-            { id: 'pages' as TrashTab, label: 'Halaman', count: () => props.trashedPages.length },
+            { id: 'pages' as TrashTab, label: 'Halaman', count: () => trashedPages().length },
             { id: 'tags' as TrashTab, label: 'Kategori', count: () => trashedTags().length },
             { id: 'media' as TrashTab, label: 'Galeri', count: () => trashedMedia().length },
           ]}

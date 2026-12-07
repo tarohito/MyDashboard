@@ -8,6 +8,7 @@ import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { serve } from '@hono/node-server';
 import { registerCmsRoutes } from './cmsRoutes.mjs';
+import { CMS_SEED_VERSION, SEED_TEAM_USERS } from './cmsSeedData.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, 'data');
@@ -140,17 +141,56 @@ function verifyTotpCode(secret, inputCode) {
 }
 
 // --- Persistent Auth Store ---
+async function buildSeededTeamUsers(existingUsers) {
+  const existingEmails = new Set(
+    existingUsers.map((u) => String(u.email || '').toLowerCase()),
+  );
+  const teamPasswordHash = await hashPassword('Tim#2026!Secure');
+  const now = Date.now();
+  const additions = [];
+  for (let i = 0; i < SEED_TEAM_USERS.length; i += 1) {
+    const [name, email, role, totpEnabled] = SEED_TEAM_USERS[i];
+    if (existingEmails.has(email.toLowerCase())) continue;
+    additions.push({
+      id: `usr_team_${i + 1}`,
+      name,
+      email,
+      role,
+      passwordHash: teamPasswordHash,
+      totpEnabled: Boolean(totpEnabled),
+      totpSecret: totpEnabled ? generateBase32Secret() : null,
+      pendingTotpSecret: null,
+      createdAt: now - (i + 1) * 3 * 24 * 60 * 60 * 1000,
+    });
+  }
+  return [...existingUsers, ...additions];
+}
+
 async function initDb() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   if (fs.existsSync(DB_PATH)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
+      const baseUsers = Array.isArray(parsed.users) ? parsed.users : [];
+      const sessions = Array.isArray(parsed.sessions) ? parsed.sessions : [];
+      const pendingChallenges = Array.isArray(parsed.pendingChallenges)
+        ? parsed.pendingChallenges
+        : [];
+      if (parsed.seedVersion !== CMS_SEED_VERSION) {
+        const upgraded = {
+          seedVersion: CMS_SEED_VERSION,
+          users: await buildSeededTeamUsers(baseUsers),
+          sessions,
+          pendingChallenges,
+        };
+        fs.writeFileSync(DB_PATH, JSON.stringify(upgraded, null, 2), { mode: 0o600 });
+        return upgraded;
+      }
       return {
-        users: Array.isArray(parsed.users) ? parsed.users : [],
-        sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
-        pendingChallenges: Array.isArray(parsed.pendingChallenges)
-          ? parsed.pendingChallenges
-          : [],
+        seedVersion: CMS_SEED_VERSION,
+        users: baseUsers,
+        sessions,
+        pendingChallenges,
       };
     } catch {
       // fall through
@@ -158,20 +198,20 @@ async function initDb() {
   }
 
   const demoPasswordHash = await hashPassword('Studio#2026!Secure');
+  const owner = {
+    id: 'usr_studio_tarohito',
+    name: 'Studio Tarohito',
+    email: 'admin@mydashboard.id',
+    role: 'Owner',
+    passwordHash: demoPasswordHash,
+    totpEnabled: false,
+    totpSecret: null,
+    pendingTotpSecret: null,
+    createdAt: Date.now(),
+  };
   const initial = {
-    users: [
-      {
-        id: 'usr_studio_tarohito',
-        name: 'Studio Tarohito',
-        email: 'admin@mydashboard.id',
-        role: 'Owner',
-        passwordHash: demoPasswordHash,
-        totpEnabled: false,
-        totpSecret: null,
-        pendingTotpSecret: null,
-        createdAt: Date.now(),
-      },
-    ],
+    seedVersion: CMS_SEED_VERSION,
+    users: await buildSeededTeamUsers([owner]),
     sessions: [],
     pendingChallenges: [],
   };

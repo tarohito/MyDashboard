@@ -1,6 +1,13 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  CMS_SEED_VERSION,
+  DEFAULT_MEDIA_ASSETS,
+  DEFAULT_PAGES,
+  DEFAULT_POSTS,
+  DEFAULT_TAGS,
+} from './cmsSeedData.mjs';
 
 const SITE_BASE_URL = 'https://rolab-web.rolabdesain.workers.dev';
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -23,149 +30,6 @@ const EXT_TO_MIME = {
   '.svg': 'image/svg+xml',
   '.gif': 'image/gif',
 };
-
-const DEFAULT_MEDIA_ASSETS = [
-  {
-    id: 'media-1',
-    name: 'case-for-static.jpg',
-    url: 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?auto=format&fit=crop&w=800&q=80',
-    type: 'JPEG',
-    sizeLabel: '184 KB',
-    addedAt: 1700000007000,
-  },
-  {
-    id: 'media-2',
-    name: 'learning-in-public.jpg',
-    url: 'https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=800&q=80',
-    type: 'JPEG',
-    sizeLabel: '162 KB',
-    addedAt: 1700000006000,
-  },
-  {
-    id: 'media-3',
-    name: 'weekend-side-project.jpg',
-    url: 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=800&q=80',
-    type: 'JPEG',
-    sizeLabel: '210 KB',
-    addedAt: 1700000005000,
-  },
-  {
-    id: 'media-4',
-    name: 'small-tools.jpg',
-    url: 'https://images.unsplash.com/photo-1530124566582-a618bc2615dc?auto=format&fit=crop&w=800&q=80',
-    type: 'JPEG',
-    sizeLabel: '196 KB',
-    addedAt: 1700000004000,
-  },
-  {
-    id: 'media-5',
-    name: 'designing-with-constraints.jpg',
-    url: 'https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?auto=format&fit=crop&w=800&q=80',
-    type: 'JPEG',
-    sizeLabel: '148 KB',
-    addedAt: 1700000003000,
-  },
-  {
-    id: 'media-6',
-    name: 'notes-on-simplicity.jpg',
-    url: 'https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?auto=format&fit=crop&w=800&q=80',
-    type: 'JPEG',
-    sizeLabel: '132 KB',
-    addedAt: 1700000002000,
-  },
-  {
-    id: 'media-7',
-    name: 'building-long-term.jpg',
-    url: 'https://images.unsplash.com/photo-1542831371-29b0f74f9713?auto=format&fit=crop&w=800&q=80',
-    type: 'JPEG',
-    sizeLabel: '224 KB',
-    addedAt: 1700000001000,
-  },
-];
-
-const DEFAULT_POSTS = [
-  {
-    id: 'post-1',
-    title: 'Membangun Arsitektur Publikasi Modern yang Cepat dan Skalabel',
-    slug: 'membangun-arsitektur-publikasi-modern',
-    excerpt:
-      'Strategi optimasi pembacaan konten, caching edge, dan distribusi artikel ke ribuan pembaca.',
-    tag: 'Engineering',
-    status: 'Published',
-    author: 'Admin',
-    views: 4820,
-    updatedAt: '26 Nov 2026',
-    updatedAtIso: '2026-11-26T09:00:00.000Z',
-    seo: {
-      tldr: 'Strategi optimasi pembacaan konten, caching edge, dan distribusi artikel ke ribuan pembaca.',
-    },
-  },
-  {
-    id: 'post-2',
-    title: 'Playbook Pertumbuhan Audiens & Konten Editorial untuk Kreator',
-    slug: 'playbook-pertumbuhan-audiens-editorial',
-    excerpt:
-      'Cara merancang kalender konten, optimasi baca, dan menjaga retensi pembaca setia.',
-    tag: 'Growth',
-    status: 'Published',
-    author: 'Admin',
-    views: 3190,
-    updatedAt: '24 Nov 2026',
-    updatedAtIso: '2026-11-24T09:00:00.000Z',
-    seo: {
-      tldr: 'Cara merancang kalender konten, optimasi baca, dan menjaga retensi pembaca setia.',
-    },
-  },
-  {
-    id: 'post-3',
-    title: 'Edisi Khusus: Tren Desain Editorial & Tipografi 2027',
-    slug: 'tren-desain-editorial-tipografi-2027',
-    excerpt:
-      'Rangkuman pola tata letak majalah digital dan sistem komponen UI untuk kenyamanan membaca.',
-    tag: 'Design',
-    status: 'Scheduled',
-    author: 'Admin',
-    views: 0,
-    updatedAt: '25 Nov 2026',
-    updatedAtIso: '2026-11-25T09:00:00.000Z',
-    scheduledAt: '02 Des 2026 · 09:00',
-    seo: {
-      tldr: 'Rangkuman pola tata letak majalah digital dan sistem komponen UI untuk kenyamanan membaca.',
-    },
-  },
-  {
-    id: 'post-4',
-    title: 'Catatan Rilis Infrastruktur & Peningkatan Performa API',
-    slug: 'catatan-rilis-infrastruktur-performa-api',
-    excerpt:
-      'Ringkasan peningkatan latensi, enkripsi sesi, serta alur onboarding pengguna baru.',
-    tag: 'Product',
-    status: 'Draft',
-    author: 'Admin',
-    views: 0,
-    updatedAt: '22 Nov 2026',
-    updatedAtIso: '2026-11-22T09:00:00.000Z',
-    seo: {
-      tldr: 'Ringkasan peningkatan latensi, enkripsi sesi, serta alur onboarding pengguna baru.',
-    },
-  },
-  {
-    id: 'post-5',
-    title: 'Panduan Segmentasi Audiens dan Automasi Konten Mingguan',
-    slug: 'panduan-segmentasi-audiens-automasi-konten',
-    excerpt:
-      'Mengelompokkan pembaca berdasarkan tingkat keterlibatan dan topik favorit.',
-    tag: 'Product',
-    status: 'Published',
-    author: 'Admin',
-    views: 2640,
-    updatedAt: '19 Nov 2026',
-    updatedAtIso: '2026-11-19T09:00:00.000Z',
-    seo: {
-      tldr: 'Mengelompokkan pembaca berdasarkan tingkat keterlibatan dan topik favorit.',
-    },
-  },
-];
 
 function slugify(input) {
   return String(input || '')
@@ -246,43 +110,9 @@ function buildBlogPostingJsonLd(post) {
   return schema;
 }
 
-const DEFAULT_TAGS = [
-  {
-    id: 'tag-1',
-    name: 'Engineering',
-    slug: 'engineering',
-    description: 'Artikel teknis arsitektur sistem, API, dan performa web.',
-    color: '#6366f1',
-  },
-  {
-    id: 'tag-2',
-    name: 'Growth',
-    slug: 'growth',
-    description: 'Strategi pertumbuhan pembaca, konversi paid member, dan retensi.',
-    color: '#10b981',
-  },
-  {
-    id: 'tag-3',
-    name: 'Design',
-    slug: 'design',
-    description: 'Sistem desain antarmuka, tipografi editorial, dan riset UX.',
-    color: '#f59e0b',
-  },
-  {
-    id: 'tag-4',
-    name: 'Newsletter',
-    slug: 'newsletter',
-    description: 'Edisi kurasi mingguan untuk pelanggan email.',
-    color: '#ef4444',
-  },
-  {
-    id: 'tag-5',
-    name: 'Product',
-    slug: 'product',
-    description: 'Pembaruan fitur dan catatan rilis produk.',
-    color: '#3b82f6',
-  },
-];
+function cloneSeed(list) {
+  return JSON.parse(JSON.stringify(list));
+}
 
 export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, normalizeRole }) {
   const cmsDbPath = path.join(dataDir, 'cms-db.json');
@@ -295,19 +125,25 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     if (fs.existsSync(cmsDbPath)) {
       try {
         const parsed = JSON.parse(fs.readFileSync(cmsDbPath, 'utf8'));
-        return {
-          posts: Array.isArray(parsed.posts) ? parsed.posts : DEFAULT_POSTS,
-          media: Array.isArray(parsed.media) ? parsed.media : DEFAULT_MEDIA_ASSETS,
-          tags: Array.isArray(parsed.tags) ? parsed.tags : DEFAULT_TAGS,
-        };
+        if (parsed.seedVersion === CMS_SEED_VERSION) {
+          return {
+            seedVersion: CMS_SEED_VERSION,
+            posts: Array.isArray(parsed.posts) ? parsed.posts : cloneSeed(DEFAULT_POSTS),
+            pages: Array.isArray(parsed.pages) ? parsed.pages : cloneSeed(DEFAULT_PAGES),
+            media: Array.isArray(parsed.media) ? parsed.media : cloneSeed(DEFAULT_MEDIA_ASSETS),
+            tags: Array.isArray(parsed.tags) ? parsed.tags : cloneSeed(DEFAULT_TAGS),
+          };
+        }
       } catch {
-        // fall through to defaults
+        // fall through to fresh seeded defaults
       }
     }
     const initial = {
-      posts: DEFAULT_POSTS,
-      media: DEFAULT_MEDIA_ASSETS,
-      tags: DEFAULT_TAGS,
+      seedVersion: CMS_SEED_VERSION,
+      posts: cloneSeed(DEFAULT_POSTS),
+      pages: cloneSeed(DEFAULT_PAGES),
+      media: cloneSeed(DEFAULT_MEDIA_ASSETS),
+      tags: cloneSeed(DEFAULT_TAGS),
     };
     fs.writeFileSync(cmsDbPath, JSON.stringify(initial, null, 2));
     return initial;
@@ -683,7 +519,18 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
           .sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)))
       : [];
 
-    return c.json({ posts: trashedPosts, media: trashedMedia, tags: trashedTags });
+    const trashedPages = canManageEditorial
+      ? cmsDb.pages
+          .filter((p) => Boolean(p.deletedAt))
+          .sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)))
+      : [];
+
+    return c.json({
+      posts: trashedPosts,
+      pages: trashedPages,
+      media: trashedMedia,
+      tags: trashedTags,
+    });
   });
 
   app.post('/api/trash/posts/:id/restore', requireAuth, requireCsrf, (c) => {
@@ -804,6 +651,43 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     return c.json({ ok: true });
   });
 
+  app.post('/api/trash/pages/:id/restore', requireAuth, requireCsrf, (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin memulihkan halaman.' }, 403);
+    }
+
+    const id = c.req.param('id');
+    const target = cmsDb.pages.find((p) => p.id === id && p.deletedAt);
+    if (!target) {
+      return c.json({ error: 'Halaman di tempat sampah tidak ditemukan.' }, 404);
+    }
+
+    target.slug = ensureUniquePageSlug(target.slug || target.title, target.id);
+    delete target.deletedAt;
+    saveCmsDb();
+    return c.json({ ok: true, page: target });
+  });
+
+  app.delete('/api/trash/pages/:id', requireAuth, requireCsrf, (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin menghapus permanen halaman.' }, 403);
+    }
+
+    const id = c.req.param('id');
+    const target = cmsDb.pages.find((p) => p.id === id && p.deletedAt);
+    if (!target) {
+      return c.json({ error: 'Halaman di tempat sampah tidak ditemukan.' }, 404);
+    }
+
+    cmsDb.pages = cmsDb.pages.filter((p) => p.id !== id);
+    saveCmsDb();
+    return c.json({ ok: true });
+  });
+
   app.delete('/api/trash/empty', requireAuth, requireCsrf, (c) => {
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
@@ -820,9 +704,128 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     trashedMedia.forEach(removePhysicalUpload);
     cmsDb.media = cmsDb.media.filter((m) => !m.deletedAt);
     cmsDb.posts = cmsDb.posts.filter((p) => !p.deletedAt);
+    cmsDb.pages = cmsDb.pages.filter((p) => !p.deletedAt);
     cmsDb.tags = cmsDb.tags.filter((t) => !t.deletedAt);
     saveCmsDb();
     return c.json({ ok: true });
+  });
+
+  // --- PAGES / HALAMAN CRUD + MOVE TO TRASH ---
+  function ensureUniquePageSlug(desired, excludeId = null) {
+    const raw = String(desired || '').trim().replace(/^\/+/, '');
+    const base = slugify(raw) || `halaman-${Date.now()}`;
+    let candidate = `/${base}`;
+    let suffix = 2;
+    while (
+      cmsDb.pages.some(
+        (p) => !p.deletedAt && p.slug.toLowerCase() === candidate && p.id !== excludeId,
+      )
+    ) {
+      candidate = `/${base}-${suffix}`;
+      suffix += 1;
+    }
+    return candidate;
+  }
+
+  app.get('/api/pages', requireAuth, (c) => {
+    return c.json({ pages: cmsDb.pages.filter((p) => !p.deletedAt) });
+  });
+
+  app.post('/api/pages', requireAuth, requireCsrf, async (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin mengelola halaman.' }, 403);
+    }
+
+    const parsed = await readLargeJson(c);
+    if (parsed.error) {
+      return c.json({ error: parsed.error }, parsed.errorStatus);
+    }
+    const body = parsed.data;
+    const title = String(body.title || '').trim();
+    if (title.length < 2 || title.length > 120) {
+      return c.json({ error: 'Judul halaman harus terdiri dari 2 hingga 120 karakter.' }, 400);
+    }
+
+    const status = body.status === 'Published' ? 'Published' : 'Draft';
+    const now = new Date();
+    const page = {
+      id: `page-${crypto.randomUUID()}`,
+      title,
+      slug: ensureUniquePageSlug(body.slug || title),
+      status,
+      updatedAt: formatDateId(now),
+      updatedAtIso: now.toISOString(),
+    };
+
+    cmsDb.pages.unshift(page);
+    saveCmsDb();
+    return c.json({ page }, 201);
+  });
+
+  app.patch('/api/pages/:id', requireAuth, requireCsrf, async (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin mengubah halaman.' }, 403);
+    }
+
+    const id = c.req.param('id');
+    const existing = cmsDb.pages.find((p) => p.id === id && !p.deletedAt);
+    if (!existing) {
+      return c.json({ error: 'Halaman tidak ditemukan.' }, 404);
+    }
+
+    const parsed = await readLargeJson(c);
+    if (parsed.error) {
+      return c.json({ error: parsed.error }, parsed.errorStatus);
+    }
+    const body = parsed.data;
+
+    const nextTitle =
+      typeof body.title === 'string' ? body.title.trim() : existing.title;
+    if (nextTitle.length < 2 || nextTitle.length > 120) {
+      return c.json({ error: 'Judul halaman harus terdiri dari 2 hingga 120 karakter.' }, 400);
+    }
+
+    const now = new Date();
+    const updated = {
+      ...existing,
+      title: nextTitle,
+      slug:
+        typeof body.slug === 'string' && body.slug.trim()
+          ? ensureUniquePageSlug(body.slug, id)
+          : existing.slug,
+      status:
+        body.status === 'Published' || body.status === 'Draft'
+          ? body.status
+          : existing.status,
+      updatedAt: formatDateId(now),
+      updatedAtIso: now.toISOString(),
+    };
+
+    cmsDb.pages = cmsDb.pages.map((p) => (p.id === id ? updated : p));
+    saveCmsDb();
+    return c.json({ page: updated });
+  });
+
+  app.delete('/api/pages/:id', requireAuth, requireCsrf, (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin memindahkan halaman ke sampah.' }, 403);
+    }
+
+    const id = c.req.param('id');
+    const target = cmsDb.pages.find((p) => p.id === id && !p.deletedAt);
+    if (!target) {
+      return c.json({ error: 'Halaman tidak ditemukan.' }, 404);
+    }
+
+    target.deletedAt = new Date().toISOString();
+    saveCmsDb();
+    return c.json({ ok: true, page: target });
   });
 
   // --- TAGS / KATEGORI CRUD + POST SYNC + MOVE TO TRASH ---

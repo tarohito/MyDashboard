@@ -977,7 +977,19 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   }
                 >
                   <div class="flex flex-col gap-3">
-                    <For each={props.store.tags().slice(0, 4)}>
+                    <For
+                      each={[...props.store.tags()]
+                        .sort((a, b) => {
+                          const countA = props.store
+                            .posts()
+                            .filter((p) => p.tag.toLowerCase() === a.name.toLowerCase()).length;
+                          const countB = props.store
+                            .posts()
+                            .filter((p) => p.tag.toLowerCase() === b.name.toLowerCase()).length;
+                          return countB - countA;
+                        })
+                        .slice(0, 4)}
+                    >
                       {(tag) => {
                         const count = () =>
                           props.store
@@ -1667,12 +1679,9 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         {/* 8. TEMPAT SAMPAH */}
         <Match when={props.activeNav === 'trash'}>
           <TrashView
-            trashedPages={props.store.trashedPages()}
             onPostRestored={() => void props.store.syncPostsFromServer()}
+            onPageRestored={() => void props.store.syncPagesFromServer()}
             onTagRestored={() => void props.store.syncTagsFromServer()}
-            onRestorePage={props.store.restorePage}
-            onPermanentDeletePage={props.store.permanentDeletePage}
-            onEmptyTrashedPages={props.store.emptyTrashedPages}
           />
         </Match>
       </Switch>

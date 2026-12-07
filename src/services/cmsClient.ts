@@ -1,4 +1,4 @@
-import type { PostItem, TagItem } from '../data/dashboardStore';
+import type { PageItem, PostItem, TagItem } from '../data/dashboardStore';
 import type { MediaAsset } from '../data/mediaLibrary';
 import { apiFetchJson, type ApiFetchOptions } from './apiError';
 
@@ -90,6 +90,7 @@ export async function deletePostApi(id: string): Promise<void> {
 // --- Trash (Tempat Sampah) API ---
 export interface TrashPayload {
   posts: (PostItem & { deletedAt?: string })[];
+  pages: (PageItem & { deletedAt?: string })[];
   media: (MediaAsset & { deletedAt?: string })[];
   tags: (TagItem & { deletedAt?: string })[];
 }
@@ -100,6 +101,7 @@ export async function fetchTrashApi(): Promise<TrashPayload> {
   });
   return {
     posts: Array.isArray(data.posts) ? data.posts : [],
+    pages: Array.isArray(data.pages) ? data.pages : [],
     media: Array.isArray(data.media) ? data.media : [],
     tags: Array.isArray(data.tags) ? data.tags : [],
   };
@@ -115,6 +117,20 @@ export async function restorePostApi(id: string): Promise<PostItem> {
 
 export async function permanentDeletePostApi(id: string): Promise<void> {
   await cmsRequest<{ ok: boolean }>(`/api/trash/posts/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function restorePageApi(id: string): Promise<PageItem> {
+  const data = await cmsRequest<{ ok: boolean; page: PageItem }>(
+    `/api/trash/pages/${encodeURIComponent(id)}/restore`,
+    { method: 'POST' },
+  );
+  return data.page;
+}
+
+export async function permanentDeletePageApi(id: string): Promise<void> {
+  await cmsRequest<{ ok: boolean }>(`/api/trash/pages/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
 }
@@ -149,6 +165,43 @@ export async function permanentDeleteTagApi(id: string): Promise<void> {
 
 export async function emptyTrashApi(): Promise<void> {
   await cmsRequest<{ ok: boolean }>('/api/trash/empty', {
+    method: 'DELETE',
+  });
+}
+
+// --- Pages (Halaman) API ---
+export async function fetchPagesApi(): Promise<PageItem[]> {
+  const data = await cmsRequest<{ pages: PageItem[] }>('/api/pages', {
+    method: 'GET',
+  });
+  return Array.isArray(data.pages) ? data.pages : [];
+}
+
+export async function createPageApi(
+  payload: Omit<PageItem, 'id' | 'updatedAt'>,
+): Promise<PageItem> {
+  const data = await cmsRequest<{ page: PageItem }>('/api/pages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return data.page;
+}
+
+export async function updatePageApi(
+  id: string,
+  payload: Partial<Omit<PageItem, 'id' | 'updatedAt'>>,
+): Promise<PageItem> {
+  const data = await cmsRequest<{ page: PageItem }>(`/api/pages/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return data.page;
+}
+
+export async function deletePageApi(id: string): Promise<void> {
+  await cmsRequest<{ ok: boolean }>(`/api/pages/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
 }
