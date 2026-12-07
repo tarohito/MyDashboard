@@ -722,11 +722,15 @@ export const Sidebar: Component<SidebarProps> = (props) => {
           <div class="sidebar-reset-wrap">
             <button
               type="button"
-              class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-[var(--radius-compact)] border border-[var(--border-subtle)] bg-transparent text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              class="sidebar-reset-btn w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-[var(--radius-compact)] border border-[var(--border-subtle)] bg-transparent text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              aria-label="Reset urutan menu"
+              title="Reset urutan menu"
               onClick={handleResetLayout}
             >
-              <RefreshIcon size={13} />
-              <span>Reset urutan menu</span>
+              <span class="sidebar-reset-icon inline-flex items-center justify-center shrink-0">
+                <RefreshIcon size={15} />
+              </span>
+              <span class="sidebar-reset-label truncate">Reset urutan menu</span>
             </button>
           </div>
         </Show>

@@ -618,13 +618,60 @@ html.is-dragging-nav * {
   border-top: 1px solid var(--border-subtle);
 }
 
+.sidebar-reset-btn {
+  white-space: nowrap;
+  overflow: hidden;
+}
+
 @media (min-width: 769px) {
   .sidebar.is-minimized .sidebar-reset-wrap {
+    padding: 8px 11px 10px;
+  }
+
+  .sidebar.is-minimized .sidebar-reset-btn {
+    height: 36px;
+    padding: 0;
+    gap: 0;
+    justify-content: center;
+  }
+
+  .sidebar.is-minimized .sidebar-reset-label {
     display: none;
   }
 
-  .sidebar.is-minimized:hover .sidebar-reset-wrap {
-    display: block;
+  .sidebar.is-minimized:hover .sidebar-reset-btn {
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  .sidebar.is-minimized:hover .sidebar-reset-label {
+    display: inline;
+  }
+}
+
+@media (max-width: 1024px) and (min-width: 769px) {
+  .sidebar .sidebar-reset-wrap {
+    padding: 8px 11px 10px;
+  }
+
+  .sidebar .sidebar-reset-btn {
+    height: 36px;
+    padding: 0;
+    gap: 0;
+    justify-content: center;
+  }
+
+  .sidebar .sidebar-reset-label {
+    display: none;
+  }
+
+  .sidebar:hover .sidebar-reset-btn {
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  .sidebar:hover .sidebar-reset-label {
+    display: inline;
   }
 }
 
