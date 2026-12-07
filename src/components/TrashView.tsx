@@ -1,4 +1,14 @@
-import { For, Match, Show, Switch, createMemo, createSignal, onMount, type Component } from 'solid-js';
+import {
+  For,
+  Match,
+  Show,
+  Switch,
+  createEffect,
+  createMemo,
+  createSignal,
+  onMount,
+  type Component,
+} from 'solid-js';
 import type { PageItem, PostItem, TagItem } from '../data/dashboardStore';
 import { notifySuccess } from '../data/errorStore';
 import { syncMediaLibrary, type MediaAsset } from '../data/mediaLibrary';
@@ -18,6 +28,7 @@ import {
 import { ConfirmModal } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
 import { PagesIcon, PostsIcon, SearchIcon, TagsIcon, TrashIcon } from './Icons';
+import { Pagination } from './Pagination';
 
 interface TrashViewProps {
   onPostRestored: () => void;
@@ -62,6 +73,8 @@ export const TrashView: Component<TrashViewProps> = (props) => {
   const [error, setError] = createSignal<string | null>(null);
   const [activeTab, setActiveTab] = createSignal<TrashTab>('all');
   const [searchQuery, setSearchQuery] = createSignal('');
+  const [page, setPage] = createSignal(1);
+  const [pageSize, setPageSize] = createSignal(10);
   const [busyId, setBusyId] = createSignal<string | null>(null);
   const [pendingPermanent, setPendingPermanent] = createSignal<TrashedEntry | null>(null);
   const [emptyConfirmOpen, setEmptyConfirmOpen] = createSignal(false);
@@ -136,6 +149,21 @@ export const TrashView: Component<TrashViewProps> = (props) => {
       if (q && !entry.title.toLowerCase().includes(q)) return false;
       return true;
     });
+  });
+
+  createEffect(() => {
+    activeTab();
+    searchQuery();
+    setPage(1);
+  });
+
+  const paginatedEntries = createMemo(() => {
+    const list = filteredEntries();
+    const size = pageSize();
+    const totalPages = Math.max(1, Math.ceil(list.length / size));
+    const current = Math.min(page(), totalPages);
+    const start = (current - 1) * size;
+    return list.slice(start, start + size);
   });
 
   const handleRestore = async (entry: TrashedEntry) => {
@@ -340,7 +368,7 @@ export const TrashView: Component<TrashViewProps> = (props) => {
             }
           >
             <div class="space-y-2">
-              <For each={filteredEntries()}>
+              <For each={paginatedEntries()}>
                 {(entry) => (
                   <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)]">
                     <div class="flex items-center gap-3 min-w-0 flex-1">
@@ -356,6 +384,7 @@ export const TrashView: Component<TrashViewProps> = (props) => {
                             src={entry.kind === 'media' ? entry.asset.url : ''}
                             alt={entry.title}
                             loading="lazy"
+                            decoding="async"
                             class="w-14 h-10 rounded-[var(--radius-compact)] object-cover shrink-0 bg-[var(--surface-card)]"
                           />
                         </Match>
@@ -414,6 +443,18 @@ export const TrashView: Component<TrashViewProps> = (props) => {
                 )}
               </For>
             </div>
+
+            <Pagination
+              page={page()}
+              pageSize={pageSize()}
+              totalItems={filteredEntries().length}
+              itemLabel="item"
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
+            />
           </Show>
         </Show>
       </section>

@@ -14,6 +14,8 @@ export interface MediaAsset {
   name: string;
   url: string;
   storedName?: string;
+  publicId?: string;
+  provider?: 'cloudinary' | 'local';
   type: MediaFileType;
   sizeLabel?: string;
   addedAt: number;
@@ -26,6 +28,24 @@ const [mediaUploading, setMediaUploading] = createSignal(false);
 const [mediaError, setMediaError] = createSignal<string | null>(null);
 
 export const MAX_MEDIA_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+
+/**
+ * Automatically injects Cloudinary responsive delivery transforms (f_auto, q_auto, w_*)
+ * without touching non-Cloudinary URLs.
+ */
+export function getOptimizedImageUrl(url: string, width = 480): string {
+  if (!url) return url;
+  if (/^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//i.test(url)) {
+    const marker = '/image/upload/';
+    const idx = url.indexOf(marker);
+    if (idx !== -1) {
+      const rest = url.slice(idx + marker.length);
+      if (rest.startsWith('f_auto')) return url;
+      return `${url.slice(0, idx + marker.length)}f_auto,q_auto,w_${width},c_limit/${rest}`;
+    }
+  }
+  return url;
+}
 
 export function inferMediaType(filename: string, mime?: string): MediaFileType {
   const lower = `${filename} ${mime ?? ''}`.toLowerCase();

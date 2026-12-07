@@ -1,8 +1,17 @@
-import { For, Show, createMemo, createSignal, onMount, type Component } from 'solid-js';
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  onMount,
+  type Component,
+} from 'solid-js';
 import { Portal } from 'solid-js/web';
 import {
   clearMediaError,
   deleteMediaAsset,
+  getOptimizedImageUrl,
   mediaAssets,
   mediaError,
   mediaUploading,
@@ -17,6 +26,7 @@ import { ActionMenu } from './ActionMenu';
 import { ConfirmModal } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
 import { CheckIcon, CloseIcon, SearchIcon, TrashIcon } from './Icons';
+import { Pagination } from './Pagination';
 import { SelectDropdown, type SelectOption } from './SelectDropdown';
 
 interface GalleryViewProps {
@@ -41,6 +51,8 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
   const [searchQuery, setSearchQuery] = createSignal('');
   const [typeFilter, setTypeFilter] = createSignal<TypeFilter>('ALL');
   const [viewMode, setViewMode] = createSignal<ViewMode>('grid');
+  const [page, setPage] = createSignal(1);
+  const [pageSize, setPageSize] = createSignal(12);
   const [dragging, setDragging] = createSignal(false);
   const [copiedId, setCopiedId] = createSignal<string | null>(null);
   const [previewAsset, setPreviewAsset] = createSignal<MediaAsset | null>(null);
@@ -63,6 +75,21 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
       if (q && !item.name.toLowerCase().includes(q)) return false;
       return true;
     });
+  });
+
+  createEffect(() => {
+    searchQuery();
+    typeFilter();
+    setPage(1);
+  });
+
+  const paginatedAssets = createMemo(() => {
+    const list = filteredAssets();
+    const size = pageSize();
+    const totalPages = Math.max(1, Math.ceil(list.length / size));
+    const current = Math.min(page(), totalPages);
+    const start = (current - 1) * size;
+    return list.slice(start, start + size);
   });
 
   const handleUploadFiles = async (files: FileList | null | undefined) => {
@@ -268,7 +295,7 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
             when={viewMode() === 'grid'}
             fallback={
               <div class="space-y-2">
-                <For each={filteredAssets()}>
+                <For each={paginatedAssets()}>
                   {(asset) => (
                     <div class="flex items-center gap-3.5 p-2.5 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] hover:bg-[var(--sidebar-hover)] transition-colors">
                       <button
@@ -277,9 +304,10 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
                         onClick={() => setPreviewAsset(asset)}
                       >
                         <img
-                          src={asset.url}
+                          src={getOptimizedImageUrl(asset.url, 240)}
                           alt={asset.name}
                           loading="lazy"
+                          decoding="async"
                           class="w-14 h-10 rounded-[var(--radius-compact)] object-cover shrink-0 bg-[var(--surface-card)]"
                         />
                         <div class="min-w-0 flex-1">
@@ -341,7 +369,7 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
             }
           >
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              <For each={filteredAssets()}>
+              <For each={paginatedAssets()}>
                 {(asset) => (
                   <div class="group rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-card)] overflow-hidden hover:border-[var(--border-strong)] transition-all">
                     <button
@@ -350,9 +378,10 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
                       onClick={() => setPreviewAsset(asset)}
                     >
                       <img
-                        src={asset.url}
+                        src={getOptimizedImageUrl(asset.url, 480)}
                         alt={asset.name}
                         loading="lazy"
+                        decoding="async"
                         class="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
                       />
                     </button>
@@ -402,6 +431,19 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
               </For>
             </div>
           </Show>
+
+          <Pagination
+            page={page()}
+            pageSize={pageSize()}
+            totalItems={filteredAssets().length}
+            itemLabel="gambar"
+            pageSizeOptions={[12, 24, 48]}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
         </Show>
       </div>
 

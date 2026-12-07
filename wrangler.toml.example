@@ -1,0 +1,26 @@
+# Copy this file to wrangler.toml and fill in your Cloudflare D1 database_id
+# 1) wrangler d1 create mydashboard-db
+# 2) wrangler d1 execute mydashboard-db --remote --file=./cloudflare/schema.sql
+# 3) wrangler secret put CLOUDINARY_API_KEY
+# 4) wrangler secret put CLOUDINARY_API_SECRET
+# 5) npm run build && wrangler deploy
+
+name = "mydashboard-cms"
+main = "server/worker.mjs"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mydashboard-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[vars]
+SITE_BASE_URL = "https://your-domain.com"
+CLOUDINARY_CLOUD_NAME = "your-cloud-name"
+CLOUDINARY_FOLDER = "mydashboard"

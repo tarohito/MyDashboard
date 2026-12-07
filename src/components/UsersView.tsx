@@ -31,6 +31,7 @@ import { EmptyState } from './EmptyState';
 import { FieldError } from './FieldError';
 import { CloseIcon, EditIcon, MailIcon, SearchIcon, TrashIcon } from './Icons';
 import { InfoTooltip } from './InfoTooltip';
+import { Pagination } from './Pagination';
 import { SelectDropdown } from './SelectDropdown';
 
 interface UsersViewProps {
@@ -191,6 +192,9 @@ export const UsersView: Component<UsersViewProps> = (props) => {
     }, 3500);
   };
 
+  const [page, setPage] = createSignal(1);
+  const [pageSize, setPageSize] = createSignal(10);
+
   const filteredUsers = createMemo(() => {
     const q = query().trim().toLowerCase();
     return users().filter((u) => {
@@ -202,6 +206,21 @@ export const UsersView: Component<UsersViewProps> = (props) => {
         roleLabel(u.role).toLowerCase().includes(q)
       );
     });
+  });
+
+  createEffect(() => {
+    query();
+    roleFilter();
+    setPage(1);
+  });
+
+  const paginatedUsers = createMemo(() => {
+    const list = filteredUsers();
+    const size = pageSize();
+    const totalPages = Math.max(1, Math.ceil(list.length / size));
+    const current = Math.min(page(), totalPages);
+    const start = (current - 1) * size;
+    return list.slice(start, start + size);
   });
 
   const canModifyTarget = (target: ManagedUser) => {
@@ -450,7 +469,7 @@ export const UsersView: Component<UsersViewProps> = (props) => {
                 </tr>
               </thead>
               <tbody class="divide-y divide-[var(--border-subtle)]">
-                <For each={filteredUsers()}>
+                <For each={paginatedUsers()}>
                   {(user) => {
                     const isSelf = () => user.id === props.currentUser.id;
                     const editable = () => canModifyTarget(user);
@@ -524,6 +543,18 @@ export const UsersView: Component<UsersViewProps> = (props) => {
               </tbody>
             </table>
           </div>
+
+          <Pagination
+            page={page()}
+            pageSize={pageSize()}
+            totalItems={filteredUsers().length}
+            itemLabel="pengguna"
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
         </Show>
       </Show>
 

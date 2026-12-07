@@ -42,6 +42,7 @@ import { ConfirmModal } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
 import { FieldError } from './FieldError';
 import { GalleryView } from './GalleryView';
+import { Pagination } from './Pagination';
 import { PostEditor, type PostEditorPayload } from './PostEditor';
 import { SelectDropdown } from './SelectDropdown';
 import type { NavSectionId, PostsSubId } from './Sidebar';
@@ -53,6 +54,7 @@ import {
   canManageUsers,
   type AuthUser,
 } from '../services/authClient';
+import { fetchPostByIdApi } from '../services/cmsClient';
 import {
   focusFirstInvalidField,
   validateRequiredText,
@@ -195,9 +197,30 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     setPostEditorOpen(true);
   };
 
+  let postDetailAbort: AbortController | null = null;
+  onCleanup(() => {
+    postDetailAbort?.abort();
+  });
+
   const openEditPostModal = (post: PostItem) => {
+    postDetailAbort?.abort();
     setEditingPost(post);
     setPostEditorOpen(true);
+
+    if (post.content === undefined) {
+      const controller = new AbortController();
+      postDetailAbort = controller;
+      void fetchPostByIdApi(post.id, controller.signal)
+        .then((fullPost) => {
+          if (controller.signal.aborted) return;
+          if (editingPost()?.id === fullPost.id) {
+            setEditingPost(fullPost);
+          }
+        })
+        .catch(() => {
+          // ignore abort or transient detail fetch error; editor keeps summary fields
+        });
+    }
   };
 
   const [siteViewport, setSiteViewport] = createSignal<'desktop' | 'tablet' | 'mobile'>('desktop');
@@ -568,6 +591,69 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         post.excerpt.toLowerCase().includes(q);
       return matchSub && matchTag && matchQ;
     });
+  });
+
+  const [postsPage, setPostsPage] = createSignal(1);
+  const [postsPageSize, setPostsPageSize] = createSignal(10);
+  createEffect(() => {
+    props.activePostsSub;
+    postQuery();
+    postTagFilter();
+    setPostsPage(1);
+  });
+  const paginatedPosts = createMemo(() => {
+    const list = filteredPosts();
+    const size = postsPageSize();
+    const totalPages = Math.max(1, Math.ceil(list.length / size));
+    const current = Math.min(postsPage(), totalPages);
+    const start = (current - 1) * size;
+    return list.slice(start, start + size);
+  });
+
+  const [pagesQuery, setPagesQuery] = createSignal('');
+  const [pagesPage, setPagesPage] = createSignal(1);
+  const [pagesPageSize, setPagesPageSize] = createSignal(10);
+  const filteredPages = createMemo(() => {
+    const q = pagesQuery().trim().toLowerCase();
+    if (!q) return props.store.pages();
+    return props.store.pages().filter((p) =>
+      `${p.title} ${p.slug}`.toLowerCase().includes(q),
+    );
+  });
+  createEffect(() => {
+    pagesQuery();
+    setPagesPage(1);
+  });
+  const paginatedPages = createMemo(() => {
+    const list = filteredPages();
+    const size = pagesPageSize();
+    const totalPages = Math.max(1, Math.ceil(list.length / size));
+    const current = Math.min(pagesPage(), totalPages);
+    const start = (current - 1) * size;
+    return list.slice(start, start + size);
+  });
+
+  const [tagsQuery, setTagsQuery] = createSignal('');
+  const [tagsPage, setTagsPage] = createSignal(1);
+  const [tagsPageSize, setTagsPageSize] = createSignal(12);
+  const filteredTags = createMemo(() => {
+    const q = tagsQuery().trim().toLowerCase();
+    if (!q) return props.store.tags();
+    return props.store.tags().filter((t) =>
+      `${t.name} ${t.slug} ${t.description}`.toLowerCase().includes(q),
+    );
+  });
+  createEffect(() => {
+    tagsQuery();
+    setTagsPage(1);
+  });
+  const paginatedTags = createMemo(() => {
+    const list = filteredTags();
+    const size = tagsPageSize();
+    const totalPages = Math.max(1, Math.ceil(list.length / size));
+    const current = Math.min(tagsPage(), totalPages);
+    const start = (current - 1) * size;
+    return list.slice(start, start + size);
   });
 
   const pageTitleText = () =>
@@ -1308,7 +1394,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               }
             >
               <div class="flex flex-col gap-3">
-                <For each={filteredPosts()}>
+                <For each={paginatedPosts()}>
                   {(post) => (
                     <article class={itemRowClass}>
                       <div class="min-w-0 flex-1 space-y-1.5">
@@ -1410,6 +1496,18 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   )}
                 </For>
               </div>
+
+              <Pagination
+                page={postsPage()}
+                pageSize={postsPageSize()}
+                totalItems={filteredPosts().length}
+                itemLabel="postingan"
+                onPageChange={setPostsPage}
+                onPageSizeChange={(size) => {
+                  setPostsPageSize(size);
+                  setPostsPage(1);
+                }}
+              />
             </Show>
             </section>
           </div>
@@ -1418,20 +1516,61 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         {/* 4. PAGES */}
         <Match when={props.activeNav === 'pages'}>
           <section class={`${cardSurfaceClass} space-y-4`} aria-label="Daftar Pages">
+            <Show when={props.store.pagesSyncError()}>
+              {(errMsg) => (
+                <div
+                  role="alert"
+                  class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/35 bg-red-50/90 dark:bg-red-500/10 px-3.5 py-2.5 text-[13px] text-red-700 dark:text-red-300"
+                >
+                  <span>{errMsg()}</span>
+                  <button
+                    type="button"
+                    class="px-2.5 py-1 rounded-[var(--radius-compact)] border border-red-300 dark:border-red-500/40 bg-white/80 dark:bg-transparent text-xs font-semibold hover:bg-red-100/80 dark:hover:bg-red-500/20 transition-colors cursor-pointer"
+                    onClick={() => void props.store.syncPagesFromServer()}
+                  >
+                    Coba lagi
+                  </button>
+                </div>
+              )}
+            </Show>
+
+            <div class="relative max-w-md">
+              <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] inline-flex">
+                <SearchIcon size={16} />
+              </span>
+              <input
+                type="search"
+                class="domain-input !pl-9"
+                placeholder="Cari judul atau slug halaman..."
+                value={pagesQuery()}
+                onInput={(e) => setPagesQuery(e.currentTarget.value)}
+              />
+            </div>
+
             <Show
-              when={props.store.pages().length > 0}
+              when={filteredPages().length > 0}
               fallback={
                 <EmptyState
-                  variant="pages"
-                  title="Belum ada halaman statis"
-                  description="Buat halaman seperti Tentang, Kontak, atau Kebijakan untuk melengkapi situs Anda."
-                  actionLabel="Buat halaman baru"
-                  onAction={openNewPageModal}
+                  variant={pagesQuery().trim() ? 'search' : 'pages'}
+                  title={pagesQuery().trim() ? 'Halaman tidak ditemukan' : 'Belum ada halaman statis'}
+                  description={
+                    pagesQuery().trim()
+                      ? 'Coba kata kunci lain untuk menemukan halaman yang Anda cari.'
+                      : 'Buat halaman seperti Tentang, Kontak, atau Kebijakan untuk melengkapi situs Anda.'
+                  }
+                  actionLabel={pagesQuery().trim() ? 'Reset pencarian' : 'Buat halaman baru'}
+                  onAction={() => {
+                    if (pagesQuery().trim()) {
+                      setPagesQuery('');
+                    } else {
+                      openNewPageModal();
+                    }
+                  }}
                 />
               }
             >
               <div class="flex flex-col gap-3">
-                <For each={props.store.pages()}>
+                <For each={paginatedPages()}>
                   {(page) => (
                     <article class={itemRowClass}>
                       <div class="min-w-0 flex-1 space-y-1">
@@ -1501,6 +1640,18 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   )}
                 </For>
               </div>
+
+              <Pagination
+                page={pagesPage()}
+                pageSize={pagesPageSize()}
+                totalItems={filteredPages().length}
+                itemLabel="halaman"
+                onPageChange={setPagesPage}
+                onPageSizeChange={(size) => {
+                  setPagesPageSize(size);
+                  setPagesPage(1);
+                }}
+              />
             </Show>
           </section>
         </Match>
@@ -1535,22 +1686,49 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               )}
             </Show>
 
+            <div class="relative max-w-md">
+              <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] inline-flex">
+                <SearchIcon size={16} />
+              </span>
+              <input
+                type="search"
+                class="domain-input !pl-9"
+                placeholder="Cari nama, slug, atau deskripsi kategori..."
+                value={tagsQuery()}
+                onInput={(e) => setTagsQuery(e.currentTarget.value)}
+              />
+            </div>
+
             <Show
-              when={props.store.tags().length > 0}
+              when={filteredTags().length > 0}
               fallback={
                 <section class={cardSurfaceClass} aria-label="Kategori kosong">
                   <EmptyState
-                    variant="tags"
-                    title="Belum ada kategori untuk dikelola"
-                    description="Tambahkan kategori untuk mengelompokkan artikel dan memudahkan pembaca menjelajah topik."
-                    actionLabel="Tambah kategori baru"
-                    onAction={openNewTagModal}
+                    variant={tagsQuery().trim() ? 'search' : 'tags'}
+                    title={
+                      tagsQuery().trim()
+                        ? 'Kategori tidak ditemukan'
+                        : 'Belum ada kategori untuk dikelola'
+                    }
+                    description={
+                      tagsQuery().trim()
+                        ? 'Coba kata kunci lain untuk menemukan kategori yang Anda cari.'
+                        : 'Tambahkan kategori untuk mengelompokkan artikel dan memudahkan pembaca menjelajah topik.'
+                    }
+                    actionLabel={tagsQuery().trim() ? 'Reset pencarian' : 'Tambah kategori baru'}
+                    onAction={() => {
+                      if (tagsQuery().trim()) {
+                        setTagsQuery('');
+                      } else {
+                        openNewTagModal();
+                      }
+                    }}
                   />
                 </section>
               }
             >
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <For each={props.store.tags()}>
+                <For each={paginatedTags()}>
                   {(tag) => {
                     const count = () =>
                       props.store
@@ -1645,6 +1823,21 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     );
                   }}
                 </For>
+              </div>
+
+              <div class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-white)] px-5 pb-4 pt-1">
+                <Pagination
+                  page={tagsPage()}
+                  pageSize={tagsPageSize()}
+                  totalItems={filteredTags().length}
+                  itemLabel="kategori"
+                  pageSizeOptions={[12, 24, 48]}
+                  onPageChange={setTagsPage}
+                  onPageSizeChange={(size) => {
+                    setTagsPageSize(size);
+                    setTagsPage(1);
+                  }}
+                />
               </div>
             </Show>
           </Show>

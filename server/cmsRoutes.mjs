@@ -2,6 +2,11 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  createCloudinaryUploadSignature,
+  destroyCloudinaryAsset,
+  getCloudinaryConfig,
+} from './cloudinary.mjs';
+import {
   CMS_SEED_VERSION,
   DEFAULT_MEDIA_ASSETS,
   DEFAULT_PAGES,
@@ -225,9 +230,141 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     return candidate;
   }
 
-  // --- MEDIA LIBRARY & REAL FILE UPLOAD ---
+  function paginateItems(items, c) {
+    const rawPage = c.req.query('page');
+    const rawLimit = c.req.query('limit');
+    const total = items.length;
+    if (!rawPage && !rawLimit) {
+      return {
+        items,
+        total,
+        page: 1,
+        limit: total || 10,
+        totalPages: 1,
+      };
+    }
+    const limit = Math.min(100, Math.max(1, Number.parseInt(rawLimit || '10', 10) || 10));
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const page = Math.min(totalPages, Math.max(1, Number.parseInt(rawPage || '1', 10) || 1));
+    const start = (page - 1) * limit;
+    return {
+      items: items.slice(start, start + limit),
+      total,
+      page,
+      limit,
+      totalPages,
+    };
+  }
+
+  function stripPostContent(post) {
+    const { content: _omitted, ...summary } = post;
+    return summary;
+  }
+
+  function jsonWithEtag(c, payload) {
+    const body = JSON.stringify(payload);
+    const etag = `"${crypto.createHash('sha1').update(body).digest('base64url')}"`;
+    const ifNoneMatch = c.req.header('if-none-match');
+    if (ifNoneMatch && ifNoneMatch === etag) {
+      return new Response(null, {
+        status: 304,
+        headers: {
+          ETag: etag,
+          'Cache-Control': 'private, no-cache',
+        },
+      });
+    }
+    return new Response(body, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        ETag: etag,
+        'Cache-Control': 'private, no-cache',
+      },
+    });
+  }
+
+  // --- MEDIA LIBRARY, CLOUDINARY DIRECT SIGNED UPLOAD & LOCAL FALLBACK ---
+  app.get('/api/media/config', requireAuth, (c) => {
+    const cloud = getCloudinaryConfig(process.env);
+    return c.json({
+      provider: cloud ? 'cloudinary' : 'local',
+      cloudName: cloud?.cloudName ?? null,
+      maxBytes: MAX_UPLOAD_BYTES,
+    });
+  });
+
+  app.post('/api/media/signature', requireAuth, requireCsrf, async (c) => {
+    const cloud = getCloudinaryConfig(process.env);
+    if (!cloud) {
+      return c.json(
+        { error: 'Cloudinary belum dikonfigurasi di server. Gunakan unggahan standar.' },
+        501,
+      );
+    }
+    const signed = await createCloudinaryUploadSignature(cloud);
+    return c.json(signed);
+  });
+
+  app.post('/api/media/register', requireAuth, requireCsrf, async (c) => {
+    const parsed = await readLargeJson(c);
+    if (parsed.error) {
+      return c.json({ error: parsed.error }, parsed.errorStatus);
+    }
+    const body = parsed.data;
+    const secureUrl = String(body.secureUrl || body.url || '').trim();
+    const publicId = String(body.publicId || '').trim();
+    if (!secureUrl || !/^https:\/\/res\.cloudinary\.com\//i.test(secureUrl)) {
+      return c.json({ error: 'URL Cloudinary tidak valid.' }, 400);
+    }
+
+    const rawFormat = String(body.format || 'jpeg').toUpperCase();
+    const normalizedType = ['JPEG', 'JPG'].includes(rawFormat)
+      ? 'JPEG'
+      : ['PNG', 'WEBP', 'SVG'].includes(rawFormat)
+        ? rawFormat
+        : 'JPEG';
+    const rawName = path.basename(String(body.name || `${publicId || 'gambar'}.${normalizedType.toLowerCase()}`));
+    const safeDisplayName = rawName.replace(/[^\w.\-\s()]/g, '').trim() || `gambar.${normalizedType.toLowerCase()}`;
+    const bytes = Number(body.bytes || 0);
+
+    const asset = {
+      id: `media-${crypto.randomUUID()}`,
+      name: safeDisplayName,
+      url: secureUrl,
+      publicId: publicId || undefined,
+      provider: 'cloudinary',
+      type: normalizedType,
+      sizeLabel: bytes > 0 ? formatBytes(bytes) : undefined,
+      addedAt: Date.now(),
+    };
+
+    cmsDb.media.unshift(asset);
+    saveCmsDb();
+    return c.json({ asset }, 201);
+  });
+
   app.get('/api/media', requireAuth, (c) => {
-    return c.json({ assets: cmsDb.media.filter((m) => !m.deletedAt) });
+    const q = String(c.req.query('q') || '').trim().toLowerCase();
+    const typeFilter = String(c.req.query('type') || '').trim().toUpperCase();
+
+    const filtered = cmsDb.media.filter((m) => {
+      if (m.deletedAt) return false;
+      if (typeFilter && typeFilter !== 'ALL' && String(m.type || '').toUpperCase() !== typeFilter) {
+        return false;
+      }
+      if (q && !String(m.name || '').toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    const paged = paginateItems(filtered, c);
+    return jsonWithEtag(c, {
+      assets: paged.items,
+      total: paged.total,
+      page: paged.page,
+      limit: paged.limit,
+      totalPages: paged.totalPages,
+    });
   });
 
   app.post('/api/media/upload', requireAuth, requireCsrf, async (c) => {
@@ -272,6 +409,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       name: safeDisplayName,
       url: `/api/media/files/${storedName}`,
       storedName,
+      provider: 'local',
       type: mimeMeta.type,
       sizeLabel: formatBytes(arrayBuf.byteLength),
       addedAt: Date.now(),
@@ -326,9 +464,51 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     return c.json({ ok: true, asset: target });
   });
 
-  // --- POSTS CRUD + SERVER-SIDE SEO / AI SYNC + RBAC ---
+  // --- POSTS CRUD + LIGHT PROJECTION + SERVER PAGINATION + RBAC ---
   app.get('/api/posts', requireAuth, (c) => {
-    return c.json({ posts: cmsDb.posts.filter((p) => !p.deletedAt) });
+    const q = String(c.req.query('q') || '').trim().toLowerCase();
+    const status = String(c.req.query('status') || '').trim();
+    const tag = String(c.req.query('tag') || '').trim().toLowerCase();
+    const includeContent = c.req.query('includeContent') === '1';
+
+    const activePosts = cmsDb.posts.filter((p) => !p.deletedAt);
+    const counts = {
+      all: activePosts.length,
+      drafts: activePosts.filter((p) => p.status === 'Draft').length,
+      scheduled: activePosts.filter((p) => p.status === 'Scheduled').length,
+      published: activePosts.filter((p) => p.status === 'Published').length,
+    };
+
+    const filtered = activePosts.filter((p) => {
+      if (status && status !== 'ALL' && p.status !== status) return false;
+      if (tag && tag !== 'all' && String(p.tag || '').toLowerCase() !== tag) return false;
+      if (q) {
+        const hay = `${p.title} ${p.tag} ${p.excerpt} ${p.author}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const paged = paginateItems(filtered, c);
+    const projected = includeContent ? paged.items : paged.items.map(stripPostContent);
+
+    return jsonWithEtag(c, {
+      posts: projected,
+      total: paged.total,
+      page: paged.page,
+      limit: paged.limit,
+      totalPages: paged.totalPages,
+      counts,
+    });
+  });
+
+  app.get('/api/posts/:id', requireAuth, (c) => {
+    const id = c.req.param('id');
+    const post = cmsDb.posts.find((p) => !p.deletedAt && (p.id === id || p.slug === id));
+    if (!post) {
+      return c.json({ error: 'Postingan tidak ditemukan.' }, 404);
+    }
+    return c.json({ post });
   });
 
   app.post('/api/posts', requireAuth, requireCsrf, async (c) => {
@@ -585,7 +765,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     return c.json({ ok: true, asset: target });
   });
 
-  app.delete('/api/trash/media/:id', requireAuth, requireCsrf, (c) => {
+  app.delete('/api/trash/media/:id', requireAuth, requireCsrf, async (c) => {
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
     if (!['Owner', 'Admin', 'Editor'].includes(role)) {
@@ -598,6 +778,11 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       return c.json({ error: 'Media di tempat sampah tidak ditemukan.' }, 404);
     }
 
+    if (target.publicId) {
+      await destroyCloudinaryAsset(target.publicId, process.env).catch((err) => {
+        console.warn('[cloudinary-destroy-warn]', err?.message || err);
+      });
+    }
     removePhysicalUpload(target);
     cmsDb.media = cmsDb.media.filter((m) => m.id !== id);
     saveCmsDb();
@@ -688,7 +873,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     return c.json({ ok: true });
   });
 
-  app.delete('/api/trash/empty', requireAuth, requireCsrf, (c) => {
+  app.delete('/api/trash/empty', requireAuth, requireCsrf, async (c) => {
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
 
@@ -701,6 +886,15 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     }
 
     const trashedMedia = cmsDb.media.filter((m) => Boolean(m.deletedAt));
+    await Promise.all(
+      trashedMedia
+        .filter((m) => Boolean(m.publicId))
+        .map((m) =>
+          destroyCloudinaryAsset(m.publicId, process.env).catch((err) => {
+            console.warn('[cloudinary-destroy-warn]', err?.message || err);
+          }),
+        ),
+    );
     trashedMedia.forEach(removePhysicalUpload);
     cmsDb.media = cmsDb.media.filter((m) => !m.deletedAt);
     cmsDb.posts = cmsDb.posts.filter((p) => !p.deletedAt);
@@ -728,7 +922,22 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
   }
 
   app.get('/api/pages', requireAuth, (c) => {
-    return c.json({ pages: cmsDb.pages.filter((p) => !p.deletedAt) });
+    const q = String(c.req.query('q') || '').trim().toLowerCase();
+    const status = String(c.req.query('status') || '').trim();
+    const filtered = cmsDb.pages.filter((p) => {
+      if (p.deletedAt) return false;
+      if (status && status !== 'ALL' && p.status !== status) return false;
+      if (q && !`${p.title} ${p.slug}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const paged = paginateItems(filtered, c);
+    return jsonWithEtag(c, {
+      pages: paged.items,
+      total: paged.total,
+      page: paged.page,
+      limit: paged.limit,
+      totalPages: paged.totalPages,
+    });
   });
 
   app.post('/api/pages', requireAuth, requireCsrf, async (c) => {
@@ -850,7 +1059,20 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
   }
 
   app.get('/api/tags', requireAuth, (c) => {
-    return c.json({ tags: cmsDb.tags.filter((t) => !t.deletedAt) });
+    const q = String(c.req.query('q') || '').trim().toLowerCase();
+    const filtered = cmsDb.tags.filter((t) => {
+      if (t.deletedAt) return false;
+      if (q && !`${t.name} ${t.slug} ${t.description}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const paged = paginateItems(filtered, c);
+    return jsonWithEtag(c, {
+      tags: paged.items,
+      total: paged.total,
+      page: paged.page,
+      limit: paged.limit,
+      totalPages: paged.totalPages,
+    });
   });
 
   app.post('/api/tags', requireAuth, requireCsrf, async (c) => {
@@ -1014,7 +1236,9 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     return c.json({ ok: true, reassignedPostsCount, fallbackTag });
   });
 
-  // --- REAL PUBLIC SEO & AI CRAWLER ENDPOINTS ---
+  // --- REAL PUBLIC SEO & AI CRAWLER ENDPOINTS (EDGE-CACHEABLE) ---
+  const PUBLIC_EDGE_CACHE = 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400';
+
   app.get('/api/posts/:slug/schema.json', (c) => {
     const slug = c.req.param('slug');
     const post = cmsDb.posts.find((p) => !p.deletedAt && (p.slug === slug || p.id === slug));
@@ -1023,7 +1247,10 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     }
     return new Response(JSON.stringify(buildBlogPostingJsonLd(post), null, 2), {
       status: 200,
-      headers: { 'Content-Type': 'application/ld+json; charset=utf-8' },
+      headers: {
+        'Content-Type': 'application/ld+json; charset=utf-8',
+        'Cache-Control': PUBLIC_EDGE_CACHE,
+      },
     });
   });
 
@@ -1055,7 +1282,10 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
     return new Response(xml, {
       status: 200,
-      headers: { 'Content-Type': 'application/xml; charset=utf-8' },
+      headers: {
+        'Content-Type': 'application/xml; charset=utf-8',
+        'Cache-Control': PUBLIC_EDGE_CACHE,
+      },
     });
   });
 
@@ -1083,7 +1313,10 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     ].join('\n');
     return new Response(body, {
       status: 200,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': PUBLIC_EDGE_CACHE,
+      },
     });
   });
 
@@ -1105,7 +1338,10 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     ];
     return new Response(lines.join('\n'), {
       status: 200,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': PUBLIC_EDGE_CACHE,
+      },
     });
   });
 }

@@ -24,15 +24,86 @@ function cmsRequest<T>(url: string, options: ApiFetchOptions = {}): Promise<T> {
   });
 }
 
-// --- Media API ---
-export async function fetchMediaAssetsApi(): Promise<MediaAsset[]> {
+// --- Media API (Cloudinary Direct Signed Upload + Local Fallback) ---
+interface MediaUploadConfig {
+  provider: 'cloudinary' | 'local';
+  cloudName: string | null;
+  maxBytes: number;
+}
+
+interface CloudinarySignatureResponse {
+  cloudName: string;
+  apiKey: string;
+  folder: string;
+  timestamp: number;
+  signature: string;
+  uploadUrl: string;
+}
+
+let cachedMediaConfig: MediaUploadConfig | null = null;
+
+export async function fetchMediaConfigApi(): Promise<MediaUploadConfig> {
+  if (cachedMediaConfig) return cachedMediaConfig;
+  try {
+    const cfg = await cmsRequest<MediaUploadConfig>('/api/media/config', { method: 'GET' });
+    cachedMediaConfig = cfg;
+    return cfg;
+  } catch {
+    return { provider: 'local', cloudName: null, maxBytes: 5 * 1024 * 1024 };
+  }
+}
+
+export async function fetchMediaAssetsApi(signal?: AbortSignal): Promise<MediaAsset[]> {
   const data = await cmsRequest<{ assets: MediaAsset[] }>('/api/media', {
     method: 'GET',
+    signal,
   });
   return Array.isArray(data.assets) ? data.assets : [];
 }
 
 export async function uploadMediaFileApi(file: File): Promise<MediaAsset> {
+  const config = await fetchMediaConfigApi();
+
+  if (config.provider === 'cloudinary') {
+    const signed = await cmsRequest<CloudinarySignatureResponse>('/api/media/signature', {
+      method: 'POST',
+    });
+
+    const cloudForm = new FormData();
+    cloudForm.append('file', file);
+    cloudForm.append('api_key', signed.apiKey);
+    cloudForm.append('timestamp', String(signed.timestamp));
+    cloudForm.append('folder', signed.folder);
+    cloudForm.append('signature', signed.signature);
+
+    const cloudRes = await fetch(signed.uploadUrl, {
+      method: 'POST',
+      body: cloudForm,
+    });
+    if (!cloudRes.ok) {
+      throw new Error('Gagal mengunggah gambar langsung ke Cloudinary.');
+    }
+    const cloudJson = (await cloudRes.json()) as {
+      secure_url?: string;
+      public_id?: string;
+      format?: string;
+      bytes?: number;
+    };
+
+    const registered = await cmsRequest<{ asset: MediaAsset }>('/api/media/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: file.name,
+        secureUrl: cloudJson.secure_url,
+        publicId: cloudJson.public_id,
+        format: cloudJson.format,
+        bytes: cloudJson.bytes ?? file.size,
+      }),
+    });
+    return registered.asset;
+  }
+
   const formData = new FormData();
   formData.append('file', file);
 
@@ -50,12 +121,21 @@ export async function deleteMediaAssetApi(id: string): Promise<void> {
   });
 }
 
-// --- Posts API ---
-export async function fetchPostsApi(): Promise<PostItem[]> {
+// --- Posts API (Light List Projection + On-Demand Detail) ---
+export async function fetchPostsApi(signal?: AbortSignal): Promise<PostItem[]> {
   const data = await cmsRequest<{ posts: PostItem[] }>('/api/posts', {
     method: 'GET',
+    signal,
   });
   return Array.isArray(data.posts) ? data.posts : [];
+}
+
+export async function fetchPostByIdApi(id: string, signal?: AbortSignal): Promise<PostItem> {
+  const data = await cmsRequest<{ post: PostItem }>(`/api/posts/${encodeURIComponent(id)}`, {
+    method: 'GET',
+    signal,
+  });
+  return data.post;
 }
 
 export async function createPostApi(
