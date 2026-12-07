@@ -1,10 +1,12 @@
 import { createEffect, createSignal } from 'solid-js';
+import { ApiError, getErrorMessage } from '../services/apiError';
 import {
   createPostApi,
   deletePostApi,
   fetchPostsApi,
   updatePostApi,
 } from '../services/cmsClient';
+import { notifyError } from './errorStore';
 
 export type PostStatus = 'Draft' | 'Scheduled' | 'Published';
 export type PageStatus = 'Published' | 'Draft';
@@ -207,11 +209,13 @@ export function createDashboardStore() {
     loadInitial(STORAGE_KEYS.tags, DEFAULT_TAGS),
   );
 
+  const [syncError, setSyncError] = createSignal<string | null>(null);
+
   const persist = <T,>(key: string, value: T) => {
     try {
       localStorage.setItem(key, JSON.stringify(value));
-    } catch {
-      // ignore storage errors
+    } catch (err) {
+      console.warn(`[dashboardStore] Gagal menyimpan ${key} ke localStorage:`, err);
     }
   };
 
@@ -220,11 +224,16 @@ export function createDashboardStore() {
   createEffect(() => persist(STORAGE_KEYS.tags, tags()));
 
   const syncPostsFromServer = async () => {
+    setSyncError(null);
     try {
       const remotePosts = await fetchPostsApi();
       setPosts(remotePosts);
-    } catch {
-      // Keep local fallback when unauthenticated or offline
+    } catch (err) {
+      const message = getErrorMessage(err, 'Gagal menyinkronkan daftar postingan.');
+      setSyncError(message);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Memuat Postingan' });
+      }
     }
   };
 
@@ -248,15 +257,21 @@ export function createDashboardStore() {
       });
       setPosts((prev) => prev.map((p) => (p.id === tempId ? saved : p)));
       return saved;
-    } catch {
-      return optimistic;
+    } catch (err) {
+      // Roll back optimistic item when server rejects creation
+      setPosts((prev) => prev.filter((p) => p.id !== tempId));
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Menyimpan Postingan' });
+      }
+      throw err;
     }
   };
 
   const updatePost = async (
     id: string,
     patch: Partial<PostItem>,
-  ): Promise<PostItem | null> => {
+  ): Promise<PostItem> => {
+    const previous = posts().find((p) => p.id === id);
     setPosts((prev) =>
       prev.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: 'Baru saja' } : p)),
     );
@@ -264,16 +279,25 @@ export function createDashboardStore() {
       const saved = await updatePostApi(id, patch);
       setPosts((prev) => prev.map((p) => (p.id === id ? saved : p)));
       return saved;
-    } catch {
-      return null;
+    } catch (err) {
+      if (previous) {
+        setPosts((prev) => prev.map((p) => (p.id === id ? previous : p)));
+      }
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Memperbarui Postingan' });
+      }
+      throw err;
     }
   };
 
   const deletePost = (id: string) => {
+    const previousSnapshot = posts();
     setPosts((prev) => prev.filter((p) => p.id !== id));
-    void deletePostApi(id).catch(() => {
-      // Re-sync from server if delete was rejected (e.g. RBAC)
-      void syncPostsFromServer();
+    void deletePostApi(id).catch((err) => {
+      setPosts(previousSnapshot);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Menghapus Postingan' });
+      }
     });
   };
 
@@ -307,6 +331,7 @@ export function createDashboardStore() {
     posts,
     pages,
     tags,
+    syncError,
     syncPostsFromServer,
     addPost,
     updatePost,

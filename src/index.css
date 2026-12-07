@@ -192,3 +192,102 @@
     cursor: pointer;
   }
 }
+
+/* Accessible visually-hidden utility (keeps content in accessibility tree) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Global Error & Status Notification Stack */
+.toast-stack-region {
+  position: fixed;
+  inset: auto 1rem 1rem auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  width: min(24rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  z-index: 1100;
+  pointer-events: none;
+}
+
+.toast-stack-region[popover] {
+  display: none;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.18s ease, transform 0.18s ease, display 0.18s ease, overlay 0.18s ease;
+  transition-behavior: allow-discrete;
+}
+
+.toast-stack-region[popover]:is(:popover-open, .\:popover-open) {
+  display: flex;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@starting-style {
+  .toast-stack-region[popover]:popover-open {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.toast-dismiss-btn:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-stack-region[popover] {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* Accessible Form Validation Styling */
+.domain-input[aria-invalid='true'],
+.feedback-textarea[aria-invalid='true'],
+textarea[aria-invalid='true'],
+input[aria-invalid='true'] {
+  border-color: #dc2626 !important;
+  background-color: color-mix(in srgb, #dc2626 4%, var(--surface-input, #ffffff));
+}
+
+.domain-input[aria-invalid='true']:focus-visible,
+.feedback-textarea[aria-invalid='true']:focus-visible,
+textarea[aria-invalid='true']:focus-visible,
+input[aria-invalid='true']:focus-visible {
+  outline: 2px solid rgba(220, 38, 38, 0.35);
+  outline-offset: 1px;
+}
+
+.form-field-error {
+  margin: 4px 0 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: #dc2626;
+}
+
+:root.dark .form-field-error,
+.dark .form-field-error {
+  color: #f87171;
+}
+
+

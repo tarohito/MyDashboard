@@ -1,4 +1,5 @@
 import { For, Show, createSignal, onMount, type Component } from 'solid-js';
+import { getErrorMessage } from '../services/apiError';
 import {
   disableTotpTwoFactor,
   enableTotpTwoFactor,
@@ -9,6 +10,12 @@ import {
   type ActiveSessionInfo,
   type AuthUser,
 } from '../services/authClient';
+import {
+  focusFirstInvalidField,
+  validatePassword,
+  validateSixDigitCode,
+} from '../utils/formValidation';
+import { FieldError } from './FieldError';
 import { ShieldLockIcon } from './Icons';
 
 interface SecurityModalProps {
@@ -31,7 +38,9 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
     otpauthUrl: string;
   } | null>(null);
   const [totpCode, setTotpCode] = createSignal('');
+  const [totpCodeError, setTotpCodeError] = createSignal<string | null>(null);
   const [disablePassword, setDisablePassword] = createSignal('');
+  const [disablePassError, setDisablePassError] = createSignal<string | null>(null);
   const [busy, setBusy] = createSignal(false);
 
   const loadSessions = async () => {
@@ -40,7 +49,7 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
       const res = await fetchActiveSessions();
       setSessions(res.sessions);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat sesi.');
+      setErrorMsg(getErrorMessage(err, 'Gagal memuat sesi.'));
     } finally {
       setLoadingSessions(false);
     }
@@ -59,7 +68,7 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
       await loadSessions();
       setStatusMsg('Sesi berhasil dicabut.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal mencabut sesi.');
+      setErrorMsg(getErrorMessage(err, 'Gagal mencabut sesi.'));
     }
   };
 
@@ -70,7 +79,7 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
       await logoutAllSessions(props.csrfToken);
       props.onLoggedOut();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal keluar dari semua perangkat.');
+      setErrorMsg(getErrorMessage(err, 'Gagal keluar dari semua perangkat.'));
     } finally {
       setBusy(false);
     }
@@ -79,13 +88,14 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
   const handleStart2fa = async () => {
     setErrorMsg(null);
     setStatusMsg(null);
+    setTotpCodeError(null);
     setBusy(true);
     try {
       const setup = await setupTotpTwoFactor(props.csrfToken);
       setTotpSetup(setup);
       setTotpCode('');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal memulai pengaturan.');
+      setErrorMsg(getErrorMessage(err, 'Gagal memulai pengaturan.'));
     } finally {
       setBusy(false);
     }
@@ -94,15 +104,22 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
   const handleEnable2fa = async (e: Event) => {
     e.preventDefault();
     setErrorMsg(null);
+    const codeErr = validateSixDigitCode(totpCode());
+    setTotpCodeError(codeErr);
+    if (focusFirstInvalidField([['security-totp-code', codeErr]])) {
+      return;
+    }
+
     setBusy(true);
     try {
       const res = await enableTotpTwoFactor(totpCode().trim(), props.csrfToken);
       props.onUserUpdated(res.user);
       setTotpSetup(null);
       setTotpCode('');
+      setTotpCodeError(null);
       setStatusMsg('Verifikasi dua langkah berhasil diaktifkan.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Kode verifikasi tidak valid.');
+      setErrorMsg(getErrorMessage(err, 'Kode verifikasi tidak valid.'));
     } finally {
       setBusy(false);
     }
@@ -111,14 +128,21 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
   const handleDisable2fa = async (e: Event) => {
     e.preventDefault();
     setErrorMsg(null);
+    const passErr = validatePassword(disablePassword(), { required: true, minLength: 1 });
+    setDisablePassError(passErr);
+    if (focusFirstInvalidField([['security-disable-password', passErr]])) {
+      return;
+    }
+
     setBusy(true);
     try {
       const res = await disableTotpTwoFactor(disablePassword(), props.csrfToken);
       props.onUserUpdated(res.user);
       setDisablePassword('');
+      setDisablePassError(null);
       setStatusMsg('Verifikasi dua langkah dinonaktifkan.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal menonaktifkan verifikasi.');
+      setErrorMsg(getErrorMessage(err, 'Gagal menonaktifkan verifikasi.'));
     } finally {
       setBusy(false);
     }
@@ -134,7 +158,13 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
 
   return (
     <div class="modal-backdrop" onClick={props.onClose}>
-      <div class="modal-card security-modal-card" onClick={(e) => e.stopPropagation()}>
+      <div
+        class="modal-card security-modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Keamanan dan Sesi"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div class="modal-header">
           <div style={{ display: 'flex', 'align-items': 'center', gap: '8px' }}>
             <ShieldLockIcon size={20} />
@@ -152,7 +182,7 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
 
         <Show when={errorMsg()}>
           {(err) => (
-            <div class="login-error-banner" style={{ 'margin-bottom': '12px' }}>
+            <div class="login-error-banner" role="alert" style={{ 'margin-bottom': '12px' }}>
               {err()}
             </div>
           )}
@@ -160,7 +190,7 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
 
         <Show when={statusMsg()}>
           {(msg) => (
-            <div class="security-success-banner" style={{ 'margin-bottom': '12px' }}>
+            <div class="security-success-banner" role="status" style={{ 'margin-bottom': '12px' }}>
               {msg()}
             </div>
           )}
@@ -199,41 +229,74 @@ export const SecurityModal: Component<SecurityModalProps> = (props) => {
                 }
               >
                 {(setup) => (
-                  <form class="modal-form" onSubmit={handleEnable2fa}>
+                  <form class="modal-form" onSubmit={handleEnable2fa} novalidate>
                     <div class="referral-copy-box" style={{ 'flex-direction': 'column', 'align-items': 'flex-start' }}>
                       <span class="table-sub-text">Kunci Pengaturan (masukkan ke aplikasi autentikator):</span>
                       <code>{setup().secret}</code>
                     </div>
-                    <div class="domain-search-row" style={{ 'margin-bottom': 0 }}>
-                      <input
-                        type="text"
-                        inputmode="numeric"
-                        maxLength={6}
-                        class="domain-input"
-                        placeholder="Masukkan 6-digit kode"
-                        value={totpCode()}
-                        onInput={(e) => setTotpCode(e.currentTarget.value)}
-                      />
-                      <button type="submit" class="btn-primary" disabled={busy()}>
-                        Verifikasi
-                      </button>
+                    <div>
+                      <label for="security-totp-code" class="visually-hidden">
+                        Kode verifikasi 6 digit
+                      </label>
+                      <div class="domain-search-row" style={{ 'margin-bottom': 0 }}>
+                        <input
+                          id="security-totp-code"
+                          name="totpCode"
+                          type="text"
+                          inputmode="numeric"
+                          autocomplete="one-time-code"
+                          maxLength={6}
+                          class="domain-input"
+                          placeholder="Masukkan 6-digit kode"
+                          value={totpCode()}
+                          aria-invalid={totpCodeError() ? 'true' : 'false'}
+                          aria-describedby={totpCodeError() ? 'security-totp-error' : undefined}
+                          onInput={(e) => {
+                            setTotpCode(e.currentTarget.value);
+                            if (totpCodeError()) setTotpCodeError(null);
+                          }}
+                          onBlur={() => {
+                            if (totpCode().trim()) {
+                              setTotpCodeError(validateSixDigitCode(totpCode()));
+                            }
+                          }}
+                        />
+                        <button type="submit" class="btn-primary" disabled={busy()}>
+                          Verifikasi
+                        </button>
+                      </div>
+                      <FieldError id="security-totp-error" message={totpCodeError()} />
                     </div>
                   </form>
                 )}
               </Show>
             }
           >
-            <form class="domain-search-row" style={{ 'margin-bottom': 0 }} onSubmit={handleDisable2fa}>
-              <input
-                type="password"
-                class="domain-input"
-                placeholder="Konfirmasi kata sandi Anda"
-                value={disablePassword()}
-                onInput={(e) => setDisablePassword(e.currentTarget.value)}
-              />
-              <button type="submit" class="subview-back-btn" disabled={busy()}>
-                Nonaktifkan
-              </button>
+            <form onSubmit={handleDisable2fa} novalidate>
+              <label for="security-disable-password" class="visually-hidden">
+                Konfirmasi kata sandi Anda
+              </label>
+              <div class="domain-search-row" style={{ 'margin-bottom': 0 }}>
+                <input
+                  id="security-disable-password"
+                  name="disablePassword"
+                  type="password"
+                  autocomplete="current-password"
+                  class="domain-input"
+                  placeholder="Konfirmasi kata sandi Anda"
+                  value={disablePassword()}
+                  aria-invalid={disablePassError() ? 'true' : 'false'}
+                  aria-describedby={disablePassError() ? 'security-disable-pass-error' : undefined}
+                  onInput={(e) => {
+                    setDisablePassword(e.currentTarget.value);
+                    if (disablePassError()) setDisablePassError(null);
+                  }}
+                />
+                <button type="submit" class="subview-back-btn" disabled={busy()}>
+                  Nonaktifkan
+                </button>
+              </div>
+              <FieldError id="security-disable-pass-error" message={disablePassError()} />
             </form>
           </Show>
         </div>

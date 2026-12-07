@@ -1,11 +1,10 @@
-import { For, Show, createMemo, createSignal, onCleanup, type Component, type JSX } from 'solid-js';
+import { For, createMemo, createSignal, onCleanup, type Component, type JSX } from 'solid-js';
 import {
   canManagePagesAndTags,
   canManageUsers,
   type UserRole,
 } from '../services/authClient';
 import {
-  ChevronRightIcon,
   CloseIcon,
   GalleryIcon,
   HomeIcon,
@@ -36,12 +35,10 @@ export type PostsSubId =
 
 interface SidebarProps {
   activeNav: NavSectionId;
-  activePostsSub: PostsSubId;
   userRole: UserRole;
   minimized?: boolean;
   mobileOpen: boolean;
   onSelectNav: (nav: NavSectionId) => void;
-  onSelectPostsSub: (sub: PostsSubId) => void;
   onNewPost: () => void;
   onCloseMobile: () => void;
 }
@@ -52,13 +49,7 @@ interface NavItemDef {
   icon: () => JSX.Element;
 }
 
-interface PostsSubDef {
-  id: PostsSubId;
-  label: string;
-}
-
 export const Sidebar: Component<SidebarProps> = (props) => {
-  const [postsOpen, setPostsOpen] = createSignal(true);
   const [isScrolling, setIsScrolling] = createSignal(false);
   let scrollHideTimer: number | undefined;
 
@@ -77,12 +68,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
   const topItems: NavItemDef[] = [
     { id: 'dashboard', label: 'Dasbor', icon: () => <HomeIcon size={18} /> },
     { id: 'view-site', label: 'Lihat situs', icon: () => <ViewSiteIcon size={18} /> },
-  ];
-
-  const postsSubItems: PostsSubDef[] = [
-    { id: 'drafts', label: 'Draf' },
-    { id: 'scheduled', label: 'Dijadwalkan' },
-    { id: 'published', label: 'Terbit' },
+    { id: 'posts', label: 'Postingan', icon: () => <PostsIcon size={18} /> },
   ];
 
   const middleItems = createMemo<NavItemDef[]>(() => {
@@ -128,7 +114,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
           onScroll={handleSidebarScroll}
         >
           <nav class="nav-group flex flex-col gap-1" aria-label="Menu utama">
-            {/* Dashboard & View site */}
+            {/* Dashboard, View site, & Posts */}
             <For each={topItems}>
               {(item) => {
                 const isActive = () => props.activeNav === item.id;
@@ -153,78 +139,6 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                 );
               }}
             </For>
-
-            {/* Posts (unified row with chevron) + collapsible submenu */}
-            <div class="flex flex-col">
-              <button
-                type="button"
-                class={navItemClass(
-                  props.activeNav === 'posts' && props.activePostsSub === 'all',
-                )}
-                aria-label="Postingan"
-                aria-expanded={postsOpen()}
-                onClick={() => {
-                  if (props.activeNav === 'posts') {
-                    setPostsOpen((v) => !v);
-                  } else {
-                    setPostsOpen(true);
-                    props.onSelectPostsSub('all');
-                  }
-                }}
-              >
-                <span
-                  class={`nav-icon inline-flex items-center justify-center w-[22px] h-[22px] shrink-0 ${
-                    props.activeNav === 'posts' && props.activePostsSub === 'all'
-                      ? 'text-[var(--text-primary)]'
-                      : 'text-[#4b4f5e] dark:text-slate-400 group-hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <PostsIcon size={18} />
-                </span>
-                <span class="nav-label truncate">Postingan</span>
-                <span
-                  class="posts-add-btn ml-auto inline-flex items-center justify-center w-5 h-5 shrink-0 text-[#525866] dark:text-slate-400 group-hover:text-[var(--text-primary)]"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPostsOpen((v) => !v);
-                  }}
-                >
-                  <ChevronRightIcon
-                    size={15}
-                    class={`transition-transform duration-150 ${postsOpen() ? 'rotate-90' : ''}`}
-                  />
-                </span>
-              </button>
-
-              {/* Vertical guide line alongside Draf - Buletin */}
-              <Show when={postsOpen()}>
-                <div
-                  class="posts-submenu my-1 ml-[23px] pl-3.5 border-l border-[var(--tree-line)] flex-col gap-0.5"
-                  role="group"
-                  aria-label="Filter Postingan"
-                >
-                  <For each={postsSubItems}>
-                    {(sub) => {
-                      const isSubActive = () =>
-                        props.activeNav === 'posts' && props.activePostsSub === sub.id;
-                      return (
-                        <button
-                          type="button"
-                          class={`w-full flex items-center justify-between gap-2 px-2.5 py-[7px] rounded-[var(--radius-compact)] border-0 text-left text-[13.5px] transition-all duration-150 ${
-                            isSubActive()
-                              ? 'bg-[var(--surface-white)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-active-nav)]'
-                              : 'bg-transparent text-[#4b4f5e] dark:text-slate-400 font-normal hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
-                          }`}
-                          onClick={() => props.onSelectPostsSub(sub.id)}
-                        >
-                          <span class="truncate">{sub.label}</span>
-                        </button>
-                      );
-                    }}
-                  </For>
-                </div>
-              </Show>
-            </div>
 
             {/* Halaman, Kategori, Anggota, Pengguna */}
             <For each={middleItems()}>

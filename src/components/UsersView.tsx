@@ -7,6 +7,7 @@ import {
   onMount,
   type Component,
 } from 'solid-js';
+import { getErrorMessage } from '../services/apiError';
 import {
   createUserAccount,
   deleteUserAccount,
@@ -17,9 +18,16 @@ import {
   type ManagedUser,
   type UserRole,
 } from '../services/authClient';
+import {
+  focusFirstInvalidField,
+  validateEmail,
+  validatePassword,
+  validateRequiredText,
+} from '../utils/formValidation';
 import { ActionMenu, type ActionMenuItem } from './ActionMenu';
 import { ConfirmModal } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
+import { FieldError } from './FieldError';
 import { CloseIcon, EditIcon, MailIcon, SearchIcon, TrashIcon } from './Icons';
 import { SelectDropdown } from './SelectDropdown';
 
@@ -91,6 +99,9 @@ export const UsersView: Component<UsersViewProps> = (props) => {
   const [formRole, setFormRole] = createSignal<UserRole>('Author');
   const [formPassword, setFormPassword] = createSignal('');
   const [formError, setFormError] = createSignal('');
+  const [nameError, setNameError] = createSignal<string | null>(null);
+  const [emailError, setEmailError] = createSignal<string | null>(null);
+  const [passwordError, setPasswordError] = createSignal<string | null>(null);
   const [saving, setSaving] = createSignal(false);
 
   const isOwner = () => props.currentUser.role === 'Owner';
@@ -103,7 +114,7 @@ export const UsersView: Component<UsersViewProps> = (props) => {
       const res = await fetchUsers();
       setUsers(res.users);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat daftar pengguna.');
+      setErrorMsg(getErrorMessage(err, 'Gagal memuat daftar pengguna.'));
     } finally {
       setLoading(false);
     }
@@ -113,13 +124,20 @@ export const UsersView: Component<UsersViewProps> = (props) => {
     void loadUsers();
   });
 
+  const clearModalFieldErrors = () => {
+    setFormError('');
+    setNameError(null);
+    setEmailError(null);
+    setPasswordError(null);
+  };
+
   const openCreateModal = () => {
     setEditingUser(null);
     setFormName('');
     setFormEmail('');
     setFormRole('Author');
     setFormPassword('');
-    setFormError('');
+    clearModalFieldErrors();
     setModalOpen(true);
   };
 
@@ -129,7 +147,7 @@ export const UsersView: Component<UsersViewProps> = (props) => {
     setFormEmail(user.email);
     setFormRole(user.role);
     setFormPassword('');
-    setFormError('');
+    clearModalFieldErrors();
     setModalOpen(true);
   };
 
@@ -208,6 +226,27 @@ export const UsersView: Component<UsersViewProps> = (props) => {
     setFormError('');
     const currentEdit = editingUser();
 
+    const nErr = validateRequiredText(formName(), 'Nama lengkap', { minLength: 2, maxLength: 80 });
+    const eErr = currentEdit ? null : validateEmail(formEmail());
+    const pErr = validatePassword(formPassword(), {
+      required: !currentEdit,
+      minLength: 8,
+    });
+
+    setNameError(nErr);
+    setEmailError(eErr);
+    setPasswordError(pErr);
+
+    if (
+      focusFirstInvalidField([
+        ['user-form-name', nErr],
+        ['user-form-email', eErr],
+        ['user-form-password', pErr],
+      ])
+    ) {
+      return;
+    }
+
     setSaving(true);
     try {
       if (currentEdit) {
@@ -240,7 +279,7 @@ export const UsersView: Component<UsersViewProps> = (props) => {
         showNotice(`Akun baru untuk ${res.user.name} berhasil ditambahkan.`);
       }
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Gagal menyimpan data pengguna.');
+      setFormError(getErrorMessage(err, 'Gagal menyimpan data pengguna.'));
     } finally {
       setSaving(false);
     }
@@ -502,7 +541,7 @@ export const UsersView: Component<UsersViewProps> = (props) => {
               </button>
             </div>
 
-            <form class="space-y-4" onSubmit={handleSubmitModal}>
+            <form class="space-y-4" onSubmit={handleSubmitModal} novalidate>
               <Show when={formError()}>
                 <div
                   class="px-3 py-2 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/15 text-xs font-medium text-red-700 dark:text-red-300"
@@ -513,38 +552,80 @@ export const UsersView: Component<UsersViewProps> = (props) => {
               </Show>
 
               <div class="space-y-1.5">
-                <label class="block text-xs font-semibold text-[var(--text-secondary)]">
-                  Nama Lengkap
+                <label
+                  for="user-form-name"
+                  class="block text-xs font-semibold text-[var(--text-secondary)]"
+                >
+                  Nama Lengkap <span aria-hidden="true" class="text-red-500">*</span>
                 </label>
                 <input
+                  id="user-form-name"
+                  name="name"
                   type="text"
+                  autocomplete="name"
                   class="domain-input"
                   placeholder="Contoh: Nadia Pratama"
                   value={formName()}
-                  onInput={(e) => setFormName(e.currentTarget.value)}
+                  aria-invalid={nameError() ? 'true' : 'false'}
+                  aria-describedby={nameError() ? 'user-form-name-error' : undefined}
+                  onInput={(e) => {
+                    setFormName(e.currentTarget.value);
+                    if (nameError()) setNameError(null);
+                  }}
+                  onBlur={() => {
+                    if (formName().trim()) {
+                      setNameError(
+                        validateRequiredText(formName(), 'Nama lengkap', {
+                          minLength: 2,
+                          maxLength: 80,
+                        }),
+                      );
+                    }
+                  }}
                   required
                 />
+                <FieldError id="user-form-name-error" message={nameError()} />
               </div>
 
               <div class="space-y-1.5">
-                <label class="block text-xs font-semibold text-[var(--text-secondary)]">
-                  Email
+                <label
+                  for="user-form-email"
+                  class="block text-xs font-semibold text-[var(--text-secondary)]"
+                >
+                  Email <span aria-hidden="true" class="text-red-500">*</span>
                 </label>
                 <input
+                  id="user-form-email"
+                  name="email"
                   type="email"
+                  autocomplete="email"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck={false}
                   class="domain-input"
                   placeholder="nadia@publikasi.id"
                   value={formEmail()}
-                  onInput={(e) => setFormEmail(e.currentTarget.value)}
                   disabled={Boolean(editingUser())}
+                  aria-invalid={emailError() ? 'true' : 'false'}
+                  aria-describedby={emailError() ? 'user-form-email-error' : undefined}
+                  onInput={(e) => {
+                    setFormEmail(e.currentTarget.value);
+                    if (emailError()) setEmailError(null);
+                  }}
+                  onBlur={() => {
+                    if (!editingUser() && formEmail().trim()) {
+                      setEmailError(validateEmail(formEmail()));
+                    }
+                  }}
                   required
                 />
+                <FieldError id="user-form-email-error" message={emailError()} />
               </div>
 
               <div class="space-y-1.5">
-                <label class="block text-xs font-semibold text-[var(--text-secondary)]">
+                <span class="block text-xs font-semibold text-[var(--text-secondary)]">
                   Peran Akses
-                </label>
+                </span>
                 <SelectDropdown<UserRole>
                   ariaLabel="Pilih peran pengguna"
                   value={formRole()}
@@ -554,21 +635,49 @@ export const UsersView: Component<UsersViewProps> = (props) => {
               </div>
 
               <div class="space-y-1.5">
-                <label class="block text-xs font-semibold text-[var(--text-secondary)]">
-                  {editingUser() ? 'Kata Sandi Baru (Opsional)' : 'Kata Sandi Awal'}
+                <label
+                  for="user-form-password"
+                  class="block text-xs font-semibold text-[var(--text-secondary)]"
+                >
+                  {editingUser() ? (
+                    'Kata Sandi Baru (Opsional)'
+                  ) : (
+                    <>
+                      Kata Sandi Awal <span aria-hidden="true" class="text-red-500">*</span>
+                    </>
+                  )}
                 </label>
                 <input
+                  id="user-form-password"
+                  name="password"
                   type="password"
+                  autocomplete="new-password"
                   class="domain-input"
                   placeholder={
                     editingUser()
                       ? 'Kosongkan jika tidak ingin mengubah sandi'
-                      : 'Minimal 10 karakter (huruf besar, kecil, angka, simbol)'
+                      : 'Minimal 8 karakter'
                   }
                   value={formPassword()}
-                  onInput={(e) => setFormPassword(e.currentTarget.value)}
+                  aria-invalid={passwordError() ? 'true' : 'false'}
+                  aria-describedby={passwordError() ? 'user-form-password-error' : undefined}
+                  onInput={(e) => {
+                    setFormPassword(e.currentTarget.value);
+                    if (passwordError()) setPasswordError(null);
+                  }}
+                  onBlur={() => {
+                    if (formPassword()) {
+                      setPasswordError(
+                        validatePassword(formPassword(), {
+                          required: !editingUser(),
+                          minLength: 8,
+                        }),
+                      );
+                    }
+                  }}
                   required={!editingUser()}
                 />
+                <FieldError id="user-form-password-error" message={passwordError()} />
               </div>
 
               <div class="modal-actions">

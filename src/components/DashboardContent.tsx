@@ -37,6 +37,7 @@ import {
 import { ActionMenu } from './ActionMenu';
 import { ConfirmModal } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
+import { FieldError } from './FieldError';
 import { GalleryView } from './GalleryView';
 import { PostEditor, type PostEditorPayload } from './PostEditor';
 import { SelectDropdown } from './SelectDropdown';
@@ -49,6 +50,11 @@ import {
   canManageUsers,
   type AuthUser,
 } from '../services/authClient';
+import {
+  focusFirstInvalidField,
+  validateRequiredText,
+  validateSlug,
+} from '../utils/formValidation';
 
 const LIVE_SITE_URL = 'https://rolab-web.rolabdesain.workers.dev/';
 
@@ -163,6 +169,8 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
   const [pageTitle, setPageTitle] = createSignal('');
   const [pageSlug, setPageSlug] = createSignal('');
   const [pageStatus, setPageStatus] = createSignal<PageStatus>('Published');
+  const [pageTitleError, setPageTitleError] = createSignal<string | null>(null);
+  const [pageSlugError, setPageSlugError] = createSignal<string | null>(null);
 
   // Tag Modal state
   const [tagModalOpen, setTagModalOpen] = createSignal(false);
@@ -170,6 +178,9 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
   const [tagSlug, setTagSlug] = createSignal('');
   const [tagDescription, setTagDescription] = createSignal('');
   const [tagColor, setTagColor] = createSignal('#6366f1');
+  const [tagNameError, setTagNameError] = createSignal<string | null>(null);
+  const [tagSlugError, setTagSlugError] = createSignal<string | null>(null);
+  const [tagDescError, setTagDescError] = createSignal<string | null>(null);
 
   // Delete Confirmation Modal state
   const [pendingDelete, setPendingDelete] = createSignal<{
@@ -246,19 +257,28 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     return saved.id;
   };
 
-  const handleSavePostEditor = (payload: PostEditorPayload, existingId?: string | null) => {
+  const handleSavePostEditor = async (
+    payload: PostEditorPayload,
+    existingId?: string | null,
+  ): Promise<boolean> => {
     const targetId = existingId || editingPost()?.id || null;
-    if (targetId) {
-      void props.store.updatePost(targetId, payload);
-    } else {
-      void props.store.addPost({
-        ...payload,
-        authorId: props.currentUser.id,
-      });
+    try {
+      if (targetId) {
+        await props.store.updatePost(targetId, payload);
+      } else {
+        await props.store.addPost({
+          ...payload,
+          authorId: props.currentUser.id,
+        });
+      }
+      setPostEditorOpen(false);
+      setEditingPost(null);
+      props.onSelectPostsSub('all');
+      return true;
+    } catch {
+      // Store already rolled back and notified the user; keep editor open
+      return false;
     }
-    setPostEditorOpen(false);
-    setEditingPost(null);
-    props.onSelectPostsSub('all');
   };
 
   const openNewPageModal = () => {
@@ -266,6 +286,8 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     setPageTitle('');
     setPageSlug('/');
     setPageStatus('Published');
+    setPageTitleError(null);
+    setPageSlugError(null);
     setPageModalOpen(true);
   };
 
@@ -274,29 +296,66 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     setPageTitle(page.title);
     setPageSlug(page.slug);
     setPageStatus(page.status);
+    setPageTitleError(null);
+    setPageSlugError(null);
     setPageModalOpen(true);
   };
 
   const handleSavePage = (e: Event) => {
     e.preventDefault();
-    if (!pageTitle().trim()) return;
-    const slug =
-      pageSlug().trim() ||
-      `/${pageTitle()
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')}`;
+    const titleErr = validateRequiredText(pageTitle(), 'Judul halaman', {
+      minLength: 2,
+      maxLength: 120,
+    });
+    let slugErr = validateSlug(pageSlug().toLowerCase(), {
+      allowLeadingSlash: true,
+      label: 'Alamat URL',
+    });
+
+    const rawSlug = pageSlug().trim();
+    const generatedSlug = `/${pageTitle()
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')}`;
+    const resolvedSlug =
+      rawSlug && rawSlug !== '/'
+        ? rawSlug.startsWith('/')
+          ? rawSlug.toLowerCase()
+          : `/${rawSlug.toLowerCase()}`
+        : generatedSlug;
+
     const editId = editingPageId();
+    if (
+      !slugErr &&
+      resolvedSlug !== '/' &&
+      props.store.pages().some((p) => p.slug.toLowerCase() === resolvedSlug && p.id !== editId)
+    ) {
+      slugErr = `Alamat URL "${resolvedSlug}" sudah digunakan halaman lain.`;
+    }
+
+    setPageTitleError(titleErr);
+    setPageSlugError(slugErr);
+
+    if (
+      focusFirstInvalidField([
+        ['page-modal-title', titleErr],
+        ['page-modal-slug', slugErr],
+      ])
+    ) {
+      return;
+    }
+
     if (editId) {
       props.store.updatePage(editId, {
         title: pageTitle().trim(),
-        slug: slug.startsWith('/') ? slug : `/${slug}`,
+        slug: resolvedSlug,
         status: pageStatus(),
       });
     } else {
       props.store.addPage({
         title: pageTitle().trim(),
-        slug,
+        slug: resolvedSlug,
         status: pageStatus(),
       });
     }
@@ -305,22 +364,68 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
 
   const handleSaveTag = (e: Event) => {
     e.preventDefault();
-    if (!tagName().trim()) return;
-    const slug =
+    let nameErr = validateRequiredText(tagName(), 'Nama kategori', {
+      minLength: 2,
+      maxLength: 60,
+    });
+    let slugErr = validateSlug(tagSlug().toLowerCase(), {
+      allowLeadingSlash: false,
+      label: 'Alamat URL',
+    });
+    const descErr =
+      tagDescription().trim().length > 240
+        ? 'Deskripsi maksimal 240 karakter.'
+        : null;
+
+    const cleanName = tagName().trim();
+    const resolvedSlug = (
       tagSlug().trim() ||
-      tagName()
-        .trim()
+      cleanName
         .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-');
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+    ).toLowerCase();
+
+    if (
+      !nameErr &&
+      props.store.tags().some((t) => t.name.toLowerCase() === cleanName.toLowerCase())
+    ) {
+      nameErr = `Kategori "${cleanName}" sudah ada.`;
+    }
+    if (
+      !slugErr &&
+      resolvedSlug &&
+      props.store.tags().some((t) => t.slug.toLowerCase() === resolvedSlug)
+    ) {
+      slugErr = `Slug "${resolvedSlug}" sudah digunakan kategori lain.`;
+    }
+
+    setTagNameError(nameErr);
+    setTagSlugError(slugErr);
+    setTagDescError(descErr);
+
+    if (
+      focusFirstInvalidField([
+        ['tag-modal-name', nameErr],
+        ['tag-modal-slug', slugErr],
+        ['tag-modal-desc', descErr],
+      ])
+    ) {
+      return;
+    }
+
     props.store.addTag({
-      name: tagName().trim(),
-      slug,
+      name: cleanName,
+      slug: resolvedSlug || `kategori-${Date.now()}`,
       description: tagDescription().trim() || 'Kategori topik publikasi.',
       color: tagColor(),
     });
     setTagName('');
     setTagSlug('');
     setTagDescription('');
+    setTagNameError(null);
+    setTagSlugError(null);
+    setTagDescError(null);
     setTagModalOpen(false);
   };
 
@@ -921,6 +1026,24 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         {/* 3. POSTINGAN */}
         <Match when={props.activeNav === 'posts'}>
           <section class={`${cardSurfaceClass} space-y-4`} aria-label="Daftar Postingan">
+            <Show when={props.store.syncError()}>
+              {(errMsg) => (
+                <div
+                  role="alert"
+                  class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/35 bg-red-50/90 dark:bg-red-500/10 px-3.5 py-2.5 text-[13px] text-red-700 dark:text-red-300"
+                >
+                  <span>{errMsg()}</span>
+                  <button
+                    type="button"
+                    class="px-2.5 py-1 rounded-[var(--radius-compact)] border border-red-300 dark:border-red-500/40 bg-white/80 dark:bg-transparent text-xs font-semibold hover:bg-red-100/80 dark:hover:bg-red-500/20 transition-colors cursor-pointer"
+                    onClick={() => void props.store.syncPostsFromServer()}
+                  >
+                    Coba lagi
+                  </button>
+                </div>
+              )}
+            </Show>
+
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div class="relative flex-1 min-w-[220px] max-w-md">
                 <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] inline-flex">
@@ -1045,7 +1168,9 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                             value={post.status}
                             options={POST_STATUS_OPTIONS}
                             onChange={(nextStatus) =>
-                              props.store.updatePost(post.id, { status: nextStatus })
+                              void props.store
+                                .updatePost(post.id, { status: nextStatus })
+                                .catch(() => {})
                             }
                           />
                           <ActionMenu
@@ -1063,9 +1188,11 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                                     : 'Terbitkan sekarang',
                                 icon: () => <CheckIcon size={15} />,
                                 onClick: () =>
-                                  props.store.updatePost(post.id, {
-                                    status: post.status === 'Published' ? 'Draft' : 'Published',
-                                  }),
+                                  void props.store
+                                    .updatePost(post.id, {
+                                      status: post.status === 'Published' ? 'Draft' : 'Published',
+                                    })
+                                    .catch(() => {}),
                               },
                               {
                                 label: 'Hapus postingan',
@@ -1299,9 +1426,17 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
       {/* MODAL: BUAT / EDIT HALAMAN */}
       <Show when={pageModalOpen()}>
         <div class="modal-backdrop" onClick={() => setPageModalOpen(false)}>
-          <div class="modal-card modal-card-wide" onClick={(e) => e.stopPropagation()}>
+          <div
+            class="modal-card modal-card-wide"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="page-modal-heading"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div class="modal-header">
-              <h2 class="modal-title">{editingPageId() ? 'Edit Halaman' : 'Buat Halaman Baru'}</h2>
+              <h2 id="page-modal-heading" class="modal-title">
+                {editingPageId() ? 'Edit Halaman' : 'Buat Halaman Baru'}
+              </h2>
               <button
                 type="button"
                 class="modal-close"
@@ -1311,29 +1446,70 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 <CloseIcon size={17} />
               </button>
             </div>
-            <form class="flex flex-col gap-4" onSubmit={handleSavePage}>
-              <label class="form-field">
-                <span>Judul Halaman</span>
+            <form class="flex flex-col gap-4" onSubmit={handleSavePage} novalidate>
+              <div class="form-field">
+                <label for="page-modal-title">
+                  Judul Halaman <span aria-hidden="true" class="text-red-500">*</span>
+                </label>
                 <input
+                  id="page-modal-title"
+                  name="pageTitle"
                   type="text"
                   class="domain-input"
                   required
                   placeholder="Contoh: Sponsor & Iklan"
                   value={pageTitle()}
-                  onInput={(e) => setPageTitle(e.currentTarget.value)}
+                  aria-invalid={pageTitleError() ? 'true' : 'false'}
+                  aria-describedby={pageTitleError() ? 'page-modal-title-error' : undefined}
+                  onInput={(e) => {
+                    setPageTitle(e.currentTarget.value);
+                    if (pageTitleError()) setPageTitleError(null);
+                  }}
+                  onBlur={() => {
+                    if (pageTitle().trim()) {
+                      setPageTitleError(
+                        validateRequiredText(pageTitle(), 'Judul halaman', {
+                          minLength: 2,
+                          maxLength: 120,
+                        }),
+                      );
+                    }
+                  }}
                 />
-              </label>
+                <FieldError id="page-modal-title-error" message={pageTitleError()} />
+              </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label class="form-field">
-                  <span>Alamat URL</span>
+                <div class="form-field">
+                  <label for="page-modal-slug">Alamat URL</label>
                   <input
+                    id="page-modal-slug"
+                    name="pageSlug"
                     type="text"
                     class="domain-input"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck={false}
                     placeholder="/sponsor"
                     value={pageSlug()}
-                    onInput={(e) => setPageSlug(e.currentTarget.value)}
+                    aria-invalid={pageSlugError() ? 'true' : 'false'}
+                    aria-describedby={pageSlugError() ? 'page-modal-slug-error' : undefined}
+                    onInput={(e) => {
+                      setPageSlug(e.currentTarget.value);
+                      if (pageSlugError()) setPageSlugError(null);
+                    }}
+                    onBlur={() => {
+                      if (pageSlug().trim()) {
+                        setPageSlugError(
+                          validateSlug(pageSlug().toLowerCase(), {
+                            allowLeadingSlash: true,
+                            label: 'Alamat URL',
+                          }),
+                        );
+                      }
+                    }}
                   />
-                </label>
+                  <FieldError id="page-modal-slug-error" message={pageSlugError()} />
+                </div>
                 <div class="form-field">
                   <span>Status</span>
                   <SelectDropdown<PageStatus>
@@ -1364,9 +1540,17 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
       {/* MODAL: TAMBAH KATEGORI */}
       <Show when={tagModalOpen()}>
         <div class="modal-backdrop" onClick={() => setTagModalOpen(false)}>
-          <div class="modal-card modal-card-wide" onClick={(e) => e.stopPropagation()}>
+          <div
+            class="modal-card modal-card-wide"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="tag-modal-heading"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div class="modal-header">
-              <h2 class="modal-title">Tambah Kategori Baru</h2>
+              <h2 id="tag-modal-heading" class="modal-title">
+                Tambah Kategori Baru
+              </h2>
               <button
                 type="button"
                 class="modal-close"
@@ -1376,48 +1560,99 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 <CloseIcon size={17} />
               </button>
             </div>
-            <form class="flex flex-col gap-4" onSubmit={handleSaveTag}>
+            <form class="flex flex-col gap-4" onSubmit={handleSaveTag} novalidate>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label class="form-field">
-                  <span>Nama Kategori</span>
+                <div class="form-field">
+                  <label for="tag-modal-name">
+                    Nama Kategori <span aria-hidden="true" class="text-red-500">*</span>
+                  </label>
                   <input
+                    id="tag-modal-name"
+                    name="tagName"
                     type="text"
                     class="domain-input"
                     required
                     placeholder="Contoh: Studi Kasus"
                     value={tagName()}
-                    onInput={(e) => setTagName(e.currentTarget.value)}
+                    aria-invalid={tagNameError() ? 'true' : 'false'}
+                    aria-describedby={tagNameError() ? 'tag-modal-name-error' : undefined}
+                    onInput={(e) => {
+                      setTagName(e.currentTarget.value);
+                      if (tagNameError()) setTagNameError(null);
+                    }}
+                    onBlur={() => {
+                      if (tagName().trim()) {
+                        setTagNameError(
+                          validateRequiredText(tagName(), 'Nama kategori', {
+                            minLength: 2,
+                            maxLength: 60,
+                          }),
+                        );
+                      }
+                    }}
                   />
-                </label>
-                <label class="form-field">
-                  <span>Alamat URL</span>
+                  <FieldError id="tag-modal-name-error" message={tagNameError()} />
+                </div>
+                <div class="form-field">
+                  <label for="tag-modal-slug">Alamat URL</label>
                   <input
+                    id="tag-modal-slug"
+                    name="tagSlug"
                     type="text"
                     class="domain-input"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck={false}
                     placeholder="studi-kasus"
                     value={tagSlug()}
-                    onInput={(e) => setTagSlug(e.currentTarget.value)}
+                    aria-invalid={tagSlugError() ? 'true' : 'false'}
+                    aria-describedby={tagSlugError() ? 'tag-modal-slug-error' : undefined}
+                    onInput={(e) => {
+                      setTagSlug(e.currentTarget.value);
+                      if (tagSlugError()) setTagSlugError(null);
+                    }}
+                    onBlur={() => {
+                      if (tagSlug().trim()) {
+                        setTagSlugError(
+                          validateSlug(tagSlug().toLowerCase(), {
+                            allowLeadingSlash: false,
+                            label: 'Alamat URL',
+                          }),
+                        );
+                      }
+                    }}
                   />
-                </label>
+                  <FieldError id="tag-modal-slug-error" message={tagSlugError()} />
+                </div>
               </div>
-              <label class="form-field">
-                <span>Deskripsi</span>
+              <div class="form-field">
+                <label for="tag-modal-desc">Deskripsi</label>
                 <textarea
+                  id="tag-modal-desc"
+                  name="tagDescription"
                   class="feedback-textarea"
                   placeholder="Deskripsi singkat kategori ini..."
                   value={tagDescription()}
-                  onInput={(e) => setTagDescription(e.currentTarget.value)}
+                  aria-invalid={tagDescError() ? 'true' : 'false'}
+                  aria-describedby={tagDescError() ? 'tag-modal-desc-error' : undefined}
+                  onInput={(e) => {
+                    setTagDescription(e.currentTarget.value);
+                    if (tagDescError()) setTagDescError(null);
+                  }}
                 />
-              </label>
-              <label class="form-field">
-                <span>Warna Aksen</span>
+                <FieldError id="tag-modal-desc-error" message={tagDescError()} />
+              </div>
+              <div class="form-field">
+                <label for="tag-modal-color">Warna Aksen</label>
                 <input
+                  id="tag-modal-color"
+                  name="tagColor"
                   type="color"
                   value={tagColor()}
                   onInput={(e) => setTagColor(e.currentTarget.value)}
                   class="w-14 h-[38px] p-0.5 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-white)]"
                 />
-              </label>
+              </div>
               <div class="modal-actions">
                 <button
                   type="button"

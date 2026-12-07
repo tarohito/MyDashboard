@@ -1,4 +1,4 @@
-import { Show, createEffect, createSignal, onMount } from 'solid-js';
+import { Show, createEffect, createSignal, onCleanup, onMount } from 'solid-js';
 import './App.css';
 import { TopBar } from './components/TopBar';
 import {
@@ -7,14 +7,18 @@ import {
   type PostsSubId,
 } from './components/Sidebar';
 import { AccountSettingsView, type AccountSubId } from './components/AccountSettingsView';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { DashboardContent } from './components/DashboardContent';
+import { ErrorToastHost } from './components/ErrorToastHost';
 import { GlobalTooltipHost } from './components/GlobalTooltipHost';
 import { MenuIcon } from './components/Icons';
 import { LoginPage } from './components/LoginPage';
 import { SecurityModal } from './components/SecurityModal';
 import { createDashboardStore } from './data/dashboardStore';
+import { notifyError, setNetworkOffline } from './data/errorStore';
 import { syncMediaLibrary } from './data/mediaLibrary';
 import { createThemeController } from './data/themeStore';
+import { ApiError, setUnauthorizedHandler } from './services/apiError';
 import {
   fetchCurrentSession,
   logoutSession,
@@ -47,6 +51,48 @@ function App() {
   });
 
   onMount(async () => {
+    const handleWindowError = (event: ErrorEvent) => {
+      // Ignore benign browser ResizeObserver loop notifications
+      if (event.message && /ResizeObserver loop/i.test(event.message)) return;
+      console.error('[window.error]', event.error ?? event.message);
+      notifyError(event.error ?? event.message, {
+        title: 'Kesalahan Aplikasi',
+      });
+    };
+
+    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+      console.error('[unhandledrejection]', event.reason);
+      notifyError(event.reason, {
+        title: 'Operasi Gagal',
+      });
+    };
+
+    const handleOnline = () => setNetworkOffline(false);
+    const handleOffline = () => setNetworkOffline(true);
+
+    window.addEventListener('error', handleWindowError);
+    window.addEventListener('unhandledrejection', handleUnhandledRejection);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    setUnauthorizedHandler((err) => {
+      if (session()) {
+        setSecurityModalOpen(false);
+        setMobileMenuOpen(false);
+        setActiveNav('dashboard');
+        setSession(null);
+        notifyError(err, { title: 'Sesi Berakhir' });
+      }
+    });
+
+    onCleanup(() => {
+      window.removeEventListener('error', handleWindowError);
+      window.removeEventListener('unhandledrejection', handleUnhandledRejection);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      setUnauthorizedHandler(null);
+    });
+
     try {
       localStorage.removeItem('mydashboard_v1_auth_email');
     } catch {
@@ -55,8 +101,12 @@ function App() {
     try {
       const active = await fetchCurrentSession();
       setSession(active);
-    } catch {
+    } catch (err) {
       setSession(null);
+      // 401 simply means the user is not logged in yet; notify for network/5xx failures
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Terhubung ke Server' });
+      }
     } finally {
       setCheckingSession(false);
     }
@@ -74,7 +124,10 @@ function App() {
     setActiveNav('dashboard');
     setSession(null);
     if (current?.csrfToken) {
-      await logoutSession(current.csrfToken).catch(() => {});
+      await logoutSession(current.csrfToken).catch((err) => {
+        // Session already cleared locally; log silently unless unexpected
+        console.warn('[logout] gagal menghapus sesi di server:', err);
+      });
     }
   };
 
@@ -122,117 +175,123 @@ function App() {
   };
 
   return (
-    <Show
-      when={!checkingSession()}
-      fallback={
-        <div class="login-page">
-          <div class="auth-checking-pill">Memuat...</div>
-        </div>
-      }
-    >
+    <>
       <Show
-        when={session()}
-        fallback={<LoginPage onAuthenticated={handleAuthenticated} />}
-      >
-        {(activeSession) => (
-          <div class="app-shell">
-            <TopBar
-              user={activeSession().user}
-              theme={theme()}
-              onChangeTheme={setTheme}
-              onQuickPosts={() => handleSelectPostsSub('scheduled')}
-              onNavigateHome={() => handleSelectNav('dashboard')}
-              onOpenAccountInfo={() => handleOpenAccountInfo('info')}
-              onOpenSecurity={() => handleOpenAccountInfo('security')}
-              onLogout={handleLogout}
-            />
-
-            <div class="dashboard-frame">
-              <Sidebar
-                activeNav={activeNav()}
-                activePostsSub={activePostsSub()}
-                userRole={activeSession().user.role}
-                minimized={activeNav() === 'account'}
-                mobileOpen={mobileMenuOpen()}
-                onSelectNav={handleSelectNav}
-                onSelectPostsSub={handleSelectPostsSub}
-                onNewPost={handleNewPostFromSidebar}
-                onCloseMobile={() => setMobileMenuOpen(false)}
-              />
-
-              <main class="main-stage">
-                <Show
-                  when={activeNav() !== 'account'}
-                  fallback={
-                    <AccountSettingsView
-                      user={activeSession().user}
-                      csrfToken={activeSession().csrfToken}
-                      activeTab={accountTab()}
-                      onSelectTab={setAccountTab}
-                      onOpenUsers={() => handleSelectNav('users')}
-                      onOpenSecurityModal={() => setSecurityModalOpen(true)}
-                      onLoggedOut={() => {
-                        setSecurityModalOpen(false);
-                        setActiveNav('dashboard');
-                        setSession(null);
-                      }}
-                    />
-                  }
-                >
-                  <DashboardContent
-                    store={store}
-                    currentUser={activeSession().user}
-                    csrfToken={activeSession().csrfToken}
-                    activeNav={activeNav()}
-                    activePostsSub={activePostsSub()}
-                    newPostTrigger={newPostTrigger()}
-                    onSelectNav={handleSelectNav}
-                    onSelectPostsSub={handleSelectPostsSub}
-                    onRegisterLeaveGuard={(fn) => {
-                      beforeLeaveGuard = fn;
-                    }}
-                    onCurrentUserUpdated={(updatedUser) =>
-                      setSession((prev) =>
-                        prev ? { ...prev, user: updatedUser } : prev,
-                      )
-                    }
-                  />
-                </Show>
-
-                <button
-                  type="button"
-                  class="mobile-fab-menu-btn"
-                  aria-label="Buka menu navigasi"
-                  onClick={() => setMobileMenuOpen((v) => !v)}
-                >
-                  <MenuIcon size={20} />
-                </button>
-              </main>
-            </div>
-
-            {/* Security & Active Sessions Modal */}
-            <Show when={securityModalOpen()}>
-              <SecurityModal
-                user={activeSession().user}
-                csrfToken={activeSession().csrfToken}
-                onClose={() => setSecurityModalOpen(false)}
-                onUserUpdated={(updatedUser) =>
-                  setSession((prev) =>
-                    prev ? { ...prev, user: updatedUser } : prev,
-                  )
-                }
-                onLoggedOut={() => {
-                  setSecurityModalOpen(false);
-                  setSession(null);
-                }}
-              />
-            </Show>
-
-            <GlobalTooltipHost />
+        when={!checkingSession()}
+        fallback={
+          <div class="login-page">
+            <div class="auth-checking-pill">Memuat...</div>
           </div>
-        )}
+        }
+      >
+        <Show
+          when={session()}
+          fallback={<LoginPage onAuthenticated={handleAuthenticated} />}
+        >
+          {(activeSession) => (
+            <div class="app-shell">
+              <TopBar
+                user={activeSession().user}
+                theme={theme()}
+                onChangeTheme={setTheme}
+                onQuickPosts={() => handleSelectPostsSub('scheduled')}
+                onNavigateHome={() => handleSelectNav('dashboard')}
+                onOpenAccountInfo={() => handleOpenAccountInfo('info')}
+                onOpenSecurity={() => handleOpenAccountInfo('security')}
+                onLogout={handleLogout}
+              />
+
+              <div class="dashboard-frame">
+                <Sidebar
+                  activeNav={activeNav()}
+                  userRole={activeSession().user.role}
+                  minimized={activeNav() === 'account'}
+                  mobileOpen={mobileMenuOpen()}
+                  onSelectNav={handleSelectNav}
+                  onNewPost={handleNewPostFromSidebar}
+                  onCloseMobile={() => setMobileMenuOpen(false)}
+                />
+
+                <main class="main-stage">
+                  <Show
+                    when={activeNav() !== 'account'}
+                    fallback={
+                      <AppErrorBoundary variant="section" contextLabel="Pengaturan Akun">
+                        <AccountSettingsView
+                          user={activeSession().user}
+                          csrfToken={activeSession().csrfToken}
+                          activeTab={accountTab()}
+                          onSelectTab={setAccountTab}
+                          onOpenUsers={() => handleSelectNav('users')}
+                          onOpenSecurityModal={() => setSecurityModalOpen(true)}
+                          onLoggedOut={() => {
+                            setSecurityModalOpen(false);
+                            setActiveNav('dashboard');
+                            setSession(null);
+                          }}
+                        />
+                      </AppErrorBoundary>
+                    }
+                  >
+                    <AppErrorBoundary variant="section" contextLabel="Konten Dasbor">
+                      <DashboardContent
+                        store={store}
+                        currentUser={activeSession().user}
+                        csrfToken={activeSession().csrfToken}
+                        activeNav={activeNav()}
+                        activePostsSub={activePostsSub()}
+                        newPostTrigger={newPostTrigger()}
+                        onSelectNav={handleSelectNav}
+                        onSelectPostsSub={handleSelectPostsSub}
+                        onRegisterLeaveGuard={(fn) => {
+                          beforeLeaveGuard = fn;
+                        }}
+                        onCurrentUserUpdated={(updatedUser) =>
+                          setSession((prev) =>
+                            prev ? { ...prev, user: updatedUser } : prev,
+                          )
+                        }
+                      />
+                    </AppErrorBoundary>
+                  </Show>
+
+                  <button
+                    type="button"
+                    class="mobile-fab-menu-btn"
+                    aria-label="Buka menu navigasi"
+                    onClick={() => setMobileMenuOpen((v) => !v)}
+                  >
+                    <MenuIcon size={20} />
+                  </button>
+                </main>
+              </div>
+
+              {/* Security & Active Sessions Modal */}
+              <Show when={securityModalOpen()}>
+                <SecurityModal
+                  user={activeSession().user}
+                  csrfToken={activeSession().csrfToken}
+                  onClose={() => setSecurityModalOpen(false)}
+                  onUserUpdated={(updatedUser) =>
+                    setSession((prev) =>
+                      prev ? { ...prev, user: updatedUser } : prev,
+                    )
+                  }
+                  onLoggedOut={() => {
+                    setSecurityModalOpen(false);
+                    setSession(null);
+                  }}
+                />
+              </Show>
+
+              <GlobalTooltipHost />
+            </div>
+          )}
+        </Show>
       </Show>
-    </Show>
+
+      <ErrorToastHost />
+    </>
   );
 }
 

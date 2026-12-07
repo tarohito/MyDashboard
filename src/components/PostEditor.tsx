@@ -14,7 +14,15 @@ import type {
   PostStatus,
   TagItem,
 } from '../data/dashboardStore';
+import { notifyError } from '../data/errorStore';
 import { uploadMediaFile } from '../data/mediaLibrary';
+import { getErrorMessage } from '../services/apiError';
+import {
+  focusFirstInvalidField,
+  validateHttpUrl,
+  validateRequiredText,
+} from '../utils/formValidation';
+import { FieldError } from './FieldError';
 import { ChevronDownIcon, CloseIcon, DockPanelIcon, EditIcon } from './Icons';
 import { ImagePickerModal } from './ImagePickerModal';
 import { InfoTooltip } from './InfoTooltip';
@@ -47,7 +55,10 @@ interface PostEditorProps {
     existingId: string | null,
   ) => Promise<string | null>;
   onRegisterLeaveGuard?: (fn: ((proceed: () => void) => boolean) | null) => void;
-  onSave: (payload: PostEditorPayload, existingId?: string | null) => void;
+  onSave: (
+    payload: PostEditorPayload,
+    existingId?: string | null,
+  ) => Promise<boolean> | boolean | void;
   onCancel: () => void;
 }
 
@@ -120,7 +131,10 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
 
   // Autosave & Unsaved Changes Guard state
   const [savedPostId, setSavedPostId] = createSignal<string | null>(initial?.id ?? null);
-  const [saveState, setSaveState] = createSignal<'idle' | 'unsaved' | 'saving' | 'saved'>('idle');
+  const [saveState, setSaveState] = createSignal<'idle' | 'unsaved' | 'saving' | 'saved' | 'error'>('idle');
+  const [saveError, setSaveError] = createSignal<string | null>(null);
+  const [titleError, setTitleError] = createSignal<string | null>(null);
+  const [submitting, setSubmitting] = createSignal(false);
   const [lastSavedTime, setLastSavedTime] = createSignal('');
   const [leaveConfirmOpen, setLeaveConfirmOpen] = createSignal(false);
 
@@ -204,6 +218,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
     }
 
     setSaveState('saving');
+    setSaveError(null);
     try {
       if (props.onAutosave) {
         const returnedId = await props.onAutosave(payload, savedPostId());
@@ -212,8 +227,9 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
       setLastSavedFingerprint(currentFp);
       setLastSavedTime(formatClock());
       setSaveState('saved');
-    } catch {
-      setSaveState('unsaved');
+    } catch (err) {
+      setSaveState('error');
+      setSaveError(getErrorMessage(err, 'Gagal menyimpan otomatis ke server.'));
     }
   };
 
@@ -328,7 +344,13 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
   };
 
   const loadImageFile = async (file: File | undefined) => {
-    if (!file || !file.type.startsWith('image/')) return;
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      notifyError(`File "${file.name}" bukan gambar yang didukung.`, {
+        title: 'Format File Tidak Didukung',
+      });
+      return;
+    }
     const uploaded = await uploadMediaFile(file);
     if (uploaded) {
       setFeaturedImage(uploaded.url);
@@ -338,19 +360,60 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
     }
   };
 
-  const handleSubmit = (e?: Event) => {
+  const handleSubmit = async (e?: Event) => {
     e?.preventDefault();
-    if (autosaveTimer) {
-      window.clearInterval(autosaveTimer);
-      autosaveTimer = undefined;
+    if (submitting()) return;
+
+    const tErr = validateRequiredText(title(), 'Judul artikel', {
+      minLength: 2,
+      maxLength: 180,
+    });
+    setTitleError(tErr);
+    if (focusFirstInvalidField([['editor-post-title', tErr]])) {
+      setSaveError(tErr);
+      return;
     }
+
+    if (status() === 'Scheduled' && !scheduledAt().trim()) {
+      setSaveError('Jadwal tayang wajib dipilih untuk postingan berstatus Dijadwalkan.');
+      return;
+    }
+
+    const canonicalErr = validateHttpUrl(seo().canonicalUrl ?? '', 'Canonical URL');
+    if (canonicalErr) {
+      setSaveError(canonicalErr);
+      return;
+    }
+
+    setSubmitting(true);
+    setSaveError(null);
+    setSaveState('saving');
     const payload = buildPayload();
-    setLastSavedFingerprint(draftFingerprint());
-    clearLocalBackup();
-    props.onSave(payload, savedPostId());
+    const currentFp = draftFingerprint();
+
+    try {
+      const ok = await props.onSave(payload, savedPostId());
+      if (ok === false) {
+        setSaveState('error');
+        setSaveError('Gagal menyimpan postingan ke server. Perubahan Anda masih aman di editor.');
+        return;
+      }
+      if (autosaveTimer) {
+        window.clearInterval(autosaveTimer);
+        autosaveTimer = undefined;
+      }
+      setLastSavedFingerprint(currentFp);
+      clearLocalBackup();
+    } catch (err) {
+      setSaveState('error');
+      setSaveError(getErrorMessage(err, 'Gagal menyimpan postingan ke server.'));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const saveLabel = () => {
+    if (submitting()) return 'Menyimpan...';
     if (initial) return 'Simpan perubahan';
     if (status() === 'Published') return 'Terbitkan';
     if (status() === 'Scheduled') return 'Jadwalkan';
@@ -402,7 +465,11 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
         <div class="flex items-center gap-2.5 shrink-0">
           <Show when={saveState() !== 'idle'}>
             <span
-              class="hidden sm:inline-flex items-center gap-1.5 text-[12px] text-[var(--text-muted)] tabular-nums select-none"
+              class={`hidden sm:inline-flex items-center gap-1.5 text-[12px] tabular-nums select-none ${
+                saveState() === 'error'
+                  ? 'text-red-600 dark:text-red-400 font-medium'
+                  : 'text-[var(--text-muted)]'
+              }`}
               aria-live="polite"
             >
               <span
@@ -411,7 +478,9 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                     ? 'bg-[var(--brand-primary)] animate-pulse'
                     : saveState() === 'saved'
                       ? 'bg-emerald-500'
-                      : 'bg-amber-500'
+                      : saveState() === 'error'
+                        ? 'bg-red-500'
+                        : 'bg-amber-500'
                 }`}
               />
               <span>
@@ -419,12 +488,19 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                   ? 'Menyimpan...'
                   : saveState() === 'saved'
                     ? `Tersimpan · ${lastSavedTime()}`
-                    : 'Belum disimpan'}
+                    : saveState() === 'error'
+                      ? 'Gagal menyimpan'
+                      : 'Belum disimpan'}
               </span>
             </span>
           </Show>
 
-          <button type="button" class="btn-primary" onClick={handleSubmit}>
+          <button
+            type="button"
+            class="btn-primary"
+            disabled={submitting()}
+            onClick={() => void handleSubmit()}
+          >
             <svg
               width="15"
               height="15"
@@ -458,12 +534,31 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
         </div>
       </header>
 
+      <Show when={saveError()}>
+        {(errMsg) => (
+          <div
+            role="alert"
+            class="shrink-0 px-4 sm:px-6 py-2.5 bg-red-50 dark:bg-red-500/10 border-b border-red-200 dark:border-red-500/30 flex items-center justify-between gap-3 text-[13px] text-red-700 dark:text-red-300"
+          >
+            <span>{errMsg()}</span>
+            <button
+              type="button"
+              class="shrink-0 text-xs font-semibold underline hover:opacity-80 cursor-pointer"
+              onClick={() => setSaveError(null)}
+            >
+              Tutup
+            </button>
+          </div>
+        )}
+      </Show>
+
       {/* Main Split Editor Body */}
       <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
         {/* Left Writing Canvas */}
         <form
           class="flex-1 min-h-0 overflow-y-auto px-4 sm:px-8 pb-20 sm:pb-10"
-          onSubmit={handleSubmit}
+          onSubmit={(e) => void handleSubmit(e)}
+          novalidate
         >
           <div class="max-w-3xl mx-auto pt-6 space-y-6">
             {/* Judul */}
@@ -472,16 +567,35 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                 for="editor-post-title"
                 class="block text-[13px] font-semibold text-[var(--text-primary)]"
               >
-                Judul
+                Judul <span aria-hidden="true" class="text-red-500">*</span>
               </label>
               <input
                 id="editor-post-title"
+                name="title"
                 type="text"
+                required
                 class="domain-input"
                 placeholder="Tulis judul artikel..."
                 value={title()}
-                onInput={(e) => handleTitleInput(e.currentTarget.value)}
+                aria-invalid={titleError() ? 'true' : 'false'}
+                aria-describedby={titleError() ? 'editor-post-title-error' : undefined}
+                onInput={(e) => {
+                  handleTitleInput(e.currentTarget.value);
+                  if (titleError()) setTitleError(null);
+                  if (saveError()) setSaveError(null);
+                }}
+                onBlur={() => {
+                  if (title().trim()) {
+                    setTitleError(
+                      validateRequiredText(title(), 'Judul artikel', {
+                        minLength: 2,
+                        maxLength: 180,
+                      }),
+                    );
+                  }
+                }}
               />
+              <FieldError id="editor-post-title-error" message={titleError()} />
             </div>
 
             {/* Gambar Utama */}

@@ -1,10 +1,19 @@
 import { Match, Show, Switch, createSignal, type Component } from 'solid-js';
+import { getErrorMessage } from '../services/apiError';
 import {
   loginWithPassword,
   registerAccount,
   verifyTwoFactorLogin,
   type AuthSessionState,
 } from '../services/authClient';
+import {
+  focusFirstInvalidField,
+  validateEmail,
+  validatePassword,
+  validateRequiredText,
+  validateSixDigitCode,
+} from '../utils/formValidation';
+import { FieldError } from './FieldError';
 import { BrandLogoIcon, EyeIcon, EyeOffIcon, ShieldLockIcon } from './Icons';
 
 interface LoginPageProps {
@@ -23,31 +32,50 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
   const [submitting, setSubmitting] = createSignal(false);
   const [errorMsg, setErrorMsg] = createSignal<string | null>(null);
 
+  const [nameError, setNameError] = createSignal<string | null>(null);
+  const [emailError, setEmailError] = createSignal<string | null>(null);
+  const [passwordError, setPasswordError] = createSignal<string | null>(null);
+  const [totpError, setTotpError] = createSignal<string | null>(null);
+
+  const clearAllErrors = () => {
+    setErrorMsg(null);
+    setNameError(null);
+    setEmailError(null);
+    setPasswordError(null);
+    setTotpError(null);
+  };
+
   const handleLoginSubmit = async (e: Event) => {
     e.preventDefault();
     setErrorMsg(null);
-    const trimmedEmail = email().trim().toLowerCase();
-    if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      setErrorMsg('Masukkan alamat email yang valid.');
-      return;
-    }
-    if (password().length < 8) {
-      setErrorMsg('Kata sandi minimal 8 karakter.');
+    const eErr = validateEmail(email());
+    const pErr = validatePassword(password(), { required: true, minLength: 8 });
+    setEmailError(eErr);
+    setPasswordError(pErr);
+
+    if (
+      focusFirstInvalidField([
+        ['login-email', eErr],
+        ['login-password', pErr],
+      ])
+    ) {
       return;
     }
 
+    const trimmedEmail = email().trim().toLowerCase();
     setSubmitting(true);
     try {
       const res = await loginWithPassword(trimmedEmail, password());
       if ('requiresTwoFactor' in res && res.requiresTwoFactor) {
         setChallengeToken(res.challengeToken);
         setTotpCode('');
+        clearAllErrors();
         setMode('2fa');
         return;
       }
       props.onAuthenticated(res as AuthSessionState);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal masuk ke akun.');
+      setErrorMsg(getErrorMessage(err, 'Gagal masuk ke akun.'));
     } finally {
       setSubmitting(false);
     }
@@ -56,27 +84,31 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
   const handleRegisterSubmit = async (e: Event) => {
     e.preventDefault();
     setErrorMsg(null);
-    const trimmedName = name().trim();
-    const trimmedEmail = email().trim().toLowerCase();
-    if (trimmedName.length < 2) {
-      setErrorMsg('Nama minimal 2 karakter.');
-      return;
-    }
-    if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      setErrorMsg('Masukkan alamat email yang valid.');
-      return;
-    }
-    if (password().length < 8) {
-      setErrorMsg('Kata sandi minimal 8 karakter.');
+    const nErr = validateRequiredText(name(), 'Nama lengkap', { minLength: 2, maxLength: 80 });
+    const eErr = validateEmail(email());
+    const pErr = validatePassword(password(), { required: true, minLength: 8 });
+    setNameError(nErr);
+    setEmailError(eErr);
+    setPasswordError(pErr);
+
+    if (
+      focusFirstInvalidField([
+        ['register-name', nErr],
+        ['register-email', eErr],
+        ['register-password', pErr],
+      ])
+    ) {
       return;
     }
 
+    const trimmedName = name().trim();
+    const trimmedEmail = email().trim().toLowerCase();
     setSubmitting(true);
     try {
       const session = await registerAccount(trimmedName, trimmedEmail, password());
       props.onAuthenticated(session);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Pendaftaran gagal.');
+      setErrorMsg(getErrorMessage(err, 'Pendaftaran gagal.'));
     } finally {
       setSubmitting(false);
     }
@@ -85,25 +117,25 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
   const handleTwoFactorSubmit = async (e: Event) => {
     e.preventDefault();
     setErrorMsg(null);
-    const cleanCode = totpCode().trim();
-    if (!/^\d{6}$/.test(cleanCode)) {
-      setErrorMsg('Masukkan 6 digit kode autentikator.');
+    const cErr = validateSixDigitCode(totpCode());
+    setTotpError(cErr);
+    if (focusFirstInvalidField([['login-totp', cErr]])) {
       return;
     }
 
     setSubmitting(true);
     try {
-      const session = await verifyTwoFactorLogin(challengeToken(), cleanCode);
+      const session = await verifyTwoFactorLogin(challengeToken(), totpCode().trim());
       props.onAuthenticated(session);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Kode 2FA tidak valid.');
+      setErrorMsg(getErrorMessage(err, 'Kode 2FA tidak valid.'));
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDemoLogin = async () => {
-    setErrorMsg(null);
+    clearAllErrors();
     setSubmitting(true);
     try {
       const res = await loginWithPassword(
@@ -118,7 +150,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
       }
       props.onAuthenticated(res as AuthSessionState);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal masuk dengan akun demo.');
+      setErrorMsg(getErrorMessage(err, 'Gagal masuk dengan akun demo.'));
     } finally {
       setSubmitting(false);
     }
@@ -251,39 +283,69 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
             <h1 class="login-heading">Masuk ke akun Anda</h1>
 
             <form class="login-form" onSubmit={handleLoginSubmit} novalidate>
-              <label class="form-field">
-                <span>Email</span>
+              <div class="form-field">
+                <label for="login-email">Email</label>
                 <input
+                  id="login-email"
+                  name="email"
                   type="email"
                   class="domain-input login-input"
                   placeholder="nama@email.com"
                   autocomplete="email"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck={false}
+                  required
                   value={email()}
-                  onInput={(e) => setEmail(e.currentTarget.value)}
+                  aria-invalid={emailError() ? 'true' : 'false'}
+                  aria-describedby={emailError() ? 'login-email-error' : undefined}
+                  onInput={(e) => {
+                    setEmail(e.currentTarget.value);
+                    if (emailError()) setEmailError(null);
+                  }}
+                  onBlur={() => {
+                    if (email().trim()) setEmailError(validateEmail(email()));
+                  }}
                 />
-              </label>
+                <FieldError id="login-email-error" message={emailError()} />
+              </div>
 
-              <label class="form-field">
-                <span>Kata sandi</span>
+              <div class="form-field">
+                <label for="login-password">Kata sandi</label>
                 <div class="password-input-wrap">
                   <input
+                    id="login-password"
+                    name="password"
                     type={showPassword() ? 'text' : 'password'}
                     class="domain-input login-input password-input-inner"
                     placeholder="Masukkan kata sandi"
                     autocomplete="current-password"
+                    required
                     value={password()}
-                    onInput={(e) => setPassword(e.currentTarget.value)}
+                    aria-invalid={passwordError() ? 'true' : 'false'}
+                    aria-describedby={passwordError() ? 'login-password-error' : undefined}
+                    onInput={(e) => {
+                      setPassword(e.currentTarget.value);
+                      if (passwordError()) setPasswordError(null);
+                    }}
+                    onBlur={() => {
+                      if (password()) {
+                        setPasswordError(validatePassword(password(), { required: true, minLength: 8 }));
+                      }
+                    }}
                   />
                   <button
                     type="button"
                     class="password-toggle-btn"
+                    aria-pressed={showPassword()}
                     aria-label={showPassword() ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
                     onClick={() => setShowPassword((v) => !v)}
                   >
                     {showPassword() ? <EyeOffIcon size={17} /> : <EyeIcon size={17} />}
                   </button>
                 </div>
-              </label>
+                <FieldError id="login-password-error" message={passwordError()} />
+              </div>
 
               <Show when={errorMsg()}>
                 {(err) => (
@@ -317,7 +379,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                 type="button"
                 class="login-legal-link"
                 onClick={() => {
-                  setErrorMsg(null);
+                  clearAllErrors();
                   setPassword('');
                   setMode('register');
                 }}
@@ -331,54 +393,102 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
             <h1 class="login-heading">Buat akun baru</h1>
 
             <form class="login-form" onSubmit={handleRegisterSubmit} novalidate>
-              <label class="form-field">
-                <span>Nama lengkap</span>
+              <div class="form-field">
+                <label for="register-name">Nama lengkap</label>
                 <input
+                  id="register-name"
+                  name="name"
                   type="text"
                   class="domain-input login-input"
                   placeholder="Masukkan nama lengkap"
                   autocomplete="name"
+                  required
                   value={name()}
-                  onInput={(e) => setName(e.currentTarget.value)}
+                  aria-invalid={nameError() ? 'true' : 'false'}
+                  aria-describedby={nameError() ? 'register-name-error' : undefined}
+                  onInput={(e) => {
+                    setName(e.currentTarget.value);
+                    if (nameError()) setNameError(null);
+                  }}
+                  onBlur={() => {
+                    if (name().trim()) {
+                      setNameError(validateRequiredText(name(), 'Nama lengkap', { minLength: 2, maxLength: 80 }));
+                    }
+                  }}
                 />
-              </label>
+                <FieldError id="register-name-error" message={nameError()} />
+              </div>
 
-              <label class="form-field">
-                <span>Email</span>
+              <div class="form-field">
+                <label for="register-email">Email</label>
                 <input
+                  id="register-email"
+                  name="email"
                   type="email"
                   class="domain-input login-input"
                   placeholder="nama@email.com"
                   autocomplete="email"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck={false}
+                  required
                   value={email()}
-                  onInput={(e) => setEmail(e.currentTarget.value)}
+                  aria-invalid={emailError() ? 'true' : 'false'}
+                  aria-describedby={emailError() ? 'register-email-error' : undefined}
+                  onInput={(e) => {
+                    setEmail(e.currentTarget.value);
+                    if (emailError()) setEmailError(null);
+                  }}
+                  onBlur={() => {
+                    if (email().trim()) setEmailError(validateEmail(email()));
+                  }}
                 />
-              </label>
+                <FieldError id="register-email-error" message={emailError()} />
+              </div>
 
-              <label class="form-field">
-                <span>Kata sandi</span>
+              <div class="form-field">
+                <label for="register-password">Kata sandi</label>
                 <div class="password-input-wrap">
                   <input
+                    id="register-password"
+                    name="password"
                     type={showPassword() ? 'text' : 'password'}
                     class="domain-input login-input password-input-inner"
                     placeholder="Minimal 8 karakter"
                     autocomplete="new-password"
+                    required
                     value={password()}
-                    onInput={(e) => setPassword(e.currentTarget.value)}
+                    aria-invalid={passwordError() ? 'true' : 'false'}
+                    aria-describedby={
+                      passwordError()
+                        ? 'register-password-hint register-password-error'
+                        : 'register-password-hint'
+                    }
+                    onInput={(e) => {
+                      setPassword(e.currentTarget.value);
+                      if (passwordError()) setPasswordError(null);
+                    }}
+                    onBlur={() => {
+                      if (password()) {
+                        setPasswordError(validatePassword(password(), { required: true, minLength: 8 }));
+                      }
+                    }}
                   />
                   <button
                     type="button"
                     class="password-toggle-btn"
+                    aria-pressed={showPassword()}
                     aria-label={showPassword() ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
                     onClick={() => setShowPassword((v) => !v)}
                   >
                     {showPassword() ? <EyeOffIcon size={17} /> : <EyeIcon size={17} />}
                   </button>
                 </div>
-                <span class="login-helper-text">
+                <span id="register-password-hint" class="login-helper-text">
                   Minimal 8 karakter.
                 </span>
-              </label>
+                <FieldError id="register-password-error" message={passwordError()} />
+              </div>
 
               <Show when={errorMsg()}>
                 {(err) => (
@@ -403,7 +513,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                 type="button"
                 class="login-legal-link"
                 onClick={() => {
-                  setErrorMsg(null);
+                  clearAllErrors();
                   setMode('login');
                 }}
               >
@@ -421,23 +531,40 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
             </div>
 
             <form class="login-form" onSubmit={handleTwoFactorSubmit} novalidate>
-              <p class="login-helper-text" style={{ margin: '0 0 4px', 'font-size': '13px' }}>
+              <p id="login-totp-hint" class="login-helper-text" style={{ margin: '0 0 4px', 'font-size': '13px' }}>
                 Masukkan 6 digit kode verifikasi dari aplikasi autentikator Anda.
               </p>
 
-              <label class="form-field">
-                <span>Kode verifikasi</span>
+              <div class="form-field">
+                <label for="login-totp">Kode verifikasi</label>
                 <input
+                  id="login-totp"
+                  name="totpCode"
                   type="text"
                   inputmode="numeric"
                   maxLength={6}
                   class="domain-input login-input"
                   placeholder="000000"
                   autocomplete="one-time-code"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck={false}
+                  required
                   value={totpCode()}
-                  onInput={(e) => setTotpCode(e.currentTarget.value)}
+                  aria-invalid={totpError() ? 'true' : 'false'}
+                  aria-describedby={
+                    totpError() ? 'login-totp-hint login-totp-error' : 'login-totp-hint'
+                  }
+                  onInput={(e) => {
+                    setTotpCode(e.currentTarget.value);
+                    if (totpError()) setTotpError(null);
+                  }}
+                  onBlur={() => {
+                    if (totpCode().trim()) setTotpError(validateSixDigitCode(totpCode()));
+                  }}
                 />
-              </label>
+                <FieldError id="login-totp-error" message={totpError()} />
+              </div>
 
               <Show when={errorMsg()}>
                 {(err) => (
@@ -459,7 +586,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                 type="button"
                 class="subview-back-btn login-demo-btn"
                 onClick={() => {
-                  setErrorMsg(null);
+                  clearAllErrors();
                   setMode('login');
                 }}
               >

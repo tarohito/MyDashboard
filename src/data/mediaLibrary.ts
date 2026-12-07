@@ -1,9 +1,11 @@
 import { createSignal } from 'solid-js';
+import { ApiError, getErrorMessage } from '../services/apiError';
 import {
   deleteMediaAssetApi,
   fetchMediaAssetsApi,
   uploadMediaFileApi,
 } from '../services/cmsClient';
+import { notifyError } from './errorStore';
 
 export type MediaFileType = 'JPEG' | 'PNG' | 'WEBP' | 'SVG';
 
@@ -22,6 +24,8 @@ const [mediaAssets, setMediaAssets] = createSignal<MediaAsset[]>([]);
 const [mediaLoading, setMediaLoading] = createSignal(false);
 const [mediaUploading, setMediaUploading] = createSignal(false);
 const [mediaError, setMediaError] = createSignal<string | null>(null);
+
+export const MAX_MEDIA_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
 
 export function inferMediaType(filename: string, mime?: string): MediaFileType {
   const lower = `${filename} ${mime ?? ''}`.toLowerCase();
@@ -45,13 +49,30 @@ export async function syncMediaLibrary(): Promise<void> {
     const assets = await fetchMediaAssetsApi();
     setMediaAssets(assets);
   } catch (err) {
-    setMediaError(err instanceof Error ? err.message : 'Gagal memuat pustaka media.');
+    const message = getErrorMessage(err, 'Gagal memuat pustaka media.');
+    setMediaError(message);
+    if (!(err instanceof ApiError && err.isUnauthorized)) {
+      notifyError(message, { title: 'Gagal Memuat Galeri' });
+    }
   } finally {
     setMediaLoading(false);
   }
 }
 
 export async function uploadMediaFile(file: File): Promise<MediaAsset | null> {
+  if (!file.type.startsWith('image/')) {
+    const message = `File "${file.name}" bukan gambar yang didukung.`;
+    setMediaError(message);
+    notifyError(message, { title: 'Format File Tidak Didukung' });
+    return null;
+  }
+  if (file.size > MAX_MEDIA_UPLOAD_BYTES) {
+    const message = `Ukuran "${file.name}" melebihi batas maksimal 5 MB.`;
+    setMediaError(message);
+    notifyError(message, { title: 'Ukuran File Terlalu Besar' });
+    return null;
+  }
+
   setMediaUploading(true);
   setMediaError(null);
   try {
@@ -59,7 +80,11 @@ export async function uploadMediaFile(file: File): Promise<MediaAsset | null> {
     setMediaAssets((prev) => [uploaded, ...prev.filter((a) => a.id !== uploaded.id)]);
     return uploaded;
   } catch (err) {
-    setMediaError(err instanceof Error ? err.message : 'Gagal mengunggah gambar.');
+    const message = getErrorMessage(err, 'Gagal mengunggah gambar.');
+    setMediaError(message);
+    if (!(err instanceof ApiError && err.isUnauthorized)) {
+      notifyError(message, { title: 'Unggah Gambar Gagal' });
+    }
     return null;
   } finally {
     setMediaUploading(false);
@@ -73,7 +98,11 @@ export async function deleteMediaAsset(id: string): Promise<boolean> {
     setMediaAssets((prev) => prev.filter((a) => a.id !== id));
     return true;
   } catch (err) {
-    setMediaError(err instanceof Error ? err.message : 'Gagal menghapus gambar.');
+    const message = getErrorMessage(err, 'Gagal menghapus gambar.');
+    setMediaError(message);
+    if (!(err instanceof ApiError && err.isUnauthorized)) {
+      notifyError(message, { title: 'Gagal Menghapus Gambar' });
+    }
     return false;
   }
 }

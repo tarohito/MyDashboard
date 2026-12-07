@@ -1,3 +1,5 @@
+import { apiFetchJson, type ApiFetchOptions } from './apiError';
+
 export type UserRole = 'Owner' | 'Admin' | 'Editor' | 'Author';
 
 export interface AuthUser {
@@ -57,11 +59,11 @@ export type LoginResponse =
       requiresTwoFactor?: false;
     } & AuthSessionState);
 
-async function requestJson<T>(
+function requestJson<T>(
   url: string,
-  options: RequestInit = {},
+  options: ApiFetchOptions = {},
 ): Promise<T> {
-  const res = await fetch(url, {
+  return apiFetchJson<T>(url, {
     credentials: 'same-origin',
     ...options,
     headers: {
@@ -69,20 +71,13 @@ async function requestJson<T>(
       ...(options.headers || {}),
     },
   });
-
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const message =
-      typeof data?.error === 'string'
-        ? data.error
-        : `Permintaan gagal (${res.status}).`;
-    throw new Error(message);
-  }
-  return data as T;
 }
 
 export function fetchCurrentSession(): Promise<AuthSessionState> {
-  return requestJson<AuthSessionState>('/api/auth/me', { method: 'GET' });
+  return requestJson<AuthSessionState>('/api/auth/me', {
+    method: 'GET',
+    skipAuthHandler: true,
+  });
 }
 
 export function loginWithPassword(
@@ -92,6 +87,7 @@ export function loginWithPassword(
   return requestJson<LoginResponse>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
+    skipAuthHandler: true,
   });
 }
 
@@ -102,6 +98,7 @@ export function verifyTwoFactorLogin(
   return requestJson<AuthSessionState>('/api/auth/verify-2fa', {
     method: 'POST',
     body: JSON.stringify({ challengeToken, code }),
+    skipAuthHandler: true,
   });
 }
 
@@ -113,6 +110,7 @@ export function registerAccount(
   return requestJson<AuthSessionState>('/api/auth/register', {
     method: 'POST',
     body: JSON.stringify({ name, email, password }),
+    skipAuthHandler: true,
   });
 }
 

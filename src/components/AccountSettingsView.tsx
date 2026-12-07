@@ -9,6 +9,8 @@ import {
   type Component,
   type JSX,
 } from 'solid-js';
+import { notifyError } from '../data/errorStore';
+import { ApiError, getErrorMessage } from '../services/apiError';
 import {
   canManageUsers,
   fetchActiveSessions,
@@ -18,6 +20,12 @@ import {
   type ActiveSessionInfo,
   type AuthUser,
 } from '../services/authClient';
+import {
+  focusFirstInvalidField,
+  validateRequiredText,
+  validateSshPublicKey,
+} from '../utils/formValidation';
+import { FieldError } from './FieldError';
 import {
   ActivityUserIcon,
   BellIcon,
@@ -159,18 +167,28 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
   );
   const [sshLabel, setSshLabel] = createSignal('');
   const [sshPublicKey, setSshPublicKey] = createSignal('');
+  const [sshLabelError, setSshLabelError] = createSignal<string | null>(null);
+  const [sshKeyError, setSshKeyError] = createSignal<string | null>(null);
+  const [aiMemoryError, setAiMemoryError] = createSignal<string | null>(null);
+  const [draftError, setDraftError] = createSignal<string | null>(null);
   const [pendingDeleteSsh, setPendingDeleteSsh] = createSignal<SshKeyItem | null>(null);
 
   const [sessions, setSessions] = createSignal<ActiveSessionInfo[]>([]);
   const [loadingSessions, setLoadingSessions] = createSignal(false);
+  const [sessionsError, setSessionsError] = createSignal<string | null>(null);
 
   const refreshSessions = async () => {
     setLoadingSessions(true);
+    setSessionsError(null);
     try {
       const res = await fetchActiveSessions();
       setSessions(res.sessions);
-    } catch {
-      // ignore
+    } catch (err) {
+      const msg = getErrorMessage(err, 'Gagal memuat daftar sesi aktif.');
+      setSessionsError(msg);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(msg, { title: 'Gagal Memuat Sesi' });
+      }
     } finally {
       setLoadingSessions(false);
     }
@@ -190,18 +208,31 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
     setProfile(next);
     try {
       localStorage.setItem(`${storagePrefix()}_profile`, JSON.stringify(next));
-    } catch {
-      // ignore
+    } catch (err) {
+      notifyError(err, { title: 'Gagal Menyimpan Profil Lokal' });
     }
   };
 
   const startEdit = (field: keyof ProfileDetails) => {
     setEditingField(field);
     setDraftValue(profile()[field]);
+    setDraftError(null);
   };
 
-  const commitEdit = (field: keyof ProfileDetails) => {
-    saveProfile({ ...profile(), [field]: draftValue().trim() });
+  const commitEdit = (field: keyof ProfileDetails, label: string) => {
+    const trimmed = draftValue().trim();
+    if (field === 'name') {
+      const err = validateRequiredText(trimmed, label, { minLength: 2, maxLength: 80 });
+      if (err) {
+        setDraftError(err);
+        return;
+      }
+    } else if (trimmed.length > 120) {
+      setDraftError(`${label} maksimal 120 karakter.`);
+      return;
+    }
+    setDraftError(null);
+    saveProfile({ ...profile(), [field]: trimmed });
     setEditingField(null);
   };
 
@@ -210,27 +241,58 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
     setNotifPrefs(next);
     try {
       localStorage.setItem(`${storagePrefix()}_notif`, JSON.stringify(next));
-    } catch {
-      // ignore
+    } catch (err) {
+      notifyError(err, { title: 'Gagal Menyimpan Preferensi' });
     }
   };
 
   const saveAiMemory = (e: Event) => {
     e.preventDefault();
+    if (aiMemory().length > 2000) {
+      setAiMemoryError('Catatan Memori AI maksimal 2.000 karakter.');
+      focusFirstInvalidField([['account-ai-memory', 'invalid']]);
+      return;
+    }
+    setAiMemoryError(null);
     try {
       localStorage.setItem(`${storagePrefix()}_ai_memory`, aiMemory());
-    } catch {
-      // ignore
+      setAiSavedNotice(true);
+      window.setTimeout(() => setAiSavedNotice(false), 2500);
+    } catch (err) {
+      notifyError(err, { title: 'Gagal Menyimpan Memori AI' });
     }
-    setAiSavedNotice(true);
-    window.setTimeout(() => setAiSavedNotice(false), 2500);
   };
 
   const addSshKey = (e: Event) => {
     e.preventDefault();
     const label = sshLabel().trim();
     const key = sshPublicKey().trim();
-    if (!label || !key) return;
+
+    let labelErr = validateRequiredText(label, 'Label kunci', {
+      minLength: 2,
+      maxLength: 60,
+    });
+    const keyErr = validateSshPublicKey(key);
+
+    if (
+      !labelErr &&
+      sshKeys().some((item) => item.label.toLowerCase() === label.toLowerCase())
+    ) {
+      labelErr = `Label kunci "${label}" sudah digunakan.`;
+    }
+
+    setSshLabelError(labelErr);
+    setSshKeyError(keyErr);
+
+    if (
+      focusFirstInvalidField([
+        ['ssh-key-label', labelErr],
+        ['ssh-public-key', keyErr],
+      ])
+    ) {
+      return;
+    }
+
     const shortFp =
       key.length > 36 ? `${key.slice(0, 22)}...${key.slice(-12)}` : key;
     const next: SshKeyItem[] = [
@@ -245,11 +307,13 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
     setSshKeys(next);
     try {
       localStorage.setItem(`${storagePrefix()}_ssh`, JSON.stringify(next));
-    } catch {
-      // ignore
+    } catch (err) {
+      notifyError(err, { title: 'Gagal Menyimpan Kunci SSH' });
     }
     setSshLabel('');
     setSshPublicKey('');
+    setSshLabelError(null);
+    setSshKeyError(null);
   };
 
   const removeSshKey = (id: string) => {
@@ -257,8 +321,8 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
     setSshKeys(next);
     try {
       localStorage.setItem(`${storagePrefix()}_ssh`, JSON.stringify(next));
-    } catch {
-      // ignore
+    } catch (err) {
+      notifyError(err, { title: 'Gagal Menghapus Kunci SSH' });
     }
   };
 
@@ -270,8 +334,10 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
       } else {
         await refreshSessions();
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Mencabut Sesi' });
+      }
     }
   };
 
@@ -279,8 +345,10 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
     try {
       await logoutAllSessions(props.csrfToken);
       props.onLoggedOut();
-    } catch {
-      // ignore
+    } catch (err) {
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Keluar Semua Perangkat' });
+      }
     }
   };
 
@@ -293,6 +361,8 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
   }) => {
     const isEditing = () => editingField() === opts.field;
     const displayVal = () => profile()[opts.field] || '-';
+    const inputId = `profile-edit-${opts.field}`;
+    const errId = `${inputId}-error`;
 
     return (
       <div class="grid grid-cols-1 sm:grid-cols-[200px_1fr_auto] items-center gap-2 sm:gap-4 px-5 py-4">
@@ -312,30 +382,46 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
           }
         >
           <form
-            class="flex items-center gap-2"
+            class="space-y-1"
+            novalidate
             onSubmit={(e) => {
               e.preventDefault();
-              commitEdit(opts.field);
+              commitEdit(opts.field, opts.label);
             }}
           >
-            <input
-              type="text"
-              class="domain-input !h-9 flex-1"
-              placeholder={opts.placeholder}
-              value={draftValue()}
-              onInput={(e) => setDraftValue(e.currentTarget.value)}
-              autofocus
-            />
-            <button type="submit" class="btn-primary">
-              Simpan
-            </button>
-            <button
-              type="button"
-              class="subview-back-btn"
-              onClick={() => setEditingField(null)}
-            >
-              Batal
-            </button>
+            <div class="flex items-center gap-2">
+              <label for={inputId} class="visually-hidden">
+                {opts.label}
+              </label>
+              <input
+                id={inputId}
+                type="text"
+                class="domain-input !h-9 flex-1"
+                placeholder={opts.placeholder}
+                value={draftValue()}
+                aria-invalid={draftError() ? 'true' : 'false'}
+                aria-describedby={draftError() ? errId : undefined}
+                onInput={(e) => {
+                  setDraftValue(e.currentTarget.value);
+                  if (draftError()) setDraftError(null);
+                }}
+                autofocus
+              />
+              <button type="submit" class="btn-primary">
+                Simpan
+              </button>
+              <button
+                type="button"
+                class="subview-back-btn"
+                onClick={() => {
+                  setDraftError(null);
+                  setEditingField(null);
+                }}
+              >
+                Batal
+              </button>
+            </div>
+            <FieldError id={errId} message={draftError()} />
           </form>
         </Show>
 
@@ -567,6 +653,24 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
                   </button>
                 </div>
 
+                <Show when={sessionsError()}>
+                  {(errMsg) => (
+                    <div
+                      role="alert"
+                      class="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/35 bg-red-50/90 dark:bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300"
+                    >
+                      <span>{errMsg()}</span>
+                      <button
+                        type="button"
+                        class="px-2 py-1 rounded-[var(--radius-compact)] border border-red-300 dark:border-red-500/40 font-semibold hover:bg-red-100/80 dark:hover:bg-red-500/20 cursor-pointer"
+                        onClick={() => void refreshSessions()}
+                      >
+                        Coba lagi
+                      </button>
+                    </div>
+                  )}
+                </Show>
+
                 <Show
                   when={!loadingSessions()}
                   fallback={<p class="text-xs text-[var(--text-muted)]">Memuat sesi...</p>}
@@ -724,16 +828,35 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
                   </p>
                 </div>
 
-                <form class="space-y-3" onSubmit={saveAiMemory}>
-                  <textarea
-                    rows={5}
-                    class="w-full p-3.5 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-input)] text-[13.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
-                    value={aiMemory()}
-                    onInput={(e) => setAiMemory(e.currentTarget.value)}
-                  />
+                <form class="space-y-3" onSubmit={saveAiMemory} novalidate>
+                  <div class="space-y-1.5">
+                    <label
+                      for="account-ai-memory"
+                      class="block text-xs font-semibold text-[var(--text-secondary)]"
+                    >
+                      Catatan Gaya Penulisan (maks. 2.000 karakter)
+                    </label>
+                    <textarea
+                      id="account-ai-memory"
+                      name="aiMemory"
+                      rows={5}
+                      class="w-full p-3.5 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-input)] text-[13.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+                      value={aiMemory()}
+                      aria-invalid={aiMemoryError() ? 'true' : 'false'}
+                      aria-describedby={aiMemoryError() ? 'account-ai-memory-error' : undefined}
+                      onInput={(e) => {
+                        setAiMemory(e.currentTarget.value);
+                        if (aiMemoryError()) setAiMemoryError(null);
+                      }}
+                    />
+                    <FieldError id="account-ai-memory-error" message={aiMemoryError()} />
+                  </div>
                   <div class="flex items-center justify-between gap-3">
                     <Show when={aiSavedNotice()} fallback={<span />}>
-                      <span class="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                      <span
+                        role="status"
+                        class="text-xs font-medium text-emerald-600 dark:text-emerald-400"
+                      >
                         Preferensi Memori AI berhasil disimpan.
                       </span>
                     </Show>
@@ -752,24 +875,74 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
               </h1>
 
               <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 space-y-4">
-                <form class="space-y-3" onSubmit={addSshKey}>
+                <form class="space-y-3" onSubmit={addSshKey} novalidate>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <input
-                      type="text"
-                      class="domain-input"
-                      placeholder="Label kunci (mis. MacBook Kerja)"
-                      value={sshLabel()}
-                      onInput={(e) => setSshLabel(e.currentTarget.value)}
-                      required
-                    />
-                    <input
-                      type="text"
-                      class="domain-input"
-                      placeholder="ssh-ed25519 AAAA..."
-                      value={sshPublicKey()}
-                      onInput={(e) => setSshPublicKey(e.currentTarget.value)}
-                      required
-                    />
+                    <div class="space-y-1.5">
+                      <label
+                        for="ssh-key-label"
+                        class="block text-xs font-semibold text-[var(--text-secondary)]"
+                      >
+                        Label Kunci <span aria-hidden="true" class="text-red-500">*</span>
+                      </label>
+                      <input
+                        id="ssh-key-label"
+                        name="sshLabel"
+                        type="text"
+                        class="domain-input"
+                        placeholder="Label kunci (mis. MacBook Kerja)"
+                        value={sshLabel()}
+                        aria-invalid={sshLabelError() ? 'true' : 'false'}
+                        aria-describedby={sshLabelError() ? 'ssh-key-label-error' : undefined}
+                        onInput={(e) => {
+                          setSshLabel(e.currentTarget.value);
+                          if (sshLabelError()) setSshLabelError(null);
+                        }}
+                        onBlur={() => {
+                          if (sshLabel().trim()) {
+                            setSshLabelError(
+                              validateRequiredText(sshLabel(), 'Label kunci', {
+                                minLength: 2,
+                                maxLength: 60,
+                              }),
+                            );
+                          }
+                        }}
+                        required
+                      />
+                      <FieldError id="ssh-key-label-error" message={sshLabelError()} />
+                    </div>
+                    <div class="space-y-1.5">
+                      <label
+                        for="ssh-public-key"
+                        class="block text-xs font-semibold text-[var(--text-secondary)]"
+                      >
+                        Kunci Publik SSH <span aria-hidden="true" class="text-red-500">*</span>
+                      </label>
+                      <input
+                        id="ssh-public-key"
+                        name="sshPublicKey"
+                        type="text"
+                        class="domain-input"
+                        autocapitalize="none"
+                        autocorrect="off"
+                        spellcheck={false}
+                        placeholder="ssh-ed25519 AAAA..."
+                        value={sshPublicKey()}
+                        aria-invalid={sshKeyError() ? 'true' : 'false'}
+                        aria-describedby={sshKeyError() ? 'ssh-public-key-error' : undefined}
+                        onInput={(e) => {
+                          setSshPublicKey(e.currentTarget.value);
+                          if (sshKeyError()) setSshKeyError(null);
+                        }}
+                        onBlur={() => {
+                          if (sshPublicKey().trim()) {
+                            setSshKeyError(validateSshPublicKey(sshPublicKey()));
+                          }
+                        }}
+                        required
+                      />
+                      <FieldError id="ssh-public-key-error" message={sshKeyError()} />
+                    </div>
                   </div>
                   <div class="flex justify-end">
                     <button type="submit" class="btn-primary">

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { serve } from '@hono/node-server';
 import { registerCmsRoutes } from './cmsRoutes.mjs';
@@ -186,7 +187,19 @@ function saveDb() {
     (s) => s.expiresAt > now && now - s.lastSeenAt <= SESSION_IDLE_MS,
   );
   db.pendingChallenges = db.pendingChallenges.filter((c) => c.expiresAt > now);
-  fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2), { mode: 0o600 });
+  const tmp = `${DB_PATH}.tmp`;
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(db, null, 2), { mode: 0o600 });
+    fs.renameSync(tmp, DB_PATH);
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+    } catch {
+      // ignore cleanup error
+    }
+    console.error('[hono-auth-db-save-error]', err);
+    throw new Error('Gagal menyimpan data autentikasi ke penyimpanan server.');
+  }
 }
 
 // --- Rate Limiter ---
@@ -928,11 +941,36 @@ registerCmsRoutes(app, {
   normalizeRole,
 });
 
-app.notFound((c) => c.json({ error: 'Endpoint tidak ditemukan.' }, 404));
+app.notFound((c) =>
+  c.json({ error: 'Endpoint tidak ditemukan.', code: 'NOT_FOUND' }, 404),
+);
 
 app.onError((err, c) => {
+  if (err instanceof HTTPException) {
+    return c.json(
+      {
+        error: err.message || 'Permintaan tidak dapat diproses.',
+        code: 'HTTP_ERROR',
+      },
+      err.status,
+    );
+  }
   console.error('[hono-auth-error]', err);
-  return c.json({ error: 'Terjadi kesalahan internal server.' }, 500);
+  return c.json(
+    {
+      error: 'Terjadi kesalahan internal server.',
+      code: 'SERVER_ERROR',
+    },
+    500,
+  );
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[hono-auth-unhandled-rejection]', reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('[hono-auth-uncaught-exception]', err);
 });
 
 serve({ fetch: app.fetch, port: PORT, hostname: HOST }, () => {

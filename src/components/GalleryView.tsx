@@ -11,6 +11,7 @@ import {
   type MediaAsset,
   type MediaFileType,
 } from '../data/mediaLibrary';
+import { notifyWarning } from '../data/errorStore';
 import type { UserRole } from '../services/authClient';
 import { ActionMenu } from './ActionMenu';
 import { ConfirmModal } from './ConfirmModal';
@@ -66,7 +67,15 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
 
   const handleUploadFiles = async (files: FileList | null | undefined) => {
     if (!files || files.length === 0) return;
-    const imageFiles = Array.from(files).filter((f) => f.type.startsWith('image/'));
+    const allFiles = Array.from(files);
+    const imageFiles = allFiles.filter((f) => f.type.startsWith('image/'));
+    const skippedCount = allFiles.length - imageFiles.length;
+    if (skippedCount > 0) {
+      notifyWarning(
+        `${skippedCount} file dilewati karena bukan format gambar yang didukung.`,
+        { title: 'File Tidak Didukung' },
+      );
+    }
     for (const file of imageFiles) {
       await uploadMediaFile(file);
     }
@@ -76,11 +85,24 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
     const absoluteUrl = asset.url.startsWith('/')
       ? `${window.location.origin}${asset.url}`
       : asset.url;
-    navigator.clipboard?.writeText(absoluteUrl).catch(() => {});
-    setCopiedId(asset.id);
-    window.setTimeout(() => {
-      if (copiedId() === asset.id) setCopiedId(null);
-    }, 1800);
+    if (!navigator.clipboard) {
+      notifyWarning('Browser tidak mendukung penyalinan otomatis ke clipboard.');
+      return;
+    }
+    navigator.clipboard
+      .writeText(absoluteUrl)
+      .then(() => {
+        setCopiedId(asset.id);
+        window.setTimeout(() => {
+          if (copiedId() === asset.id) setCopiedId(null);
+        }, 1800);
+      })
+      .catch((err) => {
+        notifyWarning(
+          err instanceof Error ? err.message : 'Gagal menyalin tautan gambar ke clipboard.',
+          { title: 'Gagal Menyalin' },
+        );
+      });
   };
 
   const handleConfirmDelete = async () => {

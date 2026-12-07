@@ -277,19 +277,47 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
 
   function saveCmsDb() {
     const tmp = `${cmsDbPath}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(cmsDb, null, 2));
-    fs.renameSync(tmp, cmsDbPath);
+    try {
+      fs.writeFileSync(tmp, JSON.stringify(cmsDb, null, 2));
+      fs.renameSync(tmp, cmsDbPath);
+    } catch (err) {
+      try {
+        if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+      } catch {
+        // ignore cleanup error
+      }
+      console.error('[cms-db-save-error]', err);
+      throw new Error('Gagal menyimpan data CMS ke penyimpanan server.');
+    }
   }
 
   async function readLargeJson(c) {
     const len = Number(c.req.header('content-length') || 0);
-    if (len > MAX_POST_JSON_BYTES) return null;
+    if (len > MAX_POST_JSON_BYTES) {
+      return {
+        errorStatus: 413,
+        error: 'Payload artikel terlalu besar (maksimal 512 KB).',
+      };
+    }
     try {
       const text = await c.req.text();
-      if (Buffer.byteLength(text, 'utf8') > MAX_POST_JSON_BYTES) return null;
-      return text ? JSON.parse(text) : {};
+      if (Buffer.byteLength(text, 'utf8') > MAX_POST_JSON_BYTES) {
+        return {
+          errorStatus: 413,
+          error: 'Payload artikel terlalu besar (maksimal 512 KB).',
+        };
+      }
+      if (!text.trim()) return { data: {} };
+      const parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return { errorStatus: 400, error: 'Format JSON artikel tidak valid.' };
+      }
+      delete parsed.__proto__;
+      delete parsed.constructor;
+      delete parsed.prototype;
+      return { data: parsed };
     } catch {
-      return null;
+      return { errorStatus: 400, error: 'Body JSON artikel tidak dapat dibaca.' };
     }
   }
 
@@ -429,10 +457,11 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
 
   app.post('/api/posts', requireAuth, requireCsrf, async (c) => {
     const { auth } = c.var;
-    const body = await readLargeJson(c);
-    if (!body) {
-      return c.json({ error: 'Payload artikel tidak valid atau terlalu besar.' }, 400);
+    const parsed = await readLargeJson(c);
+    if (parsed.error) {
+      return c.json({ error: parsed.error }, parsed.errorStatus);
     }
+    const body = parsed.data;
 
     const title = String(body.title || '').trim() || 'Tanpa Judul';
     const content = typeof body.content === 'string' ? body.content : '';
@@ -493,10 +522,11 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       return c.json({ error: 'Penulis hanya dapat mengubah postingan miliknya sendiri.' }, 403);
     }
 
-    const body = await readLargeJson(c);
-    if (!body) {
-      return c.json({ error: 'Payload artikel tidak valid atau terlalu besar.' }, 400);
+    const parsed = await readLargeJson(c);
+    if (parsed.error) {
+      return c.json({ error: parsed.error }, parsed.errorStatus);
     }
+    const body = parsed.data;
 
     const nextTitle =
       typeof body.title === 'string' && body.title.trim() ? body.title.trim() : existing.title;
