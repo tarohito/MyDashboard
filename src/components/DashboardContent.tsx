@@ -78,6 +78,7 @@ const NAV_TITLES: Record<NavSectionId, string> = {
   'view-site': 'Lihat Situs',
   posts: 'Postingan',
   pages: 'Halaman',
+  tags: 'Kategori',
   gallery: 'Galeri',
   users: 'Pengguna',
   trash: 'Tempat Sampah',
@@ -87,8 +88,9 @@ const NAV_TITLES: Record<NavSectionId, string> = {
 const NAV_SUBTITLES: Record<NavSectionId, string> = {
   dashboard: 'Ringkasan publikasi, draf tulisan, dan performa konten terbaru.',
   'view-site': 'Pratinjau langsung tampilan halaman publik situs Anda.',
-  posts: 'Kelola draf, jadwal terbit, kategori, dan seluruh artikel yang sudah diterbitkan.',
+  posts: 'Kelola draf, jadwal terbit, dan seluruh artikel yang sudah diterbitkan.',
   pages: 'Kelola halaman statis seperti Tentang dan Kebijakan.',
+  tags: 'Organisasi topik konten dan pengelompokan artikel publikasi.',
   gallery: 'Kelola seluruh gambar dan aset media yang digunakan pada publikasi Anda.',
   users: 'Kelola akun tim, peran akses (Pemilik, Admin, Editor, Penulis), dan sesi aktif.',
   trash: 'Pulihkan postingan atau gambar yang terhapus, atau hapus secara permanen.',
@@ -100,7 +102,6 @@ const POSTS_SUB_LABELS: Record<PostsSubId, string> = {
   drafts: 'Draf',
   scheduled: 'Dijadwalkan',
   published: 'Terbit',
-  tags: 'Kategori',
 };
 
 const POST_STATUS_OPTIONS: {
@@ -609,14 +610,12 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
             {pageTitleText()}
           </h1>
           <p class="text-[13px] text-[var(--text-secondary)]">
-            {props.activeNav === 'posts' && props.activePostsSub === 'tags'
-              ? 'Organisasi topik konten dan pengelompokan artikel publikasi.'
-              : NAV_SUBTITLES[props.activeNav]}
+            {NAV_SUBTITLES[props.activeNav]}
           </p>
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
-          <Show when={props.activeNav === 'posts' && props.activePostsSub !== 'tags'}>
+          <Show when={props.activeNav === 'posts'}>
             <button type="button" class="btn-primary" onClick={openNewPostModal}>
               <PlusIcon size={16} />
               <span>Tulis Postingan</span>
@@ -624,8 +623,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           </Show>
           <Show
             when={
-              props.activeNav === 'posts' &&
-              props.activePostsSub === 'tags' &&
+              props.activeNav === 'tags' &&
               canManagePagesAndTags(props.currentUser.role)
             }
           >
@@ -844,8 +842,8 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 type="button"
                 class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)] sm:border-l lg:border-l-0 border-[var(--border-subtle)]"
                 onClick={() =>
-                  props.onSelectPostsSub(
-                    canManagePagesAndTags(props.currentUser.role) ? 'tags' : 'all',
+                  props.onSelectNav(
+                    canManagePagesAndTags(props.currentUser.role) ? 'tags' : 'posts',
                   )
                 }
               >
@@ -952,7 +950,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     <button
                       type="button"
                       class={textLinkBtnClass}
-                      onClick={() => props.onSelectPostsSub('tags')}
+                      onClick={() => props.onSelectNav('tags')}
                     >
                       Kelola kategori
                     </button>
@@ -1207,49 +1205,9 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   );
                 }}
               </For>
-              <Show when={canManagePagesAndTags(props.currentUser.role)}>
-                <span
-                  class="mx-1.5 h-4 w-px bg-[var(--border-subtle)] shrink-0"
-                  aria-hidden="true"
-                />
-                <button
-                  type="button"
-                  aria-current={props.activePostsSub === 'tags' ? 'page' : undefined}
-                  class={`relative inline-flex items-center gap-2 px-3.5 py-2.5 text-[13.5px] whitespace-nowrap transition-colors cursor-pointer ${
-                    props.activePostsSub === 'tags'
-                      ? 'text-[var(--text-primary)] font-semibold'
-                      : 'text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)]'
-                  }`}
-                  onClick={() => props.onSelectPostsSub('tags')}
-                >
-                  <TagsIcon size={14} />
-                  <span>Kategori</span>
-                  <span
-                    class={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums ${
-                      props.activePostsSub === 'tags'
-                        ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300'
-                        : 'bg-[var(--surface-subtle)] text-[var(--text-muted)]'
-                    }`}
-                  >
-                    {props.store.tags().length}
-                  </span>
-                  <Show when={props.activePostsSub === 'tags'}>
-                    <span
-                      class="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[var(--brand-primary)]"
-                      aria-hidden="true"
-                    />
-                  </Show>
-                </button>
-              </Show>
             </nav>
 
-            <Show
-              when={
-                props.activePostsSub === 'tags' &&
-                canManagePagesAndTags(props.currentUser.role)
-              }
-              fallback={
-                <section class={`${cardSurfaceClass} space-y-4`} aria-label="Daftar Postingan">
+            <section class={`${cardSurfaceClass} space-y-4`} aria-label="Daftar Postingan">
               <Show when={props.store.syncError()}>
                 {(errMsg) => (
                   <div
@@ -1431,132 +1389,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               </div>
             </Show>
             </section>
-              }
-            >
-              <div class="space-y-4">
-                <Show when={props.store.tagsSyncError()}>
-                  {(errMsg) => (
-                    <div
-                      role="alert"
-                      class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/35 bg-red-50/90 dark:bg-red-500/10 px-3.5 py-2.5 text-[13px] text-red-700 dark:text-red-300"
-                    >
-                      <span>{errMsg()}</span>
-                      <button
-                        type="button"
-                        class="px-2.5 py-1 rounded-[var(--radius-compact)] border border-red-300 dark:border-red-500/40 bg-white/80 dark:bg-transparent text-xs font-semibold hover:bg-red-100/80 dark:hover:bg-red-500/20 transition-colors cursor-pointer"
-                        onClick={() => void props.store.syncTagsFromServer()}
-                      >
-                        Coba lagi
-                      </button>
-                    </div>
-                  )}
-                </Show>
-
-                <Show
-                  when={props.store.tags().length > 0}
-                  fallback={
-                    <section class={cardSurfaceClass} aria-label="Kategori kosong">
-                      <EmptyState
-                        variant="tags"
-                        title="Belum ada kategori untuk dikelola"
-                        description="Tambahkan kategori untuk mengelompokkan artikel dan memudahkan pembaca menjelajah topik."
-                        actionLabel="Tambah kategori baru"
-                        onAction={openNewTagModal}
-                      />
-                    </section>
-                  }
-                >
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <For each={props.store.tags()}>
-                      {(tag) => {
-                        const count = () =>
-                          props.store
-                            .posts()
-                            .filter((p) => p.tag.toLowerCase() === tag.name.toLowerCase()).length;
-                        const openTagPosts = () => {
-                          setPostQuery('');
-                          setPostTagFilter(tag.name);
-                          props.onSelectPostsSub('all');
-                        };
-                        const requestDeleteTag = () => {
-                          const affected = count();
-                          const remaining = props.store.tags().filter((t) => t.id !== tag.id);
-                          const fallbackName = remaining[0]?.name || 'Umum';
-                          setPendingDelete({
-                            entityLabel: 'Kategori',
-                            itemName: tag.name,
-                            warningText:
-                              affected > 0
-                                ? `Kategori ini sedang digunakan oleh ${affected} postingan. Postingan tersebut akan dipindahkan otomatis ke kategori "${fallbackName}".`
-                                : undefined,
-                            onConfirm: () => props.store.deleteTag(tag.id),
-                          });
-                        };
-                        return (
-                          <article class="flex flex-col gap-3 p-5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-white)]">
-                            <div class="flex items-center justify-between gap-2">
-                              <div class="inline-flex items-center gap-2">
-                                <span
-                                  class="w-2.5 h-2.5 rounded-full shrink-0"
-                                  style={{ background: tag.color }}
-                                />
-                                <span class={tagPillClass}>/{tag.slug}</span>
-                              </div>
-                              <span
-                                class={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeToneClass('neutral')}`}
-                              >
-                                {count()} postingan
-                              </span>
-                            </div>
-
-                            <div class="space-y-1">
-                              <h3 class="text-[15px] font-semibold text-[var(--text-primary)]">
-                                {tag.name}
-                              </h3>
-                              <p class="text-[12.5px] text-[var(--text-secondary)]">
-                                {tag.description}
-                              </p>
-                            </div>
-
-                            <div class="mt-auto pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
-                              <button
-                                type="button"
-                                class={textLinkBtnClass}
-                                onClick={openTagPosts}
-                              >
-                                Lihat postingan
-                              </button>
-                              <ActionMenu
-                                ariaLabel={`Opsi aksi kategori ${tag.name}`}
-                                items={[
-                                  {
-                                    label: 'Lihat postingan',
-                                    icon: () => <EyeIcon size={15} />,
-                                    onClick: openTagPosts,
-                                  },
-                                  {
-                                    label: 'Edit kategori',
-                                    icon: () => <EditIcon size={15} />,
-                                    onClick: () => openEditTagModal(tag),
-                                  },
-                                  {
-                                    label: 'Hapus kategori',
-                                    icon: () => <TrashIcon size={15} />,
-                                    danger: true,
-                                    dividerBefore: true,
-                                    onClick: requestDeleteTag,
-                                  },
-                                ]}
-                              />
-                            </div>
-                          </article>
-                        );
-                      }}
-                    </For>
-                  </div>
-                </Show>
-              </div>
-            </Show>
           </div>
         </Match>
 
@@ -1641,7 +1473,143 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           </section>
         </Match>
 
-        {/* 5. PENGGUNA */}
+        {/* 5. TAGS */}
+        <Match when={props.activeNav === 'tags'}>
+          <Show
+            when={canManagePagesAndTags(props.currentUser.role)}
+            fallback={
+              <section class={cardSurfaceClass}>
+                <p class="text-sm text-[var(--text-secondary)]">
+                  Anda tidak memiliki izin untuk mengakses halaman manajemen kategori.
+                </p>
+              </section>
+            }
+          >
+            <Show when={props.store.tagsSyncError()}>
+              {(errMsg) => (
+                <div
+                  role="alert"
+                  class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/35 bg-red-50/90 dark:bg-red-500/10 px-3.5 py-2.5 text-[13px] text-red-700 dark:text-red-300"
+                >
+                  <span>{errMsg()}</span>
+                  <button
+                    type="button"
+                    class="px-2.5 py-1 rounded-[var(--radius-compact)] border border-red-300 dark:border-red-500/40 bg-white/80 dark:bg-transparent text-xs font-semibold hover:bg-red-100/80 dark:hover:bg-red-500/20 transition-colors cursor-pointer"
+                    onClick={() => void props.store.syncTagsFromServer()}
+                  >
+                    Coba lagi
+                  </button>
+                </div>
+              )}
+            </Show>
+
+            <Show
+              when={props.store.tags().length > 0}
+              fallback={
+                <section class={cardSurfaceClass} aria-label="Kategori kosong">
+                  <EmptyState
+                    variant="tags"
+                    title="Belum ada kategori untuk dikelola"
+                    description="Tambahkan kategori untuk mengelompokkan artikel dan memudahkan pembaca menjelajah topik."
+                    actionLabel="Tambah kategori baru"
+                    onAction={openNewTagModal}
+                  />
+                </section>
+              }
+            >
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <For each={props.store.tags()}>
+                  {(tag) => {
+                    const count = () =>
+                      props.store
+                        .posts()
+                        .filter((p) => p.tag.toLowerCase() === tag.name.toLowerCase()).length;
+                    const openTagPosts = () => {
+                      setPostQuery('');
+                      setPostTagFilter(tag.name);
+                      props.onSelectPostsSub('all');
+                    };
+                    const requestDeleteTag = () => {
+                      const affected = count();
+                      const remaining = props.store.tags().filter((t) => t.id !== tag.id);
+                      const fallbackName = remaining[0]?.name || 'Umum';
+                      setPendingDelete({
+                        entityLabel: 'Kategori',
+                        itemName: tag.name,
+                        warningText:
+                          affected > 0
+                            ? `Kategori ini sedang digunakan oleh ${affected} postingan. Postingan tersebut akan dipindahkan otomatis ke kategori "${fallbackName}".`
+                            : undefined,
+                        onConfirm: () => props.store.deleteTag(tag.id),
+                      });
+                    };
+                    return (
+                      <article class="flex flex-col gap-3 p-5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-white)]">
+                        <div class="flex items-center justify-between gap-2">
+                          <div class="inline-flex items-center gap-2">
+                            <span
+                              class="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ background: tag.color }}
+                            />
+                            <span class={tagPillClass}>/{tag.slug}</span>
+                          </div>
+                          <span
+                            class={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeToneClass('neutral')}`}
+                          >
+                            {count()} postingan
+                          </span>
+                        </div>
+
+                        <div class="space-y-1">
+                          <h3 class="text-[15px] font-semibold text-[var(--text-primary)]">
+                            {tag.name}
+                          </h3>
+                          <p class="text-[12.5px] text-[var(--text-secondary)]">
+                            {tag.description}
+                          </p>
+                        </div>
+
+                        <div class="mt-auto pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            class={textLinkBtnClass}
+                            onClick={openTagPosts}
+                          >
+                            Lihat postingan
+                          </button>
+                          <ActionMenu
+                            ariaLabel={`Opsi aksi kategori ${tag.name}`}
+                            items={[
+                              {
+                                label: 'Lihat postingan',
+                                icon: () => <EyeIcon size={15} />,
+                                onClick: openTagPosts,
+                              },
+                              {
+                                label: 'Edit kategori',
+                                icon: () => <EditIcon size={15} />,
+                                onClick: () => openEditTagModal(tag),
+                              },
+                              {
+                                label: 'Hapus kategori',
+                                icon: () => <TrashIcon size={15} />,
+                                danger: true,
+                                dividerBefore: true,
+                                onClick: requestDeleteTag,
+                              },
+                            ]}
+                          />
+                        </div>
+                      </article>
+                    );
+                  }}
+                </For>
+              </div>
+            </Show>
+          </Show>
+        </Match>
+
+        {/* 6. PENGGUNA */}
         <Match when={props.activeNav === 'users'}>
           <Show
             when={canManageUsers(props.currentUser.role)}

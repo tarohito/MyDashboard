@@ -1,10 +1,20 @@
-import { For, createMemo, createSignal, onCleanup, type Component, type JSX } from 'solid-js';
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  type Component,
+  type JSX,
+} from 'solid-js';
 import {
   canManagePagesAndTags,
   canManageUsers,
   type UserRole,
 } from '../services/authClient';
 import {
+  ChevronRightIcon,
   CloseIcon,
   GalleryIcon,
   HomeIcon,
@@ -20,6 +30,7 @@ export type NavSectionId =
   | 'view-site'
   | 'posts'
   | 'pages'
+  | 'tags'
   | 'gallery'
   | 'users'
   | 'trash'
@@ -29,8 +40,7 @@ export type PostsSubId =
   | 'all'
   | 'drafts'
   | 'scheduled'
-  | 'published'
-  | 'tags';
+  | 'published';
 
 interface SidebarProps {
   activeNav: NavSectionId;
@@ -50,7 +60,16 @@ interface NavItemDef {
 
 export const Sidebar: Component<SidebarProps> = (props) => {
   const [isScrolling, setIsScrolling] = createSignal(false);
+  const [postsOpen, setPostsOpen] = createSignal(true);
   let scrollHideTimer: number | undefined;
+
+  const canManageTags = () => canManagePagesAndTags(props.userRole);
+
+  createEffect(() => {
+    if (props.activeNav === 'tags') {
+      setPostsOpen(true);
+    }
+  });
 
   const handleSidebarScroll = () => {
     setIsScrolling(true);
@@ -67,7 +86,6 @@ export const Sidebar: Component<SidebarProps> = (props) => {
   const topItems: NavItemDef[] = [
     { id: 'dashboard', label: 'Dasbor', icon: () => <HomeIcon size={18} /> },
     { id: 'view-site', label: 'Lihat situs', icon: () => <ViewSiteIcon size={18} /> },
-    { id: 'posts', label: 'Postingan', icon: () => <PostsIcon size={18} /> },
   ];
 
   const middleItems = createMemo<NavItemDef[]>(() => {
@@ -110,7 +128,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
           onScroll={handleSidebarScroll}
         >
           <nav class="nav-group flex flex-col gap-1" aria-label="Menu utama">
-            {/* Dashboard, View site, & Posts */}
+            {/* Dashboard & View site */}
             <For each={topItems}>
               {(item) => {
                 const isActive = () => props.activeNav === item.id;
@@ -136,7 +154,91 @@ export const Sidebar: Component<SidebarProps> = (props) => {
               }}
             </For>
 
-            {/* Halaman, Kategori, Anggota, Pengguna */}
+            {/* Postingan + side submenu Kategori */}
+            <Show
+              when={canManageTags()}
+              fallback={
+                <button
+                  type="button"
+                  class={navItemClass(props.activeNav === 'posts')}
+                  aria-label="Postingan"
+                  onClick={() => props.onSelectNav('posts')}
+                >
+                  <span
+                    class={`nav-icon inline-flex items-center justify-center w-[22px] h-[22px] shrink-0 ${
+                      props.activeNav === 'posts'
+                        ? 'text-[var(--text-primary)]'
+                        : 'text-[#4b4f5e] dark:text-slate-400 group-hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <PostsIcon size={18} />
+                  </span>
+                  <span class="nav-label truncate">Postingan</span>
+                </button>
+              }
+            >
+              <div class="flex flex-col">
+                <button
+                  type="button"
+                  class={navItemClass(props.activeNav === 'posts')}
+                  aria-label="Postingan"
+                  aria-expanded={postsOpen()}
+                  onClick={() => {
+                    if (props.activeNav === 'posts') {
+                      setPostsOpen((v) => !v);
+                    } else {
+                      setPostsOpen(true);
+                      props.onSelectNav('posts');
+                    }
+                  }}
+                >
+                  <span
+                    class={`nav-icon inline-flex items-center justify-center w-[22px] h-[22px] shrink-0 ${
+                      props.activeNav === 'posts'
+                        ? 'text-[var(--text-primary)]'
+                        : 'text-[#4b4f5e] dark:text-slate-400 group-hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <PostsIcon size={18} />
+                  </span>
+                  <span class="nav-label truncate">Postingan</span>
+                  <span
+                    class="posts-add-btn ml-auto inline-flex items-center justify-center w-5 h-5 shrink-0 text-[#525866] dark:text-slate-400 group-hover:text-[var(--text-primary)]"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPostsOpen((v) => !v);
+                    }}
+                  >
+                    <ChevronRightIcon
+                      size={15}
+                      class={`transition-transform duration-150 ${postsOpen() ? 'rotate-90' : ''}`}
+                    />
+                  </span>
+                </button>
+
+                <Show when={postsOpen()}>
+                  <div
+                    class="posts-submenu my-1 ml-[23px] pl-3.5 border-l border-[var(--tree-line)] flex-col gap-0.5"
+                    role="group"
+                    aria-label="Submenu Postingan"
+                  >
+                    <button
+                      type="button"
+                      class={`w-full flex items-center justify-between gap-2 px-2.5 py-[7px] rounded-[var(--radius-compact)] border-0 text-left text-[13.5px] transition-all duration-150 ${
+                        props.activeNav === 'tags'
+                          ? 'bg-[var(--surface-white)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-active-nav)]'
+                          : 'bg-transparent text-[#4b4f5e] dark:text-slate-400 font-normal hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
+                      }`}
+                      onClick={() => props.onSelectNav('tags')}
+                    >
+                      <span class="truncate">Kategori</span>
+                    </button>
+                  </div>
+                </Show>
+              </div>
+            </Show>
+
+            {/* Halaman, Galeri, Pengguna, Tempat Sampah */}
             <For each={middleItems()}>
               {(item) => {
                 const isActive = () => props.activeNav === item.id;
