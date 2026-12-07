@@ -223,55 +223,77 @@ export const TrashView: Component<TrashViewProps> = (props) => {
 
   return (
     <div class="space-y-4">
-      <div class="bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-[var(--radius-card)] p-4 sm:p-5 space-y-4">
-        {/* Top Filter & Empty Trash Bar */}
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
-            <div
-              class="inline-flex flex-wrap items-center gap-0.5 p-[3px] rounded-[var(--radius-control)] bg-[var(--surface-subtle)]"
-              role="tablist"
-              aria-label="Filter tempat sampah"
-            >
-              {(
-                [
-                  { id: 'all', label: `Semua (${allEntries().length})` },
-                  { id: 'posts', label: `Postingan (${trashedPosts().length})` },
-                  { id: 'pages', label: `Halaman (${props.trashedPages.length})` },
-                  { id: 'tags', label: `Kategori (${trashedTags().length})` },
-                  { id: 'media', label: `Galeri (${trashedMedia().length})` },
-                ] as const
-              ).map((tab) => (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab() === tab.id}
-                  class={`h-8 px-3 rounded-[var(--radius-compact)] text-[12.5px] font-medium transition-colors cursor-pointer ${
-                    activeTab() === tab.id
-                      ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-xs'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+      {/* Submenu Filter Tempat Sampah (di atas pembungkus outline, seragam dengan Postingan) */}
+      <nav
+        class="flex items-center gap-1 border-b border-[var(--border-subtle)] overflow-x-auto overflow-y-hidden"
+        aria-label="Submenu tempat sampah"
+      >
+        <For
+          each={[
+            { id: 'all' as TrashTab, label: 'Semua', count: () => allEntries().length },
+            { id: 'posts' as TrashTab, label: 'Postingan', count: () => trashedPosts().length },
+            { id: 'pages' as TrashTab, label: 'Halaman', count: () => props.trashedPages.length },
+            { id: 'tags' as TrashTab, label: 'Kategori', count: () => trashedTags().length },
+            { id: 'media' as TrashTab, label: 'Galeri', count: () => trashedMedia().length },
+          ]}
+        >
+          {(tab) => {
+            const isActive = () => activeTab() === tab.id;
+            return (
+              <button
+                type="button"
+                aria-current={isActive() ? 'page' : undefined}
+                class={`relative inline-flex items-center gap-2 px-3.5 py-2.5 text-[13.5px] whitespace-nowrap transition-colors cursor-pointer ${
+                  isActive()
+                    ? 'text-[var(--text-primary)] font-semibold'
+                    : 'text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)]'
+                }`}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                <span>{tab.label}</span>
+                <span
+                  class={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums ${
+                    isActive()
+                      ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300'
+                      : 'bg-[var(--surface-subtle)] text-[var(--text-muted)]'
                   }`}
-                  onClick={() => setActiveTab(tab.id)}
                 >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+                  {tab.count()}
+                </span>
+                <Show when={isActive()}>
+                  <span
+                    class="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[var(--brand-primary)]"
+                    aria-hidden="true"
+                  />
+                </Show>
+              </button>
+            );
+          }}
+        </For>
+      </nav>
 
-            <label class="search-box !max-w-[260px]">
-              <SearchIcon size={15} class="text-[var(--text-muted)] shrink-0" />
-              <input
-                type="text"
-                class="search-box-input"
-                placeholder="Cari item di sampah..."
-                value={searchQuery()}
-                onInput={(e) => setSearchQuery(e.currentTarget.value)}
-              />
-            </label>
+      <section
+        class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-white)] p-5 space-y-4"
+        aria-label="Daftar Tempat Sampah"
+      >
+        {/* Search & Empty Trash Bar */}
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="relative flex-1 min-w-[200px] max-w-md">
+            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] inline-flex">
+              <SearchIcon size={16} />
+            </span>
+            <input
+              type="search"
+              class="domain-input !pl-9"
+              placeholder="Cari item di tempat sampah..."
+              value={searchQuery()}
+              onInput={(e) => setSearchQuery(e.currentTarget.value)}
+            />
           </div>
 
           <button
             type="button"
-            class="btn-danger-soft"
+            class="btn-danger-soft shrink-0"
             disabled={allEntries().length === 0 || emptying()}
             onClick={() => setEmptyConfirmOpen(true)}
           >
@@ -387,7 +409,7 @@ export const TrashView: Component<TrashViewProps> = (props) => {
             </div>
           </Show>
         </Show>
-      </div>
+      </section>
 
       {/* Permanent Delete Single Item Modal */}
       <ConfirmModal
