@@ -560,7 +560,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
         ? 'is-nest-target font-semibold'
         : active
           ? 'is-active bg-[var(--nav-active-bg)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-active-nav)]'
-          : 'bg-transparent text-[#363945] dark:text-zinc-300 font-medium hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
+          : 'bg-transparent text-[var(--menu-item-text)] font-medium hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)]'
     } ${isDragged ? 'opacity-40' : ''}`;
 
   const renderDropLine = (id: SidebarItemId, position: 'before' | 'after') => {
@@ -582,7 +582,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
       />
 
       <aside
-        class={`sidebar shrink-0 bg-[var(--sidebar-bg)] border-r border-[#eaecf0] dark:border-[var(--border-subtle)] flex flex-col justify-between select-none ${
+        class={`sidebar shrink-0 bg-[var(--sidebar-bg)] border-r border-[var(--border-subtle)] flex flex-col justify-between select-none ${
           props.mobileOpen ? 'is-open' : ''
         } ${props.minimized ? 'is-minimized' : ''}`}
         aria-label="Navigasi utama"
@@ -698,7 +698,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                                   class={`w-full flex items-center justify-between gap-2 px-2.5 py-[7px] rounded-[var(--radius-compact)] border-0 text-left text-[13.5px] transition-all duration-150 ${
                                     isChildActive()
                                       ? 'bg-[var(--nav-active-bg)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-active-nav)]'
-                                      : 'bg-transparent text-[#4b4f5e] dark:text-zinc-400 font-normal hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
+                                      : 'bg-transparent text-[var(--menu-item-icon)] font-normal hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)]'
                                   } ${isChildDragged() ? 'opacity-40' : ''}`}
                                   title="Klik untuk buka · Tahan & geser untuk keluarkan atau pindahkan menu"
                                   onPointerDown={(e) => startPointerWatch(childId, e)}
@@ -730,7 +730,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
           <div class="sidebar-reset-wrap">
             <button
               type="button"
-              class="sidebar-reset-btn w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-[var(--radius-compact)] border border-[var(--border-subtle)] bg-transparent text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              class="sidebar-reset-btn w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-[var(--radius-compact)] border border-[var(--border-subtle)] bg-transparent text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
               aria-label="Reset urutan menu"
               title="Reset urutan menu"
               onClick={handleResetLayout}

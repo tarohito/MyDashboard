@@ -422,8 +422,8 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
                               selected()
                                 ? 'bg-[var(--brand-primary)] text-white font-semibold shadow-xs'
                                 : cell.inCurrentMonth
-                                  ? 'text-[var(--text-primary)] hover:bg-[var(--sidebar-bg)] dark:hover:bg-[var(--sidebar-hover)]'
-                                  : 'text-[var(--text-muted)]/55 hover:bg-[var(--sidebar-bg)]/60 dark:hover:bg-[var(--sidebar-hover)]/60'
+                                  ? 'text-[var(--text-primary)] hover:bg-[var(--menu-item-hover)]'
+                                  : 'text-[var(--text-muted)]/55 hover:bg-[var(--menu-item-hover)]/60'
                             }`}
                             onClick={() => selectCell(cell)}
                           >

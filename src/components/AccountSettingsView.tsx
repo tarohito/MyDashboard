@@ -455,7 +455,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
     <div class="flex flex-col md:flex-row flex-1 min-h-0 overflow-hidden bg-[var(--canvas-bg)]">
       {/* Secondary "Profil" Sidebar */}
       <aside
-        class="w-full md:w-[228px] shrink-0 bg-[var(--sidebar-bg)] border-b md:border-b-0 md:border-r border-[#eaecf0] dark:border-[var(--border-subtle)] px-2.5 py-3.5 md:overflow-y-auto select-none"
+        class="w-full md:w-[228px] shrink-0 bg-[var(--sidebar-bg)] border-b md:border-b-0 md:border-r border-[var(--border-subtle)] px-2.5 py-3.5 md:overflow-y-auto select-none"
         aria-label="Menu Profil"
       >
         <div class="px-3 pb-2.5 text-[13px] font-semibold text-[var(--text-primary)]">
@@ -471,7 +471,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
                   class={`group shrink-0 md:w-full flex items-center gap-[11px] px-3 py-[9px] rounded-[var(--radius-control)] border-0 text-left text-[13.5px] cursor-pointer transition-all duration-150 ${
                     isActive()
                       ? 'bg-[var(--nav-active-bg)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-active-nav)]'
-                      : 'bg-transparent text-[#363945] dark:text-zinc-300 font-medium hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
+                      : 'bg-transparent text-[var(--menu-item-text)] font-medium hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)]'
                   }`}
                   onClick={() => props.onSelectTab(item.id)}
                 >
@@ -479,7 +479,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
                     class={`inline-flex items-center justify-center w-[22px] h-[22px] shrink-0 ${
                       isActive()
                         ? 'text-[var(--text-primary)]'
-                        : 'text-[#4b4f5e] dark:text-zinc-400 group-hover:text-[var(--text-primary)]'
+                        : 'text-[var(--menu-item-icon)] group-hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {item.icon()}

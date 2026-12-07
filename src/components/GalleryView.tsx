@@ -297,7 +297,7 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
               <div class="space-y-2">
                 <For each={paginatedAssets()}>
                   {(asset) => (
-                    <div class="flex items-center gap-3.5 p-2.5 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] hover:bg-[var(--sidebar-hover)] transition-colors">
+                    <div class="flex items-center gap-3.5 p-2.5 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] hover:bg-[var(--menu-item-hover)] transition-colors">
                       <button
                         type="button"
                         class="flex items-center gap-3.5 flex-1 min-w-0 text-left cursor-pointer"

@@ -294,7 +294,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
         <div class="flex items-center gap-2 min-w-0">
           <button
             type="button"
-            class="w-9 h-9 aspect-square shrink-0 rounded-[var(--radius-control)] text-[var(--text-secondary)] inline-flex items-center justify-center cursor-pointer transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] active:translate-y-[1px]"
+            class="w-9 h-9 aspect-square shrink-0 rounded-[var(--radius-control)] text-[var(--text-secondary)] inline-flex items-center justify-center cursor-pointer transition-colors hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)] active:translate-y-[1px]"
             aria-label="Kembali ke daftar pesanan"
             data-tooltip="Kembali ke daftar pesanan"
             onClick={handleRequestExit}

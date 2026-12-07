@@ -11,7 +11,7 @@ export const InfoTooltip: Component<InfoTooltipProps> = (props) => (
     data-tooltip={props.text}
     data-tooltip-rich="true"
     aria-label={props.label ?? 'Informasi'}
-    class="w-5 h-5 rounded-full text-[var(--text-muted)] inline-flex items-center justify-center transition-colors hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]/40"
+    class="w-5 h-5 rounded-full text-[var(--text-muted)] inline-flex items-center justify-center transition-colors hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]/40"
     onClick={(e) => e.preventDefault()}
   >
     <svg

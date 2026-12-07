@@ -8,10 +8,6 @@ export function setCmsCsrfToken(token: string) {
   activeCsrfToken = token || '';
 }
 
-export function getCmsCsrfToken(): string {
-  return activeCsrfToken;
-}
-
 function cmsRequest<T>(url: string, options: ApiFetchOptions = {}): Promise<T> {
   const { headers, ...rest } = options;
   return apiFetchJson<T>(url, {

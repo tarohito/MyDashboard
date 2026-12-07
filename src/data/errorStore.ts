@@ -117,14 +117,6 @@ export function notifyWarning(message: string, options: NotifyOptions = {}): str
   });
 }
 
-export function notifyInfo(message: string, options: NotifyOptions = {}): string | null {
-  return pushNotification('info', message, {
-    title: options.title,
-    persistent: options.persistent ?? false,
-    durationMs: options.durationMs,
-  });
-}
-
 export function notifySuccess(message: string, options: NotifyOptions = {}): string | null {
   return pushNotification('success', message, {
     title: options.title,
@@ -135,10 +127,6 @@ export function notifySuccess(message: string, options: NotifyOptions = {}): str
 
 export function dismissNotification(id: string) {
   setNotifications((prev) => prev.filter((item) => item.id !== id));
-}
-
-export function clearNotifications() {
-  setNotifications([]);
 }
 
 export function setNetworkOffline(offline: boolean) {

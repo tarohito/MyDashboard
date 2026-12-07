@@ -103,7 +103,7 @@ export const AppErrorBoundary: ParentComponent<AppErrorBoundaryProps> = (props) 
                 </button>
                 <button
                   type="button"
-                  class="px-3.5 py-2 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer"
+                  class="px-3.5 py-2 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--menu-item-hover)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
                   onClick={() => window.location.reload()}
                 >
                   Muat ulang halaman

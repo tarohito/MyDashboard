@@ -150,17 +150,6 @@ export function findItemLocation(
   return null;
 }
 
-export function itemHasChildren(
-  layout: readonly SidebarNode[],
-  id: SidebarItemId,
-  allowedSet?: ReadonlySet<SidebarItemId>,
-): boolean {
-  const node = layout.find((n) => n.id === id);
-  if (!node) return false;
-  if (!allowedSet) return node.children.length > 0;
-  return node.children.some((c) => allowedSet.has(c));
-}
-
 export function canNestItem(
   layout: readonly SidebarNode[],
   draggedId: SidebarItemId,

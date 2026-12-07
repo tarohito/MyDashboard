@@ -1133,7 +1133,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     class={`inline-flex items-center justify-center w-[30px] h-[30px] aspect-square shrink-0 rounded-[calc(var(--radius-control)-2px)] transition-colors cursor-pointer ${
                       siteViewport() === 'desktop'
                         ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--menu-item-hover)]'
                     }`}
                     aria-label="Tampilan desktop"
                     aria-pressed={siteViewport() === 'desktop'}
@@ -1147,7 +1147,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     class={`inline-flex items-center justify-center w-[30px] h-[30px] aspect-square shrink-0 rounded-[calc(var(--radius-control)-2px)] transition-colors cursor-pointer ${
                       siteViewport() === 'tablet'
                         ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--menu-item-hover)]'
                     }`}
                     aria-label="Tampilan tablet"
                     aria-pressed={siteViewport() === 'tablet'}
@@ -1161,7 +1161,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     class={`inline-flex items-center justify-center w-[30px] h-[30px] aspect-square shrink-0 rounded-[calc(var(--radius-control)-2px)] transition-colors cursor-pointer ${
                       siteViewport() === 'mobile'
                         ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--menu-item-hover)]'
                     }`}
                     aria-label="Tampilan ponsel"
                     aria-pressed={siteViewport() === 'mobile'}
@@ -1656,7 +1656,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                       });
                     };
                     return (
-                      <article class="flex flex-col gap-3 p-5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-white)]">
+                      <article class="flex flex-col gap-3 p-5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]">
                         <div class="flex items-center justify-between gap-2">
                           <div class="inline-flex items-center gap-2">
                             <span
@@ -1718,7 +1718,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 </For>
               </div>
 
-              <div class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-white)] px-5 pb-4 pt-1">
+              <div class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-5 pb-4 pt-1">
                 <Pagination
                   page={tagsPage()}
                   pageSize={tagsPageSize()}

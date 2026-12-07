@@ -392,7 +392,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
                     {/* Info Klien, Invoice, PO & Proyek */}
                     <div class="min-w-0 flex-1 space-y-1.5">
                       <div class="flex flex-wrap items-center gap-2">
-                        <span class="font-mono text-[12px] font-semibold px-2 py-0.5 rounded-[var(--radius-compact)] bg-[var(--surface-white)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
+                        <span class="font-mono text-[12px] font-semibold px-2 py-0.5 rounded-[var(--radius-compact)] bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
                           {order.invoiceNumber}
                         </span>
                         <Show when={order.poNumber}>
@@ -586,7 +586,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
                   </div>
 
                   {/* Lembar Invoice Siap Cetak */}
-                  <div class="rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-white)] p-6 space-y-6 invoice-paper">
+                  <div class="rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-6 space-y-6 invoice-paper">
                     <div class="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-[var(--border-subtle)]">
                       <div>
                         <div class="text-[18px] font-bold tracking-tight text-[var(--text-primary)]">

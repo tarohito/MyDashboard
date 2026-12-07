@@ -427,7 +427,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
         <div class="flex items-center gap-2 min-w-0">
           <button
             type="button"
-            class="w-9 h-9 aspect-square shrink-0 rounded-[var(--radius-control)] text-[var(--text-secondary)] inline-flex items-center justify-center cursor-pointer transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] active:translate-y-[1px]"
+            class="w-9 h-9 aspect-square shrink-0 rounded-[var(--radius-control)] text-[var(--text-secondary)] inline-flex items-center justify-center cursor-pointer transition-colors hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)] active:translate-y-[1px]"
             aria-label="Kembali ke daftar postingan"
             data-tooltip="Kembali ke daftar postingan"
             onClick={handleRequestExit}
@@ -675,7 +675,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                       <div class="absolute top-3 right-3 flex items-center gap-2">
                         <button
                           type="button"
-                          class="h-8 px-3 rounded-[var(--radius-compact)] bg-[var(--surface-elevated)]/95 border border-[var(--border-strong)] text-xs font-semibold text-[var(--text-primary)] shadow-sm hover:bg-[var(--sidebar-hover)] cursor-pointer"
+                          class="h-8 px-3 rounded-[var(--radius-compact)] bg-[var(--surface-elevated)]/95 border border-[var(--border-strong)] text-xs font-semibold text-[var(--text-primary)] shadow-sm hover:bg-[var(--menu-item-hover)] cursor-pointer"
                           onClick={() => setImagePickerOpen(true)}
                         >
                           Ganti
@@ -880,7 +880,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                         <li>
                           <button
                             type="button"
-                            class="w-full text-left py-1 rounded-[var(--radius-compact)] truncate hover:text-[var(--text-primary)] hover:bg-[var(--sidebar-hover)] transition-colors px-1.5"
+                            class="w-full text-left py-1 rounded-[var(--radius-compact)] truncate hover:text-[var(--text-primary)] hover:bg-[var(--menu-item-hover)] transition-colors px-1.5"
                             style={{ 'padding-left': `${(heading.level - 1) * 10 + 6}px` }}
                             onClick={() => tiptapControls?.focusHeading(heading.pos)}
                           >
@@ -931,7 +931,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
             <div class="p-4">
               <button
                 type="button"
-                class="w-full flex items-center gap-2.5 px-3 py-2 rounded-[var(--radius-control)] text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)] transition-colors"
+                class="w-full flex items-center gap-2.5 px-3 py-2 rounded-[var(--radius-control)] text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)] transition-colors"
                 onClick={() => setShowAdvancedSidebar((v) => !v)}
               >
                 <EditIcon size={15} />

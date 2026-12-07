@@ -567,7 +567,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
     `h-8 min-w-8 px-2 rounded-[var(--radius-compact)] text-[13px] font-medium inline-flex items-center justify-center transition-colors ${
       active
         ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300 font-semibold'
-        : 'text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-primary)]'
+        : 'text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)]'
     }`;
 
   const handleApplyLink = (e: Event) => {
@@ -907,8 +907,8 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
                   role="menuitem"
                   class={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[var(--radius-compact)] text-left transition-colors ${
                     slashActiveIndex() === idx()
-                      ? 'bg-[var(--sidebar-hover)]'
-                      : 'hover:bg-[var(--sidebar-hover)]'
+                      ? 'bg-[var(--menu-item-hover)]'
+                      : 'hover:bg-[var(--menu-item-hover)]'
                   }`}
                   onMouseEnter={() => setSlashActiveIndex(idx())}
                   onMouseDown={(e) => {
@@ -965,7 +965,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
                   class={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[var(--radius-compact)] text-left transition-colors cursor-pointer ${
                     selected()
                       ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300'
-                      : 'text-[var(--text-primary)] hover:bg-[var(--sidebar-hover)]'
+                      : 'text-[var(--text-primary)] hover:bg-[var(--menu-item-hover)]'
                   }`}
                   onClick={() => {
                     if (opt.key === 'p') {
@@ -1109,7 +1109,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
               <button
                 type="button"
                 role="menuitem"
-                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--sidebar-hover)] transition-colors cursor-pointer"
+                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--menu-item-hover)] transition-colors cursor-pointer"
                 onClick={() => {
                   editor()?.chain().focus().addRowBefore().run();
                   setTableMenuOpen(false);
@@ -1125,7 +1125,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
               <button
                 type="button"
                 role="menuitem"
-                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--sidebar-hover)] transition-colors cursor-pointer"
+                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--menu-item-hover)] transition-colors cursor-pointer"
                 onClick={() => {
                   editor()?.chain().focus().addRowAfter().run();
                   setTableMenuOpen(false);
@@ -1141,7 +1141,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
               <button
                 type="button"
                 role="menuitem"
-                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--sidebar-hover)] transition-colors cursor-pointer"
+                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--menu-item-hover)] transition-colors cursor-pointer"
                 onClick={() => {
                   editor()?.chain().focus().addColumnBefore().run();
                   setTableMenuOpen(false);
@@ -1157,7 +1157,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
               <button
                 type="button"
                 role="menuitem"
-                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--sidebar-hover)] transition-colors cursor-pointer"
+                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--menu-item-hover)] transition-colors cursor-pointer"
                 onClick={() => {
                   editor()?.chain().focus().addColumnAfter().run();
                   setTableMenuOpen(false);
@@ -1175,7 +1175,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
               <button
                 type="button"
                 role="menuitem"
-                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--sidebar-hover)] transition-colors cursor-pointer"
+                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--menu-item-hover)] transition-colors cursor-pointer"
                 onClick={() => {
                   editor()?.chain().focus().mergeOrSplit().run();
                   setTableMenuOpen(false);
@@ -1192,7 +1192,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
               <button
                 type="button"
                 role="menuitem"
-                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--sidebar-hover)] transition-colors cursor-pointer"
+                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--menu-item-hover)] transition-colors cursor-pointer"
                 onClick={() => {
                   editor()?.chain().focus().toggleHeaderRow().run();
                   setTableMenuOpen(false);
@@ -1211,7 +1211,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
               <button
                 type="button"
                 role="menuitem"
-                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] transition-colors cursor-pointer"
+                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] transition-colors cursor-pointer"
                 onClick={() => {
                   editor()?.chain().focus().deleteRow().run();
                   setTableMenuOpen(false);
@@ -1226,7 +1226,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
               <button
                 type="button"
                 role="menuitem"
-                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] transition-colors cursor-pointer"
+                class="w-full flex items-center gap-2.5 text-left px-2.5 py-1.5 rounded-[var(--radius-compact)] text-[12.5px] text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] transition-colors cursor-pointer"
                 onClick={() => {
                   editor()?.chain().focus().deleteColumn().run();
                   setTableMenuOpen(false);

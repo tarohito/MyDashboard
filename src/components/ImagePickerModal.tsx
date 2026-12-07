@@ -425,7 +425,7 @@ export const ImagePickerModal: Component<ImagePickerModalProps> = (props) => {
                                 class={`w-full flex items-center gap-3 p-2 rounded-[var(--radius-panel)] text-left transition-all cursor-pointer ${
                                   isSelected()
                                     ? 'bg-[var(--brand-soft)] ring-1.5 ring-[var(--brand-primary)]'
-                                    : 'bg-[var(--surface-subtle)] hover:bg-[var(--sidebar-hover)]'
+                                    : 'bg-[var(--surface-subtle)] hover:bg-[var(--menu-item-hover)]'
                                 }`}
                                 onClick={() => setSelectedId(item.id)}
                                 onDblClick={() => {

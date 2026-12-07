@@ -47,21 +47,6 @@ export function getOptimizedImageUrl(url: string, width = 480): string {
   return url;
 }
 
-export function inferMediaType(filename: string, mime?: string): MediaFileType {
-  const lower = `${filename} ${mime ?? ''}`.toLowerCase();
-  if (lower.includes('png')) return 'PNG';
-  if (lower.includes('webp')) return 'WEBP';
-  if (lower.includes('svg')) return 'SVG';
-  return 'JPEG';
-}
-
-export function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 export async function syncMediaLibrary(): Promise<void> {
   setMediaLoading(true);
   setMediaError(null);

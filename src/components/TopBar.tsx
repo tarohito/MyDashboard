@@ -279,14 +279,14 @@ export const TopBar: Component<TopBarProps> = (props) => {
             </button>
 
             <div class="flex items-center justify-between gap-2.5 pl-3 pr-1.5 py-1.5 mt-0.5">
-              <div class="inline-flex items-center gap-[11px] text-[13.5px] font-medium text-[#363945] dark:text-zinc-300">
+              <div class="inline-flex items-center gap-[11px] text-[13.5px] font-medium text-[var(--menu-item-text)]">
                 <span class="dropdown-item-icon">
                   <ThemeContrastIcon size={18} />
                 </span>
                 <span>Tema</span>
               </div>
               <div
-                class="inline-flex items-center gap-0.5 p-[3px] rounded-full bg-[#f1f2f6] dark:bg-[#121214] border border-gray-900/5 dark:border-[var(--border-subtle)]"
+                class="inline-flex items-center gap-0.5 p-[3px] rounded-full bg-[var(--surface-subtle)] border border-[var(--border-subtle)]"
                 role="radiogroup"
                 aria-label="Pilih tema tampilan"
               >
@@ -298,8 +298,8 @@ export const TopBar: Component<TopBarProps> = (props) => {
                   data-tooltip="Terang"
                   class={`w-7 h-[26px] p-0 border-0 rounded-full inline-flex items-center justify-center transition-all duration-150 ${
                     props.theme === 'light'
-                      ? 'bg-[var(--nav-active-bg)] text-[var(--text-primary)] dark:text-zinc-50 shadow-xs'
-                      : 'bg-transparent text-gray-500 dark:text-zinc-400 hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--nav-active-bg)] text-[var(--text-primary)] shadow-xs'
+                      : 'bg-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                   onClick={() => props.onChangeTheme('light')}
                 >
@@ -313,8 +313,8 @@ export const TopBar: Component<TopBarProps> = (props) => {
                   data-tooltip="Gelap"
                   class={`w-7 h-[26px] p-0 border-0 rounded-full inline-flex items-center justify-center transition-all duration-150 ${
                     props.theme === 'dark'
-                      ? 'bg-[var(--nav-active-bg)] text-[var(--text-primary)] dark:text-zinc-50 shadow-xs'
-                      : 'bg-transparent text-gray-500 dark:text-zinc-400 hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--nav-active-bg)] text-[var(--text-primary)] shadow-xs'
+                      : 'bg-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                   onClick={() => props.onChangeTheme('dark')}
                 >
@@ -328,8 +328,8 @@ export const TopBar: Component<TopBarProps> = (props) => {
                   data-tooltip="Sistem"
                   class={`w-7 h-[26px] p-0 border-0 rounded-full inline-flex items-center justify-center transition-all duration-150 ${
                     props.theme === 'system'
-                      ? 'bg-[var(--nav-active-bg)] text-[var(--text-primary)] dark:text-zinc-50 shadow-xs'
-                      : 'bg-transparent text-gray-500 dark:text-zinc-400 hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--nav-active-bg)] text-[var(--text-primary)] shadow-xs'
+                      : 'bg-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                   onClick={() => props.onChangeTheme('system')}
                 >

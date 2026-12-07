@@ -143,7 +143,7 @@ const ToastItem: Component<ToastItemProps> = (props) => {
 
       <button
         type="button"
-        class="toast-dismiss-btn shrink-0 min-w-[28px] min-h-[28px] rounded-[var(--radius-compact)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer"
+        class="toast-dismiss-btn shrink-0 min-w-[28px] min-h-[28px] rounded-[var(--radius-compact)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--menu-item-hover)] transition-colors cursor-pointer"
         aria-label={`Tutup notifikasi: ${props.item.title ?? props.item.message}`}
         onClick={() => props.onDismiss(props.item.id, true)}
       >

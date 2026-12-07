@@ -104,7 +104,7 @@ const filterChipClass = (active: boolean) =>
   `h-9 px-3.5 rounded-[var(--radius-control)] text-[13px] font-medium border cursor-pointer transition-colors ${
     active
       ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300 border-[var(--brand-primary)]/35 font-semibold'
-      : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-input)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+      : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-input)] hover:bg-[var(--menu-item-hover)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
   }`;
 
 export const UsersView: Component<UsersViewProps> = (props) => {
@@ -474,7 +474,7 @@ export const UsersView: Component<UsersViewProps> = (props) => {
                     const isSelf = () => user.id === props.currentUser.id;
                     const editable = () => canModifyTarget(user);
                     return (
-                      <tr class="hover:bg-[var(--sidebar-bg)]/50 transition-colors">
+                      <tr class="hover:bg-[var(--surface-hover)] transition-colors">
                         <td class="px-4 py-3">
                           <div class="flex items-center gap-2">
                             <strong class="font-semibold text-[var(--text-primary)]">

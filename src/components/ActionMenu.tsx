@@ -160,7 +160,7 @@ export const ActionMenu: Component<ActionMenuProps> = (props) => {
                     class={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[var(--radius-compact)] text-[13px] font-medium text-left cursor-pointer transition-colors ${
                       item.danger
                         ? 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15'
-                        : 'text-[var(--text-primary)] hover:bg-[var(--sidebar-hover)]'
+                        : 'text-[var(--text-primary)] hover:bg-[var(--menu-item-hover)]'
                     }`}
                     onClick={(e) => {
                       e.stopPropagation();

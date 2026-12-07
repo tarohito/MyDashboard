@@ -101,7 +101,7 @@ export const Pagination: Component<PaginationProps> = (props) => {
           <div class="flex items-center gap-1 flex-wrap">
             <button
               type="button"
-              class="h-8 px-2.5 rounded-[var(--radius-compact)] border border-[var(--border-subtle)] bg-[var(--surface-white)] text-[12.5px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+              class="h-8 px-2.5 rounded-[var(--radius-compact)] border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[12.5px] font-medium text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
               disabled={safePage() <= 1}
               onClick={() => props.onPageChange(safePage() - 1)}
             >
@@ -117,7 +117,7 @@ export const Pagination: Component<PaginationProps> = (props) => {
                     class={`min-w-[32px] h-8 px-2 rounded-[var(--radius-compact)] text-[12.5px] tabular-nums transition-colors cursor-pointer ${
                       safePage() === token
                         ? 'bg-[var(--brand-primary)] text-white font-semibold'
-                        : 'border border-transparent text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] font-medium'
+                        : 'border border-transparent text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)] font-medium'
                     }`}
                     onClick={() => props.onPageChange(token)}
                   >
@@ -133,7 +133,7 @@ export const Pagination: Component<PaginationProps> = (props) => {
 
             <button
               type="button"
-              class="h-8 px-2.5 rounded-[var(--radius-compact)] border border-[var(--border-subtle)] bg-[var(--surface-white)] text-[12.5px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+              class="h-8 px-2.5 rounded-[var(--radius-compact)] border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[12.5px] font-medium text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
               disabled={safePage() >= totalPages()}
               onClick={() => props.onPageChange(safePage() + 1)}
             >
