@@ -8,6 +8,7 @@ import {
   createSignal,
   onCleanup,
   type Component,
+  type JSX,
 } from 'solid-js';
 import {
   formatCount,
@@ -182,8 +183,11 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
 
   // Delete / Move-to-Trash Confirmation Modal state
   const [pendingDelete, setPendingDelete] = createSignal<{
-    entityLabel: string;
-    itemName: string;
+    entityLabel?: string;
+    itemName?: string;
+    title?: string;
+    description?: () => JSX.Element | string;
+    confirmLabel?: string;
     mode?: ConfirmModalMode;
     warningText?: string;
     onConfirm: () => void;
@@ -1375,9 +1379,18 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                                 dividerBefore: true,
                                 onClick: () =>
                                   setPendingDelete({
-                                    entityLabel: 'Postingan',
-                                    itemName: post.title,
                                     mode: 'trash',
+                                    title: 'Pindahkan postingan ke sampah?',
+                                    description: () => (
+                                      <>
+                                        Postingan{' '}
+                                        <strong class="font-semibold text-[var(--text-primary)] break-words">
+                                          {post.title}
+                                        </strong>{' '}
+                                        akan dipindahkan ke Tempat Sampah dan masih dapat dipulihkan.
+                                      </>
+                                    ),
+                                    confirmLabel: 'Pindahkan',
                                     onConfirm: () => props.store.deletePost(post.id),
                                   }),
                               },
@@ -1459,8 +1472,18 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                               dividerBefore: true,
                               onClick: () =>
                                 setPendingDelete({
-                                  entityLabel: 'Halaman',
-                                  itemName: page.title,
+                                  mode: 'delete',
+                                  title: 'Hapus halaman?',
+                                  description: () => (
+                                    <>
+                                      Halaman{' '}
+                                      <strong class="font-semibold text-[var(--text-primary)] break-words">
+                                        {page.title}
+                                      </strong>{' '}
+                                      akan dihapus permanen dan tidak dapat dikembalikan.
+                                    </>
+                                  ),
+                                  confirmLabel: 'Hapus',
                                   onConfirm: () => props.store.deletePage(page.id),
                                 }),
                             },
@@ -1536,12 +1559,22 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                       const remaining = props.store.tags().filter((t) => t.id !== tag.id);
                       const fallbackName = remaining[0]?.name || 'Umum';
                       setPendingDelete({
-                        entityLabel: 'Kategori',
-                        itemName: tag.name,
+                        mode: 'delete',
+                        title: 'Hapus kategori?',
+                        description: () => (
+                          <>
+                            Kategori{' '}
+                            <strong class="font-semibold text-[var(--text-primary)] break-words">
+                              {tag.name}
+                            </strong>{' '}
+                            akan dihapus permanen.
+                          </>
+                        ),
                         warningText:
                           affected > 0
-                            ? `Kategori ini sedang digunakan oleh ${affected} postingan. Postingan tersebut akan dipindahkan otomatis ke kategori "${fallbackName}".`
+                            ? `Digunakan oleh ${affected} postingan dan akan dipindahkan otomatis ke "${fallbackName}".`
                             : undefined,
+                        confirmLabel: 'Hapus',
                         onConfirm: () => props.store.deleteTag(tag.id),
                       });
                     };
@@ -2000,8 +2033,11 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
       <ConfirmModal
         open={Boolean(pendingDelete())}
         mode={pendingDelete()?.mode ?? 'delete'}
-        entityLabel={pendingDelete()?.entityLabel ?? 'Data'}
-        itemName={pendingDelete()?.itemName ?? ''}
+        title={pendingDelete()?.title}
+        description={pendingDelete()?.description?.()}
+        entityLabel={pendingDelete()?.entityLabel}
+        itemName={pendingDelete()?.itemName}
+        confirmLabel={pendingDelete()?.confirmLabel}
         warningText={pendingDelete()?.warningText}
         onCancel={() => setPendingDelete(null)}
         onConfirm={() => {

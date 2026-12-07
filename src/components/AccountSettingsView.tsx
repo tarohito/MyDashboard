@@ -1006,8 +1006,18 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
 
       <ConfirmModal
         open={Boolean(pendingDeleteSsh())}
-        entityLabel="SSH key"
-        itemName={pendingDeleteSsh()?.label ?? ''}
+        mode="delete"
+        title="Hapus SSH key?"
+        description={
+          <>
+            Kunci SSH{' '}
+            <strong class="font-semibold text-[var(--text-primary)] break-words">
+              {pendingDeleteSsh()?.label ?? ''}
+            </strong>{' '}
+            akan dihapus permanen dan tidak dapat digunakan lagi.
+          </>
+        }
+        confirmLabel="Hapus"
         onCancel={() => setPendingDeleteSsh(null)}
         onConfirm={() => {
           const item = pendingDeleteSsh();

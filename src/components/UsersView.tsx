@@ -705,8 +705,19 @@ export const UsersView: Component<UsersViewProps> = (props) => {
 
       <ConfirmModal
         open={Boolean(pendingDeleteUser())}
-        entityLabel="Pengguna"
-        itemName={pendingDeleteUser()?.name ?? ''}
+        mode="delete"
+        title="Hapus pengguna?"
+        description={
+          <>
+            Akun{' '}
+            <strong class="font-semibold text-[var(--text-primary)] break-words">
+              {pendingDeleteUser()?.name ?? ''}
+            </strong>{' '}
+            akan dihapus permanen beserta akses loginnya.
+          </>
+        }
+        confirmLabel="Hapus"
+        busyLabel="Menghapus..."
         busy={deletingUser()}
         onCancel={() => setPendingDeleteUser(null)}
         onConfirm={confirmDeleteUser}

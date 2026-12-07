@@ -321,9 +321,19 @@ export const TrashView: Component<TrashViewProps> = (props) => {
       {/* Permanent Delete Single Item Modal */}
       <ConfirmModal
         open={Boolean(pendingPermanent())}
-        entityLabel={pendingPermanent()?.kind === 'media' ? 'gambar secara permanen' : 'postingan secara permanen'}
-        itemName={pendingPermanent()?.title ?? ''}
-        confirmLabel="Hapus permanen"
+        mode="delete"
+        title="Hapus permanen?"
+        description={
+          <>
+            {pendingPermanent()?.kind === 'media' ? 'Gambar' : 'Postingan'}{' '}
+            <strong class="font-semibold text-[var(--text-primary)] break-words">
+              {pendingPermanent()?.title ?? ''}
+            </strong>{' '}
+            akan dihapus permanen dan tidak dapat dipulihkan.
+          </>
+        }
+        confirmLabel="Hapus Permanen"
+        busyLabel="Menghapus..."
         busy={Boolean(busyId())}
         onConfirm={handlePermanentDelete}
         onCancel={() => setPendingPermanent(null)}
@@ -332,9 +342,19 @@ export const TrashView: Component<TrashViewProps> = (props) => {
       {/* Empty Trash Confirmation Modal */}
       <ConfirmModal
         open={emptyConfirmOpen()}
-        entityLabel="semua isi tempat sampah"
-        itemName={`${allEntries().length} item`}
-        confirmLabel="Ya, Kosongkan"
+        mode="delete"
+        title="Kosongkan tempat sampah?"
+        description={
+          <>
+            Semua{' '}
+            <strong class="font-semibold text-[var(--text-primary)]">
+              {allEntries().length} item
+            </strong>{' '}
+            di Tempat Sampah akan dihapus permanen dan tidak dapat dipulihkan.
+          </>
+        }
+        confirmLabel="Kosongkan"
+        busyLabel="Mengosongkan..."
         busy={emptying()}
         onConfirm={handleEmptyTrash}
         onCancel={() => setEmptyConfirmOpen(false)}

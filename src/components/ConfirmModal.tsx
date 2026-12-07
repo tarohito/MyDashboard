@@ -1,4 +1,4 @@
-import { Show, createEffect, onCleanup, type Component } from 'solid-js';
+import { Show, createEffect, onCleanup, type Component, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { CloseIcon, TrashIcon } from './Icons';
 
@@ -6,11 +6,14 @@ export type ConfirmModalMode = 'delete' | 'trash';
 
 interface ConfirmModalProps {
   open: boolean;
-  entityLabel: string;
-  itemName: string;
   mode?: ConfirmModalMode;
+  title?: string;
+  description?: JSX.Element | string;
+  entityLabel?: string;
+  itemName?: string;
   warningText?: string;
   confirmLabel?: string;
+  busyLabel?: string;
   cancelLabel?: string;
   busy?: boolean;
   onConfirm: () => void | Promise<void>;
@@ -19,6 +22,18 @@ interface ConfirmModalProps {
 
 export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
   const isTrashMode = () => props.mode === 'trash';
+
+  const resolvedTitle = () => {
+    if (props.title) return props.title;
+    if (isTrashMode()) return 'Pindahkan ke sampah?';
+    return props.entityLabel ? `Hapus ${props.entityLabel}?` : 'Hapus data?';
+  };
+
+  const resolvedConfirmLabel = () =>
+    props.confirmLabel ?? (isTrashMode() ? 'Pindahkan' : 'Hapus');
+
+  const resolvedBusyLabel = () =>
+    props.busyLabel ?? (isTrashMode() ? 'Memindahkan...' : 'Menghapus...');
 
   createEffect(() => {
     if (!props.open) return;
@@ -59,9 +74,7 @@ export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
                   <TrashIcon size={17} />
                 </span>
                 <h2 id="confirm-modal-title" class="modal-title truncate">
-                  {isTrashMode()
-                    ? 'Pindahkan ke sampah?'
-                    : `Hapus ${props.entityLabel}?`}
+                  {resolvedTitle()}
                 </h2>
               </div>
 
@@ -78,21 +91,27 @@ export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
 
             <p class="text-[13.5px] leading-relaxed text-[var(--text-secondary)] mb-3">
               <Show
-                when={isTrashMode()}
+                when={props.description !== undefined}
                 fallback={
-                  <>
-                    Apakah Anda yakin ingin menghapus{' '}
-                    <mark class="px-1.5 py-0.5 rounded-[var(--radius-badge)] bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 font-semibold break-words">
-                      {props.itemName}
-                    </mark>
-                    ? Data yang dihapus tidak dapat dikembalikan.
-                  </>
+                  <Show
+                    when={isTrashMode()}
+                    fallback={
+                      <>
+                        <strong class="font-semibold text-[var(--text-primary)] break-words">
+                          {props.itemName ?? 'Data ini'}
+                        </strong>{' '}
+                        akan dihapus permanen dan tidak dapat dikembalikan.
+                      </>
+                    }
+                  >
+                    <strong class="font-semibold text-[var(--text-primary)] break-words">
+                      {props.itemName ?? 'Item ini'}
+                    </strong>{' '}
+                    akan dipindahkan ke Tempat Sampah dan masih dapat dipulihkan.
+                  </Show>
                 }
               >
-                <strong class="font-semibold text-[var(--text-primary)] break-words">
-                  {props.itemName}
-                </strong>{' '}
-                akan dipindahkan ke Tempat Sampah dan masih dapat dipulihkan.
+                {props.description}
               </Show>
             </p>
 
@@ -123,11 +142,7 @@ export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
                 disabled={props.busy}
                 onClick={() => void props.onConfirm()}
               >
-                {props.busy
-                  ? isTrashMode()
-                    ? 'Memindahkan...'
-                    : 'Menghapus...'
-                  : (props.confirmLabel ?? (isTrashMode() ? 'Pindahkan' : 'Ya, Hapus'))}
+                {props.busy ? resolvedBusyLabel() : resolvedConfirmLabel()}
               </button>
             </div>
           </div>
