@@ -50,7 +50,7 @@ export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
               <span
                 class={`w-9 h-9 rounded-[var(--radius-control)] inline-flex items-center justify-center shrink-0 ${
                   isTrashMode()
-                    ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                    ? 'bg-[var(--surface-subtle)] text-[var(--text-secondary)]'
                     : 'bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400'
                 }`}
               >
@@ -58,7 +58,7 @@ export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
               </span>
               <h2 id="confirm-modal-title" class="modal-title truncate">
                 {isTrashMode()
-                  ? `Pindahkan ${props.entityLabel} ke Sampah?`
+                  ? 'Pindahkan ke sampah?'
                   : `Hapus ${props.entityLabel}?`}
               </h2>
             </div>
@@ -87,11 +87,10 @@ export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
                 </>
               }
             >
-              Apakah Anda yakin ingin memindahkan{' '}
-              <mark class="px-1.5 py-0.5 rounded-[var(--radius-badge)] bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold break-words">
+              <strong class="font-semibold text-[var(--text-primary)] break-words">
                 {props.itemName}
-              </mark>{' '}
-              ke Tempat Sampah? Anda masih dapat memulihkannya nanti melalui menu Tempat Sampah.
+              </strong>{' '}
+              akan dipindahkan ke Tempat Sampah dan masih dapat dipulihkan.
             </Show>
           </p>
 
@@ -118,7 +117,7 @@ export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
             </button>
             <button
               type="button"
-              class="btn-danger"
+              class={isTrashMode() ? 'btn-primary' : 'btn-danger'}
               disabled={props.busy}
               onClick={() => void props.onConfirm()}
             >
@@ -126,7 +125,7 @@ export const ConfirmModal: Component<ConfirmModalProps> = (props) => {
                 ? isTrashMode()
                   ? 'Memindahkan...'
                   : 'Menghapus...'
-                : (props.confirmLabel ?? (isTrashMode() ? 'Pindahkan ke Sampah' : 'Ya, Hapus'))}
+                : (props.confirmLabel ?? (isTrashMode() ? 'Pindahkan' : 'Ya, Hapus'))}
             </button>
           </div>
         </div>

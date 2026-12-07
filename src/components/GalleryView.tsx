@@ -488,7 +488,6 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
         mode="trash"
         entityLabel="Gambar"
         itemName={pendingDelete()?.name ?? ''}
-        confirmLabel="Pindahkan ke Sampah"
         busy={deleting()}
         onConfirm={handleConfirmDelete}
         onCancel={() => setPendingDelete(null)}
