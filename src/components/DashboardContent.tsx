@@ -863,10 +863,10 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)]">
               <button
                 type="button"
-                class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)]"
+                class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)]"
                 onClick={() => props.onSelectPostsSub('drafts')}
               >
-                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] dark:text-[var(--text-primary)] inline-flex items-center justify-center shrink-0">
                   <EditIcon size={20} />
                 </span>
                 <div class="flex flex-col gap-1 min-w-0">
@@ -880,10 +880,10 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
 
               <button
                 type="button"
-                class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)] sm:border-l lg:border-l-0 border-[var(--border-subtle)]"
+                class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)] sm:border-l lg:border-l-0 border-[var(--border-subtle)]"
                 onClick={() => props.onSelectPostsSub('published')}
               >
-                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] dark:text-[var(--text-primary)] inline-flex items-center justify-center shrink-0">
                   <PostsIcon size={20} />
                 </span>
                 <div class="flex flex-col gap-1 min-w-0">
@@ -899,10 +899,10 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
 
               <button
                 type="button"
-                class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)]"
+                class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)]"
                 onClick={() => props.onSelectPostsSub('all')}
               >
-                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] dark:text-[var(--text-primary)] inline-flex items-center justify-center shrink-0">
                   <EyeIcon size={20} />
                 </span>
                 <div class="flex flex-col gap-1 min-w-0">
@@ -916,14 +916,14 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
 
               <button
                 type="button"
-                class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)] sm:border-l lg:border-l-0 border-[var(--border-subtle)]"
+                class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)] sm:border-l lg:border-l-0 border-[var(--border-subtle)]"
                 onClick={() =>
                   props.onSelectNav(
                     canManageTags(props.currentUser.role) ? 'tags' : 'posts',
                   )
                 }
               >
-                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] dark:text-[var(--text-primary)] inline-flex items-center justify-center shrink-0">
                   <TagsIcon size={20} />
                 </span>
                 <div class="flex flex-col gap-1 min-w-0">
@@ -939,14 +939,14 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
 
               <button
                 type="button"
-                class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)] sm:col-span-2 lg:col-span-1"
+                class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)] sm:col-span-2 lg:col-span-1"
                 onClick={() =>
                   props.onSelectNav(
                     canManageOrders(props.currentUser.role) ? 'orders' : 'posts',
                   )
                 }
               >
-                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+                <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] dark:text-[var(--text-primary)] inline-flex items-center justify-center shrink-0">
                   <OrdersIcon size={20} />
                 </span>
                 <div class="flex flex-col gap-1 min-w-0">

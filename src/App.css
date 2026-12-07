@@ -2933,13 +2933,13 @@ td .select-dropdown-wrap {
 }
 
 :root[data-theme='dark'] .notif-card-cta {
-  background-color: var(--surface-subtle);
+  background-color: #222225;
   border-color: var(--border-input);
   color: var(--text-primary);
 }
 
 :root[data-theme='dark'] .notif-card-cta:hover {
-  background-color: var(--sidebar-hover);
+  background-color: var(--nav-active-bg);
   border-color: var(--border-strong);
 }
 
@@ -2970,7 +2970,7 @@ td .select-dropdown-wrap {
 }
 
 :root[data-theme='dark'] .subview-back-btn {
-  background-color: var(--surface-subtle);
+  background-color: #222225;
   border-color: var(--border-input);
   color: var(--text-primary);
 }

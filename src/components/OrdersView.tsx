@@ -231,13 +231,13 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
       <div class="grid grid-cols-1 sm:grid-cols-3 overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
         <button
           type="button"
-          class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)] cursor-pointer"
+          class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)] cursor-pointer"
           onClick={() => {
             setStatusTab('ALL');
             setPaymentFilter('Paid');
           }}
         >
-          <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+          <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] dark:text-[var(--text-primary)] inline-flex items-center justify-center shrink-0">
             <CoinIcon size={20} class="w-5 h-5 shrink-0" />
           </span>
           <div class="flex flex-col gap-1 min-w-0">
@@ -253,13 +253,13 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
 
         <button
           type="button"
-          class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)] cursor-pointer"
+          class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)] cursor-pointer"
           onClick={() => {
             setStatusTab('ALL');
             setPaymentFilter('DP');
           }}
         >
-          <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+          <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] dark:text-[var(--text-primary)] inline-flex items-center justify-center shrink-0">
             <BillingCardIcon size={20} class="w-5 h-5 shrink-0" />
           </span>
           <div class="flex flex-col gap-1 min-w-0">
@@ -275,13 +275,13 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
 
         <button
           type="button"
-          class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)] cursor-pointer"
+          class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)] cursor-pointer"
           onClick={() => {
             setPaymentFilter('ALL');
             setStatusTab('InProgress');
           }}
         >
-          <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+          <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] dark:text-[var(--text-primary)] inline-flex items-center justify-center shrink-0">
             <OrdersIcon size={20} class="w-5 h-5 shrink-0" />
           </span>
           <div class="flex flex-col gap-1 min-w-0">

@@ -22,6 +22,7 @@
 
   /* Layer 3: Nested Items, Table Headers & Controls */
   --surface-subtle: #f8f9fc;
+  --surface-hover: #f8f9fc;
   --surface-input: #ffffff;
 
   /* Layer 4: Elevated Popovers, Dropdowns, Modals & Floating Bar */
@@ -74,7 +75,7 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  /* Layer 0: Outer Shell (Pitch Black like hPanel Dark Mode) */
+  /* Layer 0: Outer Shell (Pitch Black) */
   --shell-bg: #000000;
   --shell-border: rgba(255, 255, 255, 0.14);
   --pill-bg: #18181a;
@@ -83,27 +84,28 @@
   --canvas-bg: #101011;
   --sidebar-bg: #18181a;
   --sidebar-hover: #242427;
-  --nav-active-bg: #2c2c30;
+  --nav-active-bg: #303031;
 
-  /* Layer 2: Primary Cards */
+  /* Layer 2: Primary Cards (#18181a with crisp #303031 border) */
   --surface-card: #18181a;
   --surface-white: var(--surface-card);
 
-  /* Layer 3: Nested Items, Table Headers & Controls */
-  --surface-subtle: #222225;
-  --surface-input: #131315;
+  /* Layer 3: Recessed Nested Surfaces (#101011 wells inside #18181a cards) & Card Hover */
+  --surface-subtle: #101011;
+  --surface-hover: #202023;
+  --surface-input: #101011;
 
   /* Layer 4: Elevated Popovers, Dropdowns, Modals & Floating Bar */
-  --surface-elevated: #202023;
+  --surface-elevated: #1e1e21;
 
-  --border-subtle: #262629;
-  --border-strong: #35353a;
-  --border-input: #2f2f34;
-  --tree-line: #303035;
+  --border-subtle: #303031;
+  --border-strong: #404044;
+  --border-input: #303031;
+  --tree-line: #303031;
 
-  --text-primary: #f4f4f5;
+  --text-primary: #f8f9fa;
   --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
+  --text-muted: #7c7d82;
   --text-on-dark: #ffffff;
 
   --brand-primary: #7c5cff;
@@ -112,7 +114,7 @@
   --illustration-stroke: #3f3f46;
 
   --shadow-active-nav: 0 2px 6px rgba(0, 0, 0, 0.42);
-  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.28);
+  --shadow-card: none;
   --shadow-floating: 0 14px 36px rgba(0, 0, 0, 0.56);
   --shadow-popover: 0 20px 48px rgba(0, 0, 0, 0.68);
 
