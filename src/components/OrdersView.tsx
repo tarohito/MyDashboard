@@ -21,10 +21,13 @@ import { ConfirmModal } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
 import { FieldError } from './FieldError';
 import {
+  BillingCardIcon,
   CloseIcon,
+  CoinIcon,
   EditIcon,
   ExternalLinkIcon,
   MessageCircleIcon,
+  OrdersIcon,
   PlusIcon,
   PrinterIcon,
   SearchIcon,
@@ -424,31 +427,73 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
         </For>
       </nav>
 
-      {/* Ringkasan Finansial Ringkas */}
-      <div class="grid grid-cols-1 sm:grid-cols-3 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)] overflow-hidden">
-        <div class="p-4 flex flex-col gap-0.5">
-          <span class="text-xs font-medium text-[var(--text-muted)]">Pemasukan Diterima</span>
-          <strong class="text-xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 tabular-nums">
-            {formatCurrencyId(financialSummary().totalRevenue)}
-          </strong>
-          <span class="text-[11.5px] text-[var(--text-secondary)]">Akumulasi DP & pelunasan masuk</span>
-        </div>
-        <div class="p-4 flex flex-col gap-0.5">
-          <span class="text-xs font-medium text-[var(--text-muted)]">Sisa Tagihan (Piutang)</span>
-          <strong class="text-xl font-bold tracking-tight text-amber-600 dark:text-amber-400 tabular-nums">
-            {formatCurrencyId(financialSummary().totalReceivable)}
-          </strong>
-          <span class="text-[11.5px] text-[var(--text-secondary)]">Menunggu pelunasan & tempo PO</span>
-        </div>
-        <div class="p-4 flex flex-col gap-0.5">
-          <span class="text-xs font-medium text-[var(--text-muted)]">Proyek Berjalan</span>
-          <strong class="text-xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
-            {financialSummary().activeProjects} proyek
-          </strong>
-          <span class="text-[11.5px] text-[var(--text-secondary)]">
-            {counts().InProgress} dikerjakan · {counts().Revision} revisi
+      {/* Ringkasan Finansial Ringkas (seragam dengan kartu KPI Dasbor) */}
+      <div class="grid grid-cols-1 sm:grid-cols-3 overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+        <button
+          type="button"
+          class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)] cursor-pointer"
+          onClick={() => {
+            setStatusTab('ALL');
+            setPaymentFilter('Paid');
+          }}
+        >
+          <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+            <CoinIcon size={20} />
           </span>
-        </div>
+          <div class="flex flex-col gap-1 min-w-0">
+            <span class="text-xs font-medium text-[var(--text-muted)]">Pemasukan Diterima</span>
+            <strong class="text-2xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
+              {formatCurrencyId(financialSummary().totalRevenue)}
+            </strong>
+            <span class="text-xs text-[var(--text-secondary)]">
+              Akumulasi DP & pelunasan masuk
+            </span>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)] cursor-pointer"
+          onClick={() => {
+            setStatusTab('ALL');
+            setPaymentFilter('DP');
+          }}
+        >
+          <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+            <BillingCardIcon size={20} />
+          </span>
+          <div class="flex flex-col gap-1 min-w-0">
+            <span class="text-xs font-medium text-[var(--text-muted)]">Sisa Tagihan (Piutang)</span>
+            <strong class="text-2xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
+              {formatCurrencyId(financialSummary().totalReceivable)}
+            </strong>
+            <span class="text-xs text-[var(--text-secondary)]">
+              Menunggu pelunasan & tempo PO
+            </span>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)] cursor-pointer"
+          onClick={() => {
+            setPaymentFilter('ALL');
+            setStatusTab('InProgress');
+          }}
+        >
+          <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+            <OrdersIcon size={20} />
+          </span>
+          <div class="flex flex-col gap-1 min-w-0">
+            <span class="text-xs font-medium text-[var(--text-muted)]">Proyek Berjalan</span>
+            <strong class="text-2xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
+              {financialSummary().activeProjects} proyek
+            </strong>
+            <span class="text-xs text-[var(--text-secondary)]">
+              {counts().InProgress} dikerjakan · {counts().Revision} revisi
+            </span>
+          </div>
+        </button>
       </div>
 
       {/* Daftar Pesanan & Transaksi */}
