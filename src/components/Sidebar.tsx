@@ -26,7 +26,8 @@ import {
   type SidebarNode,
 } from '../data/sidebarLayout';
 import {
-  canManagePagesAndTags,
+  canManageOrders,
+  canManageTags,
   canManageUsers,
   type UserRole,
 } from '../services/authClient';
@@ -35,9 +36,10 @@ import {
   CloseIcon,
   GalleryIcon,
   HomeIcon,
-  PagesIcon,
+  OrdersIcon,
   PostsIcon,
   RefreshIcon,
+  ServicesIcon,
   TagsIcon,
   TrashIcon,
   UserIcon,
@@ -48,7 +50,8 @@ export type NavSectionId =
   | 'dashboard'
   | 'view-site'
   | 'posts'
-  | 'pages'
+  | 'orders'
+  | 'services'
   | 'tags'
   | 'gallery'
   | 'users'
@@ -81,7 +84,8 @@ const SIDEBAR_ITEMS: Record<SidebarItemId, SidebarItemMeta> = {
   dashboard: { label: 'Dasbor', icon: () => <HomeIcon size={18} /> },
   'view-site': { label: 'Lihat situs', icon: () => <ViewSiteIcon size={18} /> },
   posts: { label: 'Postingan', icon: () => <PostsIcon size={18} /> },
-  pages: { label: 'Halaman', icon: () => <PagesIcon size={18} /> },
+  orders: { label: 'Pesanan', icon: () => <OrdersIcon size={18} /> },
+  services: { label: 'Katalog Jasa', icon: () => <ServicesIcon size={18} /> },
   tags: { label: 'Kategori', icon: () => <TagsIcon size={18} /> },
   gallery: { label: 'Galeri', icon: () => <GalleryIcon size={18} /> },
   users: { label: 'Pengguna', icon: () => <UserIcon size={18} /> },
@@ -101,6 +105,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
   );
   const [expandedParents, setExpandedParents] = createSignal<Record<string, boolean>>({
     posts: true,
+    orders: true,
   });
 
   // Drag-and-drop reactive state
@@ -125,9 +130,12 @@ export const Sidebar: Component<SidebarProps> = (props) => {
 
   const allowedIds = createMemo<Set<SidebarItemId>>(() => {
     const set = new Set<SidebarItemId>(['dashboard', 'view-site', 'posts', 'gallery', 'trash']);
-    if (canManagePagesAndTags(props.userRole)) {
-      set.add('pages');
+    if (canManageTags(props.userRole)) {
       set.add('tags');
+    }
+    if (canManageOrders(props.userRole)) {
+      set.add('orders');
+      set.add('services');
     }
     if (canManageUsers(props.userRole)) {
       set.add('users');

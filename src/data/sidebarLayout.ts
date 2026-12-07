@@ -2,7 +2,8 @@ export type SidebarItemId =
   | 'dashboard'
   | 'view-site'
   | 'posts'
-  | 'pages'
+  | 'orders'
+  | 'services'
   | 'tags'
   | 'gallery'
   | 'users'
@@ -25,7 +26,8 @@ export const ALL_SIDEBAR_ITEM_IDS: readonly SidebarItemId[] = [
   'dashboard',
   'view-site',
   'posts',
-  'pages',
+  'orders',
+  'services',
   'tags',
   'gallery',
   'users',
@@ -38,7 +40,7 @@ export const DEFAULT_SIDEBAR_LAYOUT: readonly SidebarNode[] = [
   { id: 'dashboard', children: [] },
   { id: 'view-site', children: [] },
   { id: 'posts', children: ['tags'] },
-  { id: 'pages', children: [] },
+  { id: 'orders', children: ['services'] },
   { id: 'gallery', children: [] },
   { id: 'users', children: [] },
   { id: 'trash', children: [] },
@@ -93,7 +95,7 @@ export function sanitizeSidebarLayout(raw: unknown): SidebarNode[] {
 }
 
 function storageKey(userId: string): string {
-  return `mydashboard_v1_sidebar_nav_${userId || 'default'}`;
+  return `mydashboard_v2_sidebar_nav_${userId || 'default'}`;
 }
 
 export function loadSidebarLayout(userId: string): SidebarNode[] {

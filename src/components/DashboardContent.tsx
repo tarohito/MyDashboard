@@ -12,9 +12,8 @@ import {
 } from 'solid-js';
 import {
   formatCount,
+  formatCurrencyId,
   type DashboardStore,
-  type PageItem,
-  type PageStatus,
   type PostItem,
   type PostStatus,
   type TagItem,
@@ -27,7 +26,7 @@ import {
   EyeIcon,
   GlobeIcon,
   MonitorIcon,
-  PagesIcon,
+  OrdersIcon,
   PlusIcon,
   PostsIcon,
   RefreshIcon,
@@ -42,15 +41,18 @@ import { ConfirmModal } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
 import { FieldError } from './FieldError';
 import { GalleryView } from './GalleryView';
+import { OrdersView } from './OrdersView';
 import { Pagination } from './Pagination';
 import { PostEditor, type PostEditorPayload } from './PostEditor';
 import { SelectDropdown } from './SelectDropdown';
+import { ServicesView } from './ServicesView';
 import type { NavSectionId, PostsSubId } from './Sidebar';
 import { TrashView } from './TrashView';
 import { UsersView } from './UsersView';
 import {
   canManageAllPosts,
-  canManagePagesAndTags,
+  canManageOrders,
+  canManageTags,
   canManageUsers,
   type AuthUser,
 } from '../services/authClient';
@@ -80,7 +82,8 @@ const NAV_TITLES: Record<NavSectionId, string> = {
   dashboard: 'Dasbor',
   'view-site': 'Lihat Situs',
   posts: 'Postingan',
-  pages: 'Halaman',
+  orders: 'Pesanan & Transaksi',
+  services: 'Katalog Jasa',
   tags: 'Kategori',
   gallery: 'Galeri',
   users: 'Pengguna',
@@ -89,14 +92,15 @@ const NAV_TITLES: Record<NavSectionId, string> = {
 };
 
 const NAV_SUBTITLES: Record<NavSectionId, string> = {
-  dashboard: 'Ringkasan publikasi, draf tulisan, dan performa konten terbaru.',
+  dashboard: 'Ringkasan publikasi, pesanan jasa aktif, dan performa terbaru.',
   'view-site': 'Pratinjau langsung tampilan halaman publik situs Anda.',
   posts: 'Kelola draf, jadwal terbit, dan seluruh artikel yang sudah diterbitkan.',
-  pages: 'Kelola halaman statis seperti Tentang dan Kebijakan.',
+  orders: 'Kelola pesanan desain & website, pembayaran DP/lunas, nomor PO klien, batas revisi, dan cetak invoice.',
+  services: 'Daftar paket jasa studio, tarif standar, estimasi hari kerja, dan ruang lingkup output.',
   tags: 'Organisasi topik konten dan pengelompokan artikel publikasi.',
   gallery: 'Kelola seluruh gambar dan aset media yang digunakan pada publikasi Anda.',
   users: 'Kelola akun tim, peran akses (Pemilik, Admin, Editor, Penulis), dan sesi aktif.',
-  trash: 'Pulihkan postingan, halaman, kategori, atau gambar yang dipindahkan ke sampah, atau hapus secara permanen.',
+  trash: 'Pulihkan postingan, pesanan, layanan jasa, kategori, atau gambar yang dipindahkan ke sampah.',
   account: 'Kelola informasi pribadi, keamanan, dan preferensi akun Anda.',
 };
 
@@ -114,15 +118,6 @@ const POST_STATUS_OPTIONS: {
 }[] = [
   { value: 'Published', label: 'Terbit', tone: 'success' },
   { value: 'Scheduled', label: 'Dijadwalkan', tone: 'brand' },
-  { value: 'Draft', label: 'Draf', tone: 'neutral' },
-];
-
-const PAGE_STATUS_OPTIONS: {
-  value: PageStatus;
-  label: string;
-  tone: 'success' | 'neutral';
-}[] = [
-  { value: 'Published', label: 'Terbit', tone: 'success' },
   { value: 'Draft', label: 'Draf', tone: 'neutral' },
 ];
 
@@ -162,14 +157,10 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
   const [postEditorOpen, setPostEditorOpen] = createSignal(false);
   const [editingPost, setEditingPost] = createSignal<PostItem | null>(null);
 
-  // Page Modal state
-  const [pageModalOpen, setPageModalOpen] = createSignal(false);
-  const [editingPageId, setEditingPageId] = createSignal<string | null>(null);
-  const [pageTitle, setPageTitle] = createSignal('');
-  const [pageSlug, setPageSlug] = createSignal('');
-  const [pageStatus, setPageStatus] = createSignal<PageStatus>('Published');
-  const [pageTitleError, setPageTitleError] = createSignal<string | null>(null);
-  const [pageSlugError, setPageSlugError] = createSignal<string | null>(null);
+  // Orders & Services triggers
+  const [createOrderTrigger, setCreateOrderTrigger] = createSignal(0);
+  const [createServiceTrigger, setCreateServiceTrigger] = createSignal(0);
+  const [preselectedServiceId, setPreselectedServiceId] = createSignal<string | null>(null);
 
   // Tag Modal state
   const [tagModalOpen, setTagModalOpen] = createSignal(false);
@@ -306,87 +297,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
       // Store already rolled back and notified the user; keep editor open
       return false;
     }
-  };
-
-  const openNewPageModal = () => {
-    setEditingPageId(null);
-    setPageTitle('');
-    setPageSlug('/');
-    setPageStatus('Published');
-    setPageTitleError(null);
-    setPageSlugError(null);
-    setPageModalOpen(true);
-  };
-
-  const openEditPageModal = (page: PageItem) => {
-    setEditingPageId(page.id);
-    setPageTitle(page.title);
-    setPageSlug(page.slug);
-    setPageStatus(page.status);
-    setPageTitleError(null);
-    setPageSlugError(null);
-    setPageModalOpen(true);
-  };
-
-  const handleSavePage = (e: Event) => {
-    e.preventDefault();
-    const titleErr = validateRequiredText(pageTitle(), 'Judul halaman', {
-      minLength: 2,
-      maxLength: 120,
-    });
-    let slugErr = validateSlug(pageSlug().toLowerCase(), {
-      allowLeadingSlash: true,
-      label: 'Alamat URL',
-    });
-
-    const rawSlug = pageSlug().trim();
-    const generatedSlug = `/${pageTitle()
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '')}`;
-    const resolvedSlug =
-      rawSlug && rawSlug !== '/'
-        ? rawSlug.startsWith('/')
-          ? rawSlug.toLowerCase()
-          : `/${rawSlug.toLowerCase()}`
-        : generatedSlug;
-
-    const editId = editingPageId();
-    if (
-      !slugErr &&
-      resolvedSlug !== '/' &&
-      props.store.pages().some((p) => p.slug.toLowerCase() === resolvedSlug && p.id !== editId)
-    ) {
-      slugErr = `Alamat URL "${resolvedSlug}" sudah digunakan halaman lain.`;
-    }
-
-    setPageTitleError(titleErr);
-    setPageSlugError(slugErr);
-
-    if (
-      focusFirstInvalidField([
-        ['page-modal-title', titleErr],
-        ['page-modal-slug', slugErr],
-      ])
-    ) {
-      return;
-    }
-
-    if (editId) {
-      props.store.updatePage(editId, {
-        title: pageTitle().trim(),
-        slug: resolvedSlug,
-        status: pageStatus(),
-      });
-    } else {
-      props.store.addPage({
-        title: pageTitle().trim(),
-        slug: resolvedSlug,
-        status: pageStatus(),
-      });
-    }
-    setPageModalOpen(false);
   };
 
   const TAG_COLOR_PRESETS = [
@@ -610,28 +520,22 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     return list.slice(start, start + size);
   });
 
-  const [pagesQuery, setPagesQuery] = createSignal('');
-  const [pagesPage, setPagesPage] = createSignal(1);
-  const [pagesPageSize, setPagesPageSize] = createSignal(10);
-  const filteredPages = createMemo(() => {
-    const q = pagesQuery().trim().toLowerCase();
-    if (!q) return props.store.pages();
-    return props.store.pages().filter((p) =>
-      `${p.title} ${p.slug}`.toLowerCase().includes(q),
-    );
-  });
-  createEffect(() => {
-    pagesQuery();
-    setPagesPage(1);
-  });
-  const paginatedPages = createMemo(() => {
-    const list = filteredPages();
-    const size = pagesPageSize();
-    const totalPages = Math.max(1, Math.ceil(list.length / size));
-    const current = Math.min(pagesPage(), totalPages);
-    const start = (current - 1) * size;
-    return list.slice(start, start + size);
-  });
+  const activeOrdersCount = createMemo(
+    () =>
+      props.store
+        .orders()
+        .filter((o) =>
+          o.projectStatus === 'Pending' ||
+          o.projectStatus === 'InProgress' ||
+          o.projectStatus === 'Revision',
+        ).length,
+  );
+  const totalOrdersRevenue = createMemo(() =>
+    props.store
+      .orders()
+      .filter((o) => o.projectStatus !== 'Cancelled')
+      .reduce((acc, o) => acc + o.paidAmount, 0),
+  );
 
   const [tagsQuery, setTagsQuery] = createSignal('');
   const [tagsPage, setTagsPage] = createSignal(1);
@@ -711,19 +615,43 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           </Show>
           <Show
             when={
+              props.activeNav === 'orders' &&
+              canManageOrders(props.currentUser.role)
+            }
+          >
+            <button
+              type="button"
+              class="btn-primary"
+              onClick={() => setCreateOrderTrigger((n) => n + 1)}
+            >
+              <PlusIcon size={16} />
+              <span>Buat Pesanan</span>
+            </button>
+          </Show>
+          <Show
+            when={
+              props.activeNav === 'services' &&
+              canManageOrders(props.currentUser.role)
+            }
+          >
+            <button
+              type="button"
+              class="btn-primary"
+              onClick={() => setCreateServiceTrigger((n) => n + 1)}
+            >
+              <PlusIcon size={16} />
+              <span>Tambah Jasa</span>
+            </button>
+          </Show>
+          <Show
+            when={
               props.activeNav === 'tags' &&
-              canManagePagesAndTags(props.currentUser.role)
+              canManageTags(props.currentUser.role)
             }
           >
             <button type="button" class="btn-primary" onClick={openNewTagModal}>
               <PlusIcon size={16} />
               <span>Tambah Kategori</span>
-            </button>
-          </Show>
-          <Show when={props.activeNav === 'pages'}>
-            <button type="button" class="btn-primary" onClick={openNewPageModal}>
-              <PlusIcon size={16} />
-              <span>Buat Halaman</span>
             </button>
           </Show>
           <Show when={props.activeNav === 'users' && canManageUsers(props.currentUser.role)}>
@@ -931,7 +859,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)] sm:border-l lg:border-l-0 border-[var(--border-subtle)]"
                 onClick={() =>
                   props.onSelectNav(
-                    canManagePagesAndTags(props.currentUser.role) ? 'tags' : 'posts',
+                    canManageTags(props.currentUser.role) ? 'tags' : 'posts',
                   )
                 }
               >
@@ -952,18 +880,22 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               <button
                 type="button"
                 class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-subtle)] sm:col-span-2 lg:col-span-1"
-                onClick={() => props.onSelectNav('pages')}
+                onClick={() =>
+                  props.onSelectNav(
+                    canManageOrders(props.currentUser.role) ? 'orders' : 'posts',
+                  )
+                }
               >
                 <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
-                  <PagesIcon size={20} />
+                  <OrdersIcon size={20} />
                 </span>
                 <div class="flex flex-col gap-1 min-w-0">
-                  <span class="text-xs font-medium text-[var(--text-muted)]">Halaman Aktif</span>
+                  <span class="text-xs font-medium text-[var(--text-muted)]">Pesanan Aktif</span>
                   <strong class="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                    {props.store.pages().length}
+                    {activeOrdersCount()}
                   </strong>
-                  <span class="text-xs text-[var(--text-secondary)]">
-                    {props.store.tags().length} kategori aktif
+                  <span class="text-xs text-[var(--text-secondary)] truncate">
+                    {formatCurrencyId(totalOrdersRevenue())} masuk
                   </span>
                 </div>
               </button>
@@ -1034,7 +966,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                   <h2 class="text-[15.5px] font-semibold text-[var(--text-primary)]">
                     Kategori Populer
                   </h2>
-                  <Show when={canManagePagesAndTags(props.currentUser.role)}>
+                  <Show when={canManageTags(props.currentUser.role)}>
                     <button
                       type="button"
                       class={textLinkBtnClass}
@@ -1054,7 +986,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                       title="Belum ada kategori"
                       description="Tambahkan kategori agar artikel blog tersusun rapi."
                       actionLabel={
-                        canManagePagesAndTags(props.currentUser.role)
+                        canManageTags(props.currentUser.role)
                           ? 'Tambah kategori baru'
                           : undefined
                       }
@@ -1513,153 +1445,54 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           </div>
         </Match>
 
-        {/* 4. PAGES */}
-        <Match when={props.activeNav === 'pages'}>
-          <section class={`${cardSurfaceClass} space-y-4`} aria-label="Daftar Pages">
-            <Show when={props.store.pagesSyncError()}>
-              {(errMsg) => (
-                <div
-                  role="alert"
-                  class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/35 bg-red-50/90 dark:bg-red-500/10 px-3.5 py-2.5 text-[13px] text-red-700 dark:text-red-300"
-                >
-                  <span>{errMsg()}</span>
-                  <button
-                    type="button"
-                    class="px-2.5 py-1 rounded-[var(--radius-compact)] border border-red-300 dark:border-red-500/40 bg-white/80 dark:bg-transparent text-xs font-semibold hover:bg-red-100/80 dark:hover:bg-red-500/20 transition-colors cursor-pointer"
-                    onClick={() => void props.store.syncPagesFromServer()}
-                  >
-                    Coba lagi
-                  </button>
-                </div>
-              )}
-            </Show>
-
-            <div class="relative max-w-md">
-              <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] inline-flex">
-                <SearchIcon size={16} />
-              </span>
-              <input
-                type="search"
-                class="domain-input !pl-9"
-                placeholder="Cari judul atau slug halaman..."
-                value={pagesQuery()}
-                onInput={(e) => setPagesQuery(e.currentTarget.value)}
-              />
-            </div>
-
-            <Show
-              when={filteredPages().length > 0}
-              fallback={
-                <EmptyState
-                  variant={pagesQuery().trim() ? 'search' : 'pages'}
-                  title={pagesQuery().trim() ? 'Halaman tidak ditemukan' : 'Belum ada halaman statis'}
-                  description={
-                    pagesQuery().trim()
-                      ? 'Coba kata kunci lain untuk menemukan halaman yang Anda cari.'
-                      : 'Buat halaman seperti Tentang, Kontak, atau Kebijakan untuk melengkapi situs Anda.'
-                  }
-                  actionLabel={pagesQuery().trim() ? 'Reset pencarian' : 'Buat halaman baru'}
-                  onAction={() => {
-                    if (pagesQuery().trim()) {
-                      setPagesQuery('');
-                    } else {
-                      openNewPageModal();
-                    }
-                  }}
-                />
-              }
-            >
-              <div class="flex flex-col gap-3">
-                <For each={paginatedPages()}>
-                  {(page) => (
-                    <article class={itemRowClass}>
-                      <div class="min-w-0 flex-1 space-y-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                          <h3 class="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                            {page.title}
-                          </h3>
-                          <span class={tagPillClass}>{page.slug}</span>
-                        </div>
-                        <p class="text-xs text-[var(--text-muted)]">
-                          Terakhir diperbarui: {page.updatedAt}
-                        </p>
-                      </div>
-
-                      <div class="flex items-center gap-2 shrink-0">
-                        <SelectDropdown<PageStatus>
-                          variant="pill"
-                          ariaLabel={`Status halaman ${page.title}`}
-                          value={page.status}
-                          options={PAGE_STATUS_OPTIONS}
-                          onChange={(next) => props.store.updatePage(page.id, { status: next })}
-                        />
-                        <ActionMenu
-                          ariaLabel={`Opsi aksi halaman ${page.title}`}
-                          items={[
-                            {
-                              label: 'Edit halaman',
-                              icon: () => <EditIcon size={15} />,
-                              onClick: () => openEditPageModal(page),
-                            },
-                            {
-                              label:
-                                page.status === 'Published'
-                                  ? 'Jadikan draf'
-                                  : 'Terbitkan halaman',
-                              icon: () => <CheckIcon size={15} />,
-                              onClick: () =>
-                                props.store.updatePage(page.id, {
-                                  status: page.status === 'Published' ? 'Draft' : 'Published',
-                                }),
-                            },
-                            {
-                              label: 'Pindahkan ke sampah',
-                              icon: () => <TrashIcon size={15} />,
-                              danger: true,
-                              dividerBefore: true,
-                              onClick: () =>
-                                setPendingDelete({
-                                  title: 'Pindahkan halaman ke sampah?',
-                                  description: () => (
-                                    <>
-                                      Halaman{' '}
-                                      <strong class="font-semibold text-[var(--text-primary)] break-words">
-                                        {page.title}
-                                      </strong>{' '}
-                                      akan dipindahkan ke Tempat Sampah dan masih dapat dipulihkan.
-                                    </>
-                                  ),
-                                  confirmLabel: 'Pindahkan',
-                                  onConfirm: () => props.store.deletePage(page.id),
-                                }),
-                            },
-                          ]}
-                        />
-                      </div>
-                    </article>
-                  )}
-                </For>
-              </div>
-
-              <Pagination
-                page={pagesPage()}
-                pageSize={pagesPageSize()}
-                totalItems={filteredPages().length}
-                itemLabel="halaman"
-                onPageChange={setPagesPage}
-                onPageSizeChange={(size) => {
-                  setPagesPageSize(size);
-                  setPagesPage(1);
-                }}
-              />
-            </Show>
-          </section>
+        {/* 4. PESANAN & TRANSAKSI */}
+        <Match when={props.activeNav === 'orders'}>
+          <Show
+            when={canManageOrders(props.currentUser.role)}
+            fallback={
+              <section class={cardSurfaceClass}>
+                <p class="text-sm text-[var(--text-secondary)]">
+                  Anda tidak memiliki izin untuk mengakses halaman pesanan dan transaksi.
+                </p>
+              </section>
+            }
+          >
+            <OrdersView
+              store={props.store}
+              createTrigger={createOrderTrigger()}
+              preselectedServiceId={preselectedServiceId()}
+              onClearPreselectedService={() => setPreselectedServiceId(null)}
+            />
+          </Show>
         </Match>
 
-        {/* 5. TAGS */}
+        {/* 5. KATALOG JASA */}
+        <Match when={props.activeNav === 'services'}>
+          <Show
+            when={canManageOrders(props.currentUser.role)}
+            fallback={
+              <section class={cardSurfaceClass}>
+                <p class="text-sm text-[var(--text-secondary)]">
+                  Anda tidak memiliki izin untuk mengakses katalog jasa.
+                </p>
+              </section>
+            }
+          >
+            <ServicesView
+              store={props.store}
+              createTrigger={createServiceTrigger()}
+              onCreateOrderFromService={(svcId) => {
+                setPreselectedServiceId(svcId);
+                props.onSelectNav('orders');
+              }}
+            />
+          </Show>
+        </Match>
+
+        {/* 6. TAGS */}
         <Match when={props.activeNav === 'tags'}>
           <Show
-            when={canManagePagesAndTags(props.currentUser.role)}
+            when={canManageTags(props.currentUser.role)}
             fallback={
               <section class={cardSurfaceClass}>
                 <p class="text-sm text-[var(--text-secondary)]">
@@ -1843,7 +1676,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           </Show>
         </Match>
 
-        {/* 6. PENGGUNA */}
+        {/* 7. PENGGUNA */}
         <Match when={props.activeNav === 'users'}>
           <Show
             when={canManageUsers(props.currentUser.role)}
@@ -1864,134 +1697,21 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           </Show>
         </Match>
 
-        {/* 7. GALERI */}
+        {/* 8. GALERI */}
         <Match when={props.activeNav === 'gallery'}>
           <GalleryView userRole={props.currentUser.role} />
         </Match>
 
-        {/* 8. TEMPAT SAMPAH */}
+        {/* 9. TEMPAT SAMPAH */}
         <Match when={props.activeNav === 'trash'}>
           <TrashView
             onPostRestored={() => void props.store.syncPostsFromServer()}
-            onPageRestored={() => void props.store.syncPagesFromServer()}
+            onOrderRestored={() => void props.store.syncOrdersFromServer()}
+            onServiceRestored={() => void props.store.syncServicesFromServer()}
             onTagRestored={() => void props.store.syncTagsFromServer()}
           />
         </Match>
       </Switch>
-
-      {/* MODAL: BUAT / EDIT HALAMAN */}
-      <Show when={pageModalOpen()}>
-        <div class="modal-backdrop" onClick={() => setPageModalOpen(false)}>
-          <div
-            class="modal-card modal-card-wide"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="page-modal-heading"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div class="modal-header">
-              <h2 id="page-modal-heading" class="modal-title">
-                {editingPageId() ? 'Edit Halaman' : 'Buat Halaman Baru'}
-              </h2>
-              <button
-                type="button"
-                class="modal-close"
-                aria-label="Tutup modal halaman"
-                onClick={() => setPageModalOpen(false)}
-              >
-                <CloseIcon size={17} />
-              </button>
-            </div>
-            <form class="flex flex-col gap-4" onSubmit={handleSavePage} novalidate>
-              <div class="form-field">
-                <label for="page-modal-title">
-                  Judul Halaman <span aria-hidden="true" class="text-red-500">*</span>
-                </label>
-                <input
-                  id="page-modal-title"
-                  name="pageTitle"
-                  type="text"
-                  class="domain-input"
-                  required
-                  placeholder="Contoh: Sponsor & Iklan"
-                  value={pageTitle()}
-                  aria-invalid={pageTitleError() ? 'true' : 'false'}
-                  aria-describedby={pageTitleError() ? 'page-modal-title-error' : undefined}
-                  onInput={(e) => {
-                    setPageTitle(e.currentTarget.value);
-                    if (pageTitleError()) setPageTitleError(null);
-                  }}
-                  onBlur={() => {
-                    if (pageTitle().trim()) {
-                      setPageTitleError(
-                        validateRequiredText(pageTitle(), 'Judul halaman', {
-                          minLength: 2,
-                          maxLength: 120,
-                        }),
-                      );
-                    }
-                  }}
-                />
-                <FieldError id="page-modal-title-error" message={pageTitleError()} />
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div class="form-field">
-                  <label for="page-modal-slug">Alamat URL</label>
-                  <input
-                    id="page-modal-slug"
-                    name="pageSlug"
-                    type="text"
-                    class="domain-input"
-                    autocapitalize="none"
-                    autocorrect="off"
-                    spellcheck={false}
-                    placeholder="/sponsor"
-                    value={pageSlug()}
-                    aria-invalid={pageSlugError() ? 'true' : 'false'}
-                    aria-describedby={pageSlugError() ? 'page-modal-slug-error' : undefined}
-                    onInput={(e) => {
-                      setPageSlug(e.currentTarget.value);
-                      if (pageSlugError()) setPageSlugError(null);
-                    }}
-                    onBlur={() => {
-                      if (pageSlug().trim()) {
-                        setPageSlugError(
-                          validateSlug(pageSlug().toLowerCase(), {
-                            allowLeadingSlash: true,
-                            label: 'Alamat URL',
-                          }),
-                        );
-                      }
-                    }}
-                  />
-                  <FieldError id="page-modal-slug-error" message={pageSlugError()} />
-                </div>
-                <div class="form-field">
-                  <span>Status</span>
-                  <SelectDropdown<PageStatus>
-                    ariaLabel="Status Halaman"
-                    value={pageStatus()}
-                    options={PAGE_STATUS_OPTIONS}
-                    onChange={setPageStatus}
-                  />
-                </div>
-              </div>
-              <div class="modal-actions">
-                <button
-                  type="button"
-                  class="subview-back-btn"
-                  onClick={() => setPageModalOpen(false)}
-                >
-                  Batal
-                </button>
-                <button type="submit" class="btn-primary">
-                  Simpan Halaman
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      </Show>
 
       {/* MODAL: TAMBAH / EDIT KATEGORI */}
       <Show when={tagModalOpen()}>

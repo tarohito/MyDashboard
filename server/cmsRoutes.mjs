@@ -9,8 +9,9 @@ import {
 import {
   CMS_SEED_VERSION,
   DEFAULT_MEDIA_ASSETS,
-  DEFAULT_PAGES,
+  DEFAULT_ORDERS,
   DEFAULT_POSTS,
+  DEFAULT_SERVICES,
   DEFAULT_TAGS,
 } from './cmsSeedData.mjs';
 
@@ -134,7 +135,10 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
           return {
             seedVersion: CMS_SEED_VERSION,
             posts: Array.isArray(parsed.posts) ? parsed.posts : cloneSeed(DEFAULT_POSTS),
-            pages: Array.isArray(parsed.pages) ? parsed.pages : cloneSeed(DEFAULT_PAGES),
+            services: Array.isArray(parsed.services)
+              ? parsed.services
+              : cloneSeed(DEFAULT_SERVICES),
+            orders: Array.isArray(parsed.orders) ? parsed.orders : cloneSeed(DEFAULT_ORDERS),
             media: Array.isArray(parsed.media) ? parsed.media : cloneSeed(DEFAULT_MEDIA_ASSETS),
             tags: Array.isArray(parsed.tags) ? parsed.tags : cloneSeed(DEFAULT_TAGS),
           };
@@ -146,7 +150,8 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     const initial = {
       seedVersion: CMS_SEED_VERSION,
       posts: cloneSeed(DEFAULT_POSTS),
-      pages: cloneSeed(DEFAULT_PAGES),
+      services: cloneSeed(DEFAULT_SERVICES),
+      orders: cloneSeed(DEFAULT_ORDERS),
       media: cloneSeed(DEFAULT_MEDIA_ASSETS),
       tags: cloneSeed(DEFAULT_TAGS),
     };
@@ -699,15 +704,22 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
           .sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)))
       : [];
 
-    const trashedPages = canManageEditorial
-      ? cmsDb.pages
-          .filter((p) => Boolean(p.deletedAt))
+    const trashedOrders = canManageEditorial
+      ? cmsDb.orders
+          .filter((o) => Boolean(o.deletedAt))
+          .sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)))
+      : [];
+
+    const trashedServices = canManageEditorial
+      ? cmsDb.services
+          .filter((s) => Boolean(s.deletedAt))
           .sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)))
       : [];
 
     return c.json({
       posts: trashedPosts,
-      pages: trashedPages,
+      orders: trashedOrders,
+      services: trashedServices,
       media: trashedMedia,
       tags: trashedTags,
     });
@@ -836,39 +848,74 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     return c.json({ ok: true });
   });
 
-  app.post('/api/trash/pages/:id/restore', requireAuth, requireCsrf, (c) => {
+  app.post('/api/trash/orders/:id/restore', requireAuth, requireCsrf, (c) => {
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
     if (!['Owner', 'Admin', 'Editor'].includes(role)) {
-      return c.json({ error: 'Anda tidak memiliki izin memulihkan halaman.' }, 403);
+      return c.json({ error: 'Anda tidak memiliki izin memulihkan pesanan.' }, 403);
     }
 
     const id = c.req.param('id');
-    const target = cmsDb.pages.find((p) => p.id === id && p.deletedAt);
+    const target = cmsDb.orders.find((o) => o.id === id && o.deletedAt);
     if (!target) {
-      return c.json({ error: 'Halaman di tempat sampah tidak ditemukan.' }, 404);
+      return c.json({ error: 'Pesanan di tempat sampah tidak ditemukan.' }, 404);
     }
 
-    target.slug = ensureUniquePageSlug(target.slug || target.title, target.id);
     delete target.deletedAt;
     saveCmsDb();
-    return c.json({ ok: true, page: target });
+    return c.json({ ok: true, order: target });
   });
 
-  app.delete('/api/trash/pages/:id', requireAuth, requireCsrf, (c) => {
+  app.delete('/api/trash/orders/:id', requireAuth, requireCsrf, (c) => {
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
     if (!['Owner', 'Admin', 'Editor'].includes(role)) {
-      return c.json({ error: 'Anda tidak memiliki izin menghapus permanen halaman.' }, 403);
+      return c.json({ error: 'Anda tidak memiliki izin menghapus permanen pesanan.' }, 403);
     }
 
     const id = c.req.param('id');
-    const target = cmsDb.pages.find((p) => p.id === id && p.deletedAt);
+    const target = cmsDb.orders.find((o) => o.id === id && o.deletedAt);
     if (!target) {
-      return c.json({ error: 'Halaman di tempat sampah tidak ditemukan.' }, 404);
+      return c.json({ error: 'Pesanan di tempat sampah tidak ditemukan.' }, 404);
     }
 
-    cmsDb.pages = cmsDb.pages.filter((p) => p.id !== id);
+    cmsDb.orders = cmsDb.orders.filter((o) => o.id !== id);
+    saveCmsDb();
+    return c.json({ ok: true });
+  });
+
+  app.post('/api/trash/services/:id/restore', requireAuth, requireCsrf, (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin memulihkan layanan jasa.' }, 403);
+    }
+
+    const id = c.req.param('id');
+    const target = cmsDb.services.find((s) => s.id === id && s.deletedAt);
+    if (!target) {
+      return c.json({ error: 'Layanan jasa di tempat sampah tidak ditemukan.' }, 404);
+    }
+
+    delete target.deletedAt;
+    saveCmsDb();
+    return c.json({ ok: true, service: target });
+  });
+
+  app.delete('/api/trash/services/:id', requireAuth, requireCsrf, (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin menghapus permanen layanan jasa.' }, 403);
+    }
+
+    const id = c.req.param('id');
+    const target = cmsDb.services.find((s) => s.id === id && s.deletedAt);
+    if (!target) {
+      return c.json({ error: 'Layanan jasa di tempat sampah tidak ditemukan.' }, 404);
+    }
+
+    cmsDb.services = cmsDb.services.filter((s) => s.id !== id);
     saveCmsDb();
     return c.json({ ok: true });
   });
@@ -898,41 +945,34 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     trashedMedia.forEach(removePhysicalUpload);
     cmsDb.media = cmsDb.media.filter((m) => !m.deletedAt);
     cmsDb.posts = cmsDb.posts.filter((p) => !p.deletedAt);
-    cmsDb.pages = cmsDb.pages.filter((p) => !p.deletedAt);
+    cmsDb.orders = cmsDb.orders.filter((o) => !o.deletedAt);
+    cmsDb.services = cmsDb.services.filter((s) => !s.deletedAt);
     cmsDb.tags = cmsDb.tags.filter((t) => !t.deletedAt);
     saveCmsDb();
     return c.json({ ok: true });
   });
 
-  // --- PAGES / HALAMAN CRUD + MOVE TO TRASH ---
-  function ensureUniquePageSlug(desired, excludeId = null) {
-    const raw = String(desired || '').trim().replace(/^\/+/, '');
-    const base = slugify(raw) || `halaman-${Date.now()}`;
-    let candidate = `/${base}`;
-    let suffix = 2;
-    while (
-      cmsDb.pages.some(
-        (p) => !p.deletedAt && p.slug.toLowerCase() === candidate && p.id !== excludeId,
-      )
-    ) {
-      candidate = `/${base}-${suffix}`;
-      suffix += 1;
-    }
-    return candidate;
-  }
+  // --- SERVICES CATALOG (KATALOG JASA) CRUD + MOVE TO TRASH ---
+  const VALID_SERVICE_CATEGORIES = ['Website', 'Desain UI/UX', 'Branding', 'Maintenance'];
 
-  app.get('/api/pages', requireAuth, (c) => {
+  app.get('/api/services', requireAuth, (c) => {
     const q = String(c.req.query('q') || '').trim().toLowerCase();
-    const status = String(c.req.query('status') || '').trim();
-    const filtered = cmsDb.pages.filter((p) => {
-      if (p.deletedAt) return false;
-      if (status && status !== 'ALL' && p.status !== status) return false;
-      if (q && !`${p.title} ${p.slug}`.toLowerCase().includes(q)) return false;
+    const category = String(c.req.query('category') || '').trim();
+    const activeOnly = c.req.query('active') === '1';
+
+    const filtered = cmsDb.services.filter((s) => {
+      if (s.deletedAt) return false;
+      if (activeOnly && !s.active) return false;
+      if (category && category !== 'ALL' && s.category !== category) return false;
+      if (q && !`${s.name} ${s.category} ${s.deliverables} ${s.description}`.toLowerCase().includes(q)) {
+        return false;
+      }
       return true;
     });
+
     const paged = paginateItems(filtered, c);
     return jsonWithEtag(c, {
-      pages: paged.items,
+      services: paged.items,
       total: paged.total,
       page: paged.page,
       limit: paged.limit,
@@ -940,11 +980,11 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     });
   });
 
-  app.post('/api/pages', requireAuth, requireCsrf, async (c) => {
+  app.post('/api/services', requireAuth, requireCsrf, async (c) => {
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
     if (!['Owner', 'Admin', 'Editor'].includes(role)) {
-      return c.json({ error: 'Anda tidak memiliki izin mengelola halaman.' }, 403);
+      return c.json({ error: 'Anda tidak memiliki izin mengelola katalog jasa.' }, 403);
     }
 
     const parsed = await readLargeJson(c);
@@ -952,38 +992,51 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       return c.json({ error: parsed.error }, parsed.errorStatus);
     }
     const body = parsed.data;
-    const title = String(body.title || '').trim();
-    if (title.length < 2 || title.length > 120) {
-      return c.json({ error: 'Judul halaman harus terdiri dari 2 hingga 120 karakter.' }, 400);
+    const name = String(body.name || '').trim();
+    if (name.length < 2 || name.length > 120) {
+      return c.json({ error: 'Nama layanan harus terdiri dari 2 hingga 120 karakter.' }, 400);
     }
 
-    const status = body.status === 'Published' ? 'Published' : 'Draft';
+    const category = VALID_SERVICE_CATEGORIES.includes(body.category)
+      ? body.category
+      : 'Website';
+    const price = Math.max(0, Math.round(Number(body.price) || 0));
+    const estimatedDays = Math.min(365, Math.max(1, Math.round(Number(body.estimatedDays) || 7)));
+    const revisionLimit = Math.min(20, Math.max(0, Math.round(Number(body.revisionLimit ?? 2))));
+    const deliverables = String(body.deliverables || '').trim().slice(0, 400);
+    const description = String(body.description || '').trim().slice(0, 400);
     const now = new Date();
-    const page = {
-      id: `page-${crypto.randomUUID()}`,
-      title,
-      slug: ensureUniquePageSlug(body.slug || title),
-      status,
+
+    const service = {
+      id: `svc-${crypto.randomUUID()}`,
+      name,
+      category,
+      price,
+      estimatedDays,
+      revisionLimit,
+      deliverables: deliverables || 'Konsultasi brief, pengerjaan profesional, dan serah terima file final.',
+      description: description || 'Paket layanan digital profesional sesuai kebutuhan bisnis Anda.',
+      active: body.active !== false,
       updatedAt: formatDateId(now),
       updatedAtIso: now.toISOString(),
     };
 
-    cmsDb.pages.unshift(page);
+    cmsDb.services.unshift(service);
     saveCmsDb();
-    return c.json({ page }, 201);
+    return c.json({ service }, 201);
   });
 
-  app.patch('/api/pages/:id', requireAuth, requireCsrf, async (c) => {
+  app.patch('/api/services/:id', requireAuth, requireCsrf, async (c) => {
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
     if (!['Owner', 'Admin', 'Editor'].includes(role)) {
-      return c.json({ error: 'Anda tidak memiliki izin mengubah halaman.' }, 403);
+      return c.json({ error: 'Anda tidak memiliki izin mengubah layanan jasa.' }, 403);
     }
 
     const id = c.req.param('id');
-    const existing = cmsDb.pages.find((p) => p.id === id && !p.deletedAt);
+    const existing = cmsDb.services.find((s) => s.id === id && !s.deletedAt);
     if (!existing) {
-      return c.json({ error: 'Halaman tidak ditemukan.' }, 404);
+      return c.json({ error: 'Layanan jasa tidak ditemukan.' }, 404);
     }
 
     const parsed = await readLargeJson(c);
@@ -992,49 +1045,369 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     }
     const body = parsed.data;
 
-    const nextTitle =
-      typeof body.title === 'string' ? body.title.trim() : existing.title;
-    if (nextTitle.length < 2 || nextTitle.length > 120) {
-      return c.json({ error: 'Judul halaman harus terdiri dari 2 hingga 120 karakter.' }, 400);
+    const nextName = typeof body.name === 'string' ? body.name.trim() : existing.name;
+    if (nextName.length < 2 || nextName.length > 120) {
+      return c.json({ error: 'Nama layanan harus terdiri dari 2 hingga 120 karakter.' }, 400);
     }
 
     const now = new Date();
     const updated = {
       ...existing,
-      title: nextTitle,
-      slug:
-        typeof body.slug === 'string' && body.slug.trim()
-          ? ensureUniquePageSlug(body.slug, id)
-          : existing.slug,
-      status:
-        body.status === 'Published' || body.status === 'Draft'
-          ? body.status
-          : existing.status,
+      name: nextName,
+      category: VALID_SERVICE_CATEGORIES.includes(body.category)
+        ? body.category
+        : existing.category,
+      price:
+        body.price !== undefined
+          ? Math.max(0, Math.round(Number(body.price) || 0))
+          : existing.price,
+      estimatedDays:
+        body.estimatedDays !== undefined
+          ? Math.min(365, Math.max(1, Math.round(Number(body.estimatedDays) || 7)))
+          : existing.estimatedDays,
+      revisionLimit:
+        body.revisionLimit !== undefined
+          ? Math.min(20, Math.max(0, Math.round(Number(body.revisionLimit) || 0)))
+          : existing.revisionLimit,
+      deliverables:
+        typeof body.deliverables === 'string'
+          ? body.deliverables.trim().slice(0, 400)
+          : existing.deliverables,
+      description:
+        typeof body.description === 'string'
+          ? body.description.trim().slice(0, 400)
+          : existing.description,
+      active: typeof body.active === 'boolean' ? body.active : existing.active,
       updatedAt: formatDateId(now),
       updatedAtIso: now.toISOString(),
     };
 
-    cmsDb.pages = cmsDb.pages.map((p) => (p.id === id ? updated : p));
+    cmsDb.services = cmsDb.services.map((s) => (s.id === id ? updated : s));
     saveCmsDb();
-    return c.json({ page: updated });
+    return c.json({ service: updated });
   });
 
-  app.delete('/api/pages/:id', requireAuth, requireCsrf, (c) => {
+  app.delete('/api/services/:id', requireAuth, requireCsrf, (c) => {
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
     if (!['Owner', 'Admin', 'Editor'].includes(role)) {
-      return c.json({ error: 'Anda tidak memiliki izin memindahkan halaman ke sampah.' }, 403);
+      return c.json({ error: 'Anda tidak memiliki izin memindahkan layanan jasa ke sampah.' }, 403);
     }
 
     const id = c.req.param('id');
-    const target = cmsDb.pages.find((p) => p.id === id && !p.deletedAt);
+    const target = cmsDb.services.find((s) => s.id === id && !s.deletedAt);
     if (!target) {
-      return c.json({ error: 'Halaman tidak ditemukan.' }, 404);
+      return c.json({ error: 'Layanan jasa tidak ditemukan.' }, 404);
     }
 
     target.deletedAt = new Date().toISOString();
     saveCmsDb();
-    return c.json({ ok: true, page: target });
+    return c.json({ ok: true, service: target });
+  });
+
+  // --- CLIENT ORDERS & TRANSACTIONS (PESANAN & TRANSAKSI) CRUD + MOVE TO TRASH ---
+  const VALID_PROJECT_STATUSES = ['Pending', 'InProgress', 'Revision', 'Completed', 'Cancelled'];
+  const VALID_PAYMENT_STATUSES = ['Unpaid', 'DP', 'Paid'];
+  const VALID_PAYMENT_TERMS = ['DP 50%', 'Lunas di Awal', 'Tempo NET 14', 'Tempo NET 30'];
+  const VALID_PAYMENT_METHODS = ['Transfer Bank', 'QRIS', 'E-Wallet'];
+
+  function generateNextInvoiceNumber() {
+    const year = new Date().getFullYear();
+    let maxSeq = 0;
+    const pattern = new RegExp(`^INV-${year}-(\\d+)$`, 'i');
+    for (const o of cmsDb.orders) {
+      const m = String(o.invoiceNumber || '').match(pattern);
+      if (m) {
+        const n = Number.parseInt(m[1], 10);
+        if (n > maxSeq) maxSeq = n;
+      }
+    }
+    return `INV-${year}-${String(maxSeq + 1).padStart(3, '0')}`;
+  }
+
+  function sanitizeWhatsapp(raw) {
+    const digits = String(raw || '').replace(/\D+/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('0')) return `62${digits.slice(1)}`;
+    return digits.slice(0, 18);
+  }
+
+  function computePaymentFields({ totalAmount, paidAmount, paymentStatus, prevPaid, prevStatus }) {
+    const total = Math.max(0, Math.round(Number(totalAmount) || 0));
+    let paid = Math.max(0, Math.min(total, Math.round(Number(paidAmount) || 0)));
+    let status = VALID_PAYMENT_STATUSES.includes(paymentStatus) ? paymentStatus : null;
+
+    if (status && status !== prevStatus && paid === prevPaid) {
+      if (status === 'Paid') paid = total;
+      else if (status === 'Unpaid') paid = 0;
+      else if (status === 'DP' && (paid === 0 || paid >= total)) {
+        paid = Math.round(total * 0.5);
+      }
+    } else if (!status || paid !== prevPaid) {
+      if (total > 0 && paid >= total) status = 'Paid';
+      else if (paid > 0) status = 'DP';
+      else status = 'Unpaid';
+    }
+
+    return { totalAmount: total, paidAmount: paid, paymentStatus: status };
+  }
+
+  app.get('/api/orders', requireAuth, (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin melihat daftar pesanan.' }, 403);
+    }
+
+    const q = String(c.req.query('q') || '').trim().toLowerCase();
+    const status = String(c.req.query('status') || '').trim();
+    const paymentStatus = String(c.req.query('paymentStatus') || '').trim();
+
+    const activeOrders = cmsDb.orders.filter((o) => !o.deletedAt);
+    const counts = {
+      all: activeOrders.length,
+      Pending: activeOrders.filter((o) => o.projectStatus === 'Pending').length,
+      InProgress: activeOrders.filter((o) => o.projectStatus === 'InProgress').length,
+      Revision: activeOrders.filter((o) => o.projectStatus === 'Revision').length,
+      Completed: activeOrders.filter((o) => o.projectStatus === 'Completed').length,
+      Cancelled: activeOrders.filter((o) => o.projectStatus === 'Cancelled').length,
+    };
+
+    const summary = activeOrders.reduce(
+      (acc, o) => {
+        if (o.projectStatus !== 'Cancelled') {
+          acc.totalRevenue += Number(o.paidAmount || 0);
+          acc.totalReceivable += Math.max(0, Number(o.totalAmount || 0) - Number(o.paidAmount || 0));
+        }
+        if (['Pending', 'InProgress', 'Revision'].includes(o.projectStatus)) {
+          acc.activeProjects += 1;
+        }
+        return acc;
+      },
+      { totalRevenue: 0, totalReceivable: 0, activeProjects: 0 },
+    );
+
+    const filtered = activeOrders.filter((o) => {
+      if (status && status !== 'ALL' && o.projectStatus !== status) return false;
+      if (paymentStatus && paymentStatus !== 'ALL' && o.paymentStatus !== paymentStatus) return false;
+      if (q) {
+        const hay = `${o.invoiceNumber} ${o.poNumber || ''} ${o.clientName} ${o.clientCompany || ''} ${o.serviceName} ${o.clientEmail || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const paged = paginateItems(filtered, c);
+    return jsonWithEtag(c, {
+      orders: paged.items,
+      total: paged.total,
+      page: paged.page,
+      limit: paged.limit,
+      totalPages: paged.totalPages,
+      counts,
+      summary,
+    });
+  });
+
+  app.post('/api/orders', requireAuth, requireCsrf, async (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin membuat pesanan.' }, 403);
+    }
+
+    const parsed = await readLargeJson(c);
+    if (parsed.error) {
+      return c.json({ error: parsed.error }, parsed.errorStatus);
+    }
+    const body = parsed.data;
+    const clientName = String(body.clientName || '').trim();
+    if (clientName.length < 2 || clientName.length > 100) {
+      return c.json({ error: 'Nama klien harus terdiri dari 2 hingga 100 karakter.' }, 400);
+    }
+
+    const linkedService = body.serviceId
+      ? cmsDb.services.find((s) => s.id === body.serviceId && !s.deletedAt)
+      : null;
+    const serviceName =
+      String(body.serviceName || '').trim() || linkedService?.name || '';
+    if (serviceName.length < 2) {
+      return c.json({ error: 'Pilih paket layanan atau isi nama jasa pesanan.' }, 400);
+    }
+
+    const rawTotal = body.totalAmount ?? linkedService?.price ?? 0;
+    const payment = computePaymentFields({
+      totalAmount: rawTotal,
+      paidAmount: body.paidAmount ?? 0,
+      paymentStatus: body.paymentStatus,
+      prevPaid: -1,
+      prevStatus: '',
+    });
+
+    const projectStatus = VALID_PROJECT_STATUSES.includes(body.projectStatus)
+      ? body.projectStatus
+      : 'Pending';
+    const paymentTerms = VALID_PAYMENT_TERMS.includes(body.paymentTerms)
+      ? body.paymentTerms
+      : 'DP 50%';
+    const paymentMethod = VALID_PAYMENT_METHODS.includes(body.paymentMethod)
+      ? body.paymentMethod
+      : 'Transfer Bank';
+    const revisionLimit = Math.min(
+      20,
+      Math.max(0, Math.round(Number(body.revisionLimit ?? linkedService?.revisionLimit ?? 2))),
+    );
+    const revisionUsed = Math.min(
+      revisionLimit,
+      Math.max(0, Math.round(Number(body.revisionUsed ?? 0))),
+    );
+
+    const now = new Date();
+    const order = {
+      id: `ord-${crypto.randomUUID()}`,
+      invoiceNumber: generateNextInvoiceNumber(),
+      poNumber: String(body.poNumber || '').trim().slice(0, 60),
+      clientName,
+      clientCompany: String(body.clientCompany || '').trim().slice(0, 120),
+      clientEmail: String(body.clientEmail || '').trim().slice(0, 120),
+      clientWhatsapp: sanitizeWhatsapp(body.clientWhatsapp),
+      serviceId: linkedService?.id || undefined,
+      serviceName: serviceName.slice(0, 140),
+      brief: String(body.brief || '').trim().slice(0, 1000),
+      totalAmount: payment.totalAmount,
+      paidAmount: payment.paidAmount,
+      paymentStatus: payment.paymentStatus,
+      paymentTerms,
+      paymentMethod,
+      projectStatus,
+      revisionUsed,
+      revisionLimit,
+      previewUrl: String(body.previewUrl || '').trim().slice(0, 300),
+      deadline: String(body.deadline || '').trim().slice(0, 20),
+      createdAt: formatDateId(now),
+      updatedAt: formatDateId(now),
+      updatedAtIso: now.toISOString(),
+    };
+
+    cmsDb.orders.unshift(order);
+    saveCmsDb();
+    return c.json({ order }, 201);
+  });
+
+  app.patch('/api/orders/:id', requireAuth, requireCsrf, async (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin mengubah pesanan.' }, 403);
+    }
+
+    const id = c.req.param('id');
+    const existing = cmsDb.orders.find((o) => o.id === id && !o.deletedAt);
+    if (!existing) {
+      return c.json({ error: 'Pesanan tidak ditemukan.' }, 404);
+    }
+
+    const parsed = await readLargeJson(c);
+    if (parsed.error) {
+      return c.json({ error: parsed.error }, parsed.errorStatus);
+    }
+    const body = parsed.data;
+
+    const nextClientName =
+      typeof body.clientName === 'string' ? body.clientName.trim() : existing.clientName;
+    if (nextClientName.length < 2 || nextClientName.length > 100) {
+      return c.json({ error: 'Nama klien harus terdiri dari 2 hingga 100 karakter.' }, 400);
+    }
+
+    const nextServiceName =
+      typeof body.serviceName === 'string' ? body.serviceName.trim() : existing.serviceName;
+    if (nextServiceName.length < 2) {
+      return c.json({ error: 'Nama jasa pesanan tidak boleh kosong.' }, 400);
+    }
+
+    const payment = computePaymentFields({
+      totalAmount: body.totalAmount !== undefined ? body.totalAmount : existing.totalAmount,
+      paidAmount: body.paidAmount !== undefined ? body.paidAmount : existing.paidAmount,
+      paymentStatus: body.paymentStatus ?? existing.paymentStatus,
+      prevPaid: existing.paidAmount,
+      prevStatus: existing.paymentStatus,
+    });
+
+    const nextRevisionLimit =
+      body.revisionLimit !== undefined
+        ? Math.min(20, Math.max(0, Math.round(Number(body.revisionLimit) || 0)))
+        : existing.revisionLimit;
+    const nextRevisionUsed =
+      body.revisionUsed !== undefined
+        ? Math.min(nextRevisionLimit, Math.max(0, Math.round(Number(body.revisionUsed) || 0)))
+        : Math.min(nextRevisionLimit, existing.revisionUsed);
+
+    const now = new Date();
+    const updated = {
+      ...existing,
+      poNumber:
+        typeof body.poNumber === 'string' ? body.poNumber.trim().slice(0, 60) : existing.poNumber,
+      clientName: nextClientName,
+      clientCompany:
+        typeof body.clientCompany === 'string'
+          ? body.clientCompany.trim().slice(0, 120)
+          : existing.clientCompany,
+      clientEmail:
+        typeof body.clientEmail === 'string'
+          ? body.clientEmail.trim().slice(0, 120)
+          : existing.clientEmail,
+      clientWhatsapp:
+        typeof body.clientWhatsapp === 'string'
+          ? sanitizeWhatsapp(body.clientWhatsapp)
+          : existing.clientWhatsapp,
+      serviceId: body.serviceId !== undefined ? body.serviceId || undefined : existing.serviceId,
+      serviceName: nextServiceName.slice(0, 140),
+      brief: typeof body.brief === 'string' ? body.brief.trim().slice(0, 1000) : existing.brief,
+      totalAmount: payment.totalAmount,
+      paidAmount: payment.paidAmount,
+      paymentStatus: payment.paymentStatus,
+      paymentTerms: VALID_PAYMENT_TERMS.includes(body.paymentTerms)
+        ? body.paymentTerms
+        : existing.paymentTerms,
+      paymentMethod: VALID_PAYMENT_METHODS.includes(body.paymentMethod)
+        ? body.paymentMethod
+        : existing.paymentMethod,
+      projectStatus: VALID_PROJECT_STATUSES.includes(body.projectStatus)
+        ? body.projectStatus
+        : existing.projectStatus,
+      revisionUsed: nextRevisionUsed,
+      revisionLimit: nextRevisionLimit,
+      previewUrl:
+        typeof body.previewUrl === 'string'
+          ? body.previewUrl.trim().slice(0, 300)
+          : existing.previewUrl,
+      deadline:
+        typeof body.deadline === 'string' ? body.deadline.trim().slice(0, 20) : existing.deadline,
+      updatedAt: formatDateId(now),
+      updatedAtIso: now.toISOString(),
+    };
+
+    cmsDb.orders = cmsDb.orders.map((o) => (o.id === id ? updated : o));
+    saveCmsDb();
+    return c.json({ order: updated });
+  });
+
+  app.delete('/api/orders/:id', requireAuth, requireCsrf, (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin memindahkan pesanan ke sampah.' }, 403);
+    }
+
+    const id = c.req.param('id');
+    const target = cmsDb.orders.find((o) => o.id === id && !o.deletedAt);
+    if (!target) {
+      return c.json({ error: 'Pesanan tidak ditemukan.' }, 404);
+    }
+
+    target.deletedAt = new Date().toISOString();
+    saveCmsDb();
+    return c.json({ ok: true, order: target });
   });
 
   // --- TAGS / KATEGORI CRUD + POST SYNC + MOVE TO TRASH ---

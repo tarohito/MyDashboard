@@ -9,7 +9,13 @@ import {
   onMount,
   type Component,
 } from 'solid-js';
-import type { PageItem, PostItem, TagItem } from '../data/dashboardStore';
+import {
+  formatCurrencyId,
+  type OrderItem,
+  type PostItem,
+  type ServiceItem,
+  type TagItem,
+} from '../data/dashboardStore';
 import { notifySuccess } from '../data/errorStore';
 import { syncMediaLibrary, type MediaAsset } from '../data/mediaLibrary';
 import { getErrorMessage } from '../services/apiError';
@@ -17,30 +23,34 @@ import {
   emptyTrashApi,
   fetchTrashApi,
   permanentDeleteMediaApi,
-  permanentDeletePageApi,
+  permanentDeleteOrderApi,
   permanentDeletePostApi,
+  permanentDeleteServiceApi,
   permanentDeleteTagApi,
   restoreMediaApi,
-  restorePageApi,
+  restoreOrderApi,
   restorePostApi,
+  restoreServiceApi,
   restoreTagApi,
 } from '../services/cmsClient';
 import { ConfirmModal } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
-import { PagesIcon, PostsIcon, SearchIcon, TagsIcon, TrashIcon } from './Icons';
+import { OrdersIcon, PostsIcon, SearchIcon, ServicesIcon, TagsIcon, TrashIcon } from './Icons';
 import { Pagination } from './Pagination';
 
 interface TrashViewProps {
   onPostRestored: () => void;
-  onPageRestored: () => void;
+  onOrderRestored: () => void;
+  onServiceRestored: () => void;
   onTagRestored: () => void;
 }
 
-type TrashTab = 'all' | 'posts' | 'pages' | 'tags' | 'media';
+type TrashTab = 'all' | 'posts' | 'orders' | 'services' | 'tags' | 'media';
 
 type TrashedEntry =
   | { kind: 'post'; id: string; title: string; subtitle: string; deletedAt?: string; post: PostItem }
-  | { kind: 'page'; id: string; title: string; subtitle: string; deletedAt?: string; page: PageItem }
+  | { kind: 'order'; id: string; title: string; subtitle: string; deletedAt?: string; order: OrderItem }
+  | { kind: 'service'; id: string; title: string; subtitle: string; deletedAt?: string; service: ServiceItem }
   | { kind: 'tag'; id: string; title: string; subtitle: string; deletedAt?: string; tag: TagItem }
   | { kind: 'media'; id: string; title: string; subtitle: string; deletedAt?: string; asset: MediaAsset };
 
@@ -59,14 +69,16 @@ function formatDeletedAt(iso?: string): string {
 
 function entryKindLabel(kind: TrashedEntry['kind']): string {
   if (kind === 'post') return 'Postingan';
-  if (kind === 'page') return 'Halaman';
+  if (kind === 'order') return 'Pesanan';
+  if (kind === 'service') return 'Katalog Jasa';
   if (kind === 'tag') return 'Kategori';
   return 'Gambar';
 }
 
 export const TrashView: Component<TrashViewProps> = (props) => {
   const [trashedPosts, setTrashedPosts] = createSignal<(PostItem & { deletedAt?: string })[]>([]);
-  const [trashedPages, setTrashedPages] = createSignal<(PageItem & { deletedAt?: string })[]>([]);
+  const [trashedOrders, setTrashedOrders] = createSignal<(OrderItem & { deletedAt?: string })[]>([]);
+  const [trashedServices, setTrashedServices] = createSignal<(ServiceItem & { deletedAt?: string })[]>([]);
   const [trashedTags, setTrashedTags] = createSignal<(TagItem & { deletedAt?: string })[]>([]);
   const [trashedMedia, setTrashedMedia] = createSignal<(MediaAsset & { deletedAt?: string })[]>([]);
   const [loading, setLoading] = createSignal(true);
@@ -86,7 +98,8 @@ export const TrashView: Component<TrashViewProps> = (props) => {
     try {
       const data = await fetchTrashApi();
       setTrashedPosts(data.posts);
-      setTrashedPages(data.pages);
+      setTrashedOrders(data.orders);
+      setTrashedServices(data.services);
       setTrashedTags(data.tags);
       setTrashedMedia(data.media);
     } catch (err) {
@@ -109,13 +122,21 @@ export const TrashView: Component<TrashViewProps> = (props) => {
       deletedAt: p.deletedAt,
       post: p,
     }));
-    const pages: TrashedEntry[] = trashedPages().map((pg) => ({
-      kind: 'page',
-      id: pg.id,
-      title: pg.title,
-      subtitle: `${pg.slug} · ${pg.status === 'Published' ? 'Terbit' : 'Draf'}`,
-      deletedAt: pg.deletedAt,
-      page: pg,
+    const orders: TrashedEntry[] = trashedOrders().map((o) => ({
+      kind: 'order',
+      id: o.id,
+      title: `${o.invoiceNumber} — ${o.clientName}`,
+      subtitle: `${o.serviceName} · ${formatCurrencyId(o.totalAmount)}`,
+      deletedAt: o.deletedAt,
+      order: o,
+    }));
+    const services: TrashedEntry[] = trashedServices().map((s) => ({
+      kind: 'service',
+      id: s.id,
+      title: s.name,
+      subtitle: `${s.category} · ${formatCurrencyId(s.price)}`,
+      deletedAt: s.deletedAt,
+      service: s,
     }));
     const tags: TrashedEntry[] = trashedTags().map((t) => ({
       kind: 'tag',
@@ -133,7 +154,7 @@ export const TrashView: Component<TrashViewProps> = (props) => {
       deletedAt: m.deletedAt,
       asset: m,
     }));
-    return [...posts, ...pages, ...tags, ...media].sort((a, b) =>
+    return [...posts, ...orders, ...services, ...tags, ...media].sort((a, b) =>
       String(b.deletedAt || '').localeCompare(String(a.deletedAt || '')),
     );
   });
@@ -143,10 +164,11 @@ export const TrashView: Component<TrashViewProps> = (props) => {
     const q = searchQuery().trim().toLowerCase();
     return allEntries().filter((entry) => {
       if (tab === 'posts' && entry.kind !== 'post') return false;
-      if (tab === 'pages' && entry.kind !== 'page') return false;
+      if (tab === 'orders' && entry.kind !== 'order') return false;
+      if (tab === 'services' && entry.kind !== 'service') return false;
       if (tab === 'tags' && entry.kind !== 'tag') return false;
       if (tab === 'media' && entry.kind !== 'media') return false;
-      if (q && !entry.title.toLowerCase().includes(q)) return false;
+      if (q && !`${entry.title} ${entry.subtitle}`.toLowerCase().includes(q)) return false;
       return true;
     });
   });
@@ -177,11 +199,18 @@ export const TrashView: Component<TrashViewProps> = (props) => {
         notifySuccess(`Postingan "${entry.title}" berhasil dipulihkan.`, {
           title: 'Berhasil Dipulihkan',
         });
-      } else if (entry.kind === 'page') {
-        await restorePageApi(entry.id);
-        setTrashedPages((prev) => prev.filter((p) => p.id !== entry.id));
-        props.onPageRestored();
-        notifySuccess(`Halaman "${entry.title}" berhasil dipulihkan.`, {
+      } else if (entry.kind === 'order') {
+        await restoreOrderApi(entry.id);
+        setTrashedOrders((prev) => prev.filter((o) => o.id !== entry.id));
+        props.onOrderRestored();
+        notifySuccess(`Pesanan "${entry.title}" berhasil dipulihkan.`, {
+          title: 'Berhasil Dipulihkan',
+        });
+      } else if (entry.kind === 'service') {
+        await restoreServiceApi(entry.id);
+        setTrashedServices((prev) => prev.filter((s) => s.id !== entry.id));
+        props.onServiceRestored();
+        notifySuccess(`Layanan "${entry.title}" berhasil dipulihkan.`, {
           title: 'Berhasil Dipulihkan',
         });
       } else if (entry.kind === 'tag') {
@@ -215,9 +244,12 @@ export const TrashView: Component<TrashViewProps> = (props) => {
       if (target.kind === 'post') {
         await permanentDeletePostApi(target.id);
         setTrashedPosts((prev) => prev.filter((p) => p.id !== target.id));
-      } else if (target.kind === 'page') {
-        await permanentDeletePageApi(target.id);
-        setTrashedPages((prev) => prev.filter((p) => p.id !== target.id));
+      } else if (target.kind === 'order') {
+        await permanentDeleteOrderApi(target.id);
+        setTrashedOrders((prev) => prev.filter((o) => o.id !== target.id));
+      } else if (target.kind === 'service') {
+        await permanentDeleteServiceApi(target.id);
+        setTrashedServices((prev) => prev.filter((s) => s.id !== target.id));
       } else if (target.kind === 'tag') {
         await permanentDeleteTagApi(target.id);
         setTrashedTags((prev) => prev.filter((t) => t.id !== target.id));
@@ -242,7 +274,8 @@ export const TrashView: Component<TrashViewProps> = (props) => {
     try {
       await emptyTrashApi();
       setTrashedPosts([]);
-      setTrashedPages([]);
+      setTrashedOrders([]);
+      setTrashedServices([]);
       setTrashedTags([]);
       setTrashedMedia([]);
       setEmptyConfirmOpen(false);
@@ -267,7 +300,8 @@ export const TrashView: Component<TrashViewProps> = (props) => {
           each={[
             { id: 'all' as TrashTab, label: 'Semua', count: () => allEntries().length },
             { id: 'posts' as TrashTab, label: 'Postingan', count: () => trashedPosts().length },
-            { id: 'pages' as TrashTab, label: 'Halaman', count: () => trashedPages().length },
+            { id: 'orders' as TrashTab, label: 'Pesanan', count: () => trashedOrders().length },
+            { id: 'services' as TrashTab, label: 'Katalog Jasa', count: () => trashedServices().length },
             { id: 'tags' as TrashTab, label: 'Kategori', count: () => trashedTags().length },
             { id: 'media' as TrashTab, label: 'Galeri', count: () => trashedMedia().length },
           ]}
@@ -278,12 +312,15 @@ export const TrashView: Component<TrashViewProps> = (props) => {
               <button
                 type="button"
                 aria-current={isActive() ? 'page' : undefined}
-                class={`relative inline-flex items-center gap-2 px-3.5 py-2.5 text-[13.5px] whitespace-nowrap transition-colors cursor-pointer ${
+                class={`relative inline-flex items-center gap-2 px-3.5 py-2.5 text-[13.5px] whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                   isActive()
                     ? 'text-[var(--text-primary)] font-semibold'
                     : 'text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)]'
                 }`}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={(e) => {
+                  setActiveTab(tab.id);
+                  e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                }}
               >
                 <span>{tab.label}</span>
                 <span
@@ -362,7 +399,7 @@ export const TrashView: Component<TrashViewProps> = (props) => {
                 description={
                   searchQuery()
                     ? 'Coba kata kunci lain untuk menemukan item di sampah.'
-                    : 'Postingan, halaman, kategori, atau gambar yang dipindahkan ke sampah akan disimpan sementara di sini.'
+                    : 'Postingan, pesanan, layanan jasa, kategori, atau gambar yang dipindahkan ke sampah akan disimpan sementara di sini.'
                 }
               />
             }
@@ -388,9 +425,14 @@ export const TrashView: Component<TrashViewProps> = (props) => {
                             class="w-14 h-10 rounded-[var(--radius-compact)] object-cover shrink-0 bg-[var(--surface-card)]"
                           />
                         </Match>
-                        <Match when={entry.kind === 'page'}>
+                        <Match when={entry.kind === 'order'}>
                           <span class="w-11 h-11 rounded-[var(--radius-compact)] bg-[var(--surface-card)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
-                            <PagesIcon size={18} />
+                            <OrdersIcon size={18} />
+                          </span>
+                        </Match>
+                        <Match when={entry.kind === 'service'}>
+                          <span class="w-11 h-11 rounded-[var(--radius-compact)] bg-[var(--surface-card)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
+                            <ServicesIcon size={18} />
                           </span>
                         </Match>
                         <Match when={entry.kind === 'tag'}>

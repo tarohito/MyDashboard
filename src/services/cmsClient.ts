@@ -1,4 +1,4 @@
-import type { PageItem, PostItem, TagItem } from '../data/dashboardStore';
+import type { OrderItem, PostItem, ServiceItem, TagItem } from '../data/dashboardStore';
 import type { MediaAsset } from '../data/mediaLibrary';
 import { apiFetchJson, type ApiFetchOptions } from './apiError';
 
@@ -170,7 +170,8 @@ export async function deletePostApi(id: string): Promise<void> {
 // --- Trash (Tempat Sampah) API ---
 export interface TrashPayload {
   posts: (PostItem & { deletedAt?: string })[];
-  pages: (PageItem & { deletedAt?: string })[];
+  orders: (OrderItem & { deletedAt?: string })[];
+  services: (ServiceItem & { deletedAt?: string })[];
   media: (MediaAsset & { deletedAt?: string })[];
   tags: (TagItem & { deletedAt?: string })[];
 }
@@ -181,7 +182,8 @@ export async function fetchTrashApi(): Promise<TrashPayload> {
   });
   return {
     posts: Array.isArray(data.posts) ? data.posts : [],
-    pages: Array.isArray(data.pages) ? data.pages : [],
+    orders: Array.isArray(data.orders) ? data.orders : [],
+    services: Array.isArray(data.services) ? data.services : [],
     media: Array.isArray(data.media) ? data.media : [],
     tags: Array.isArray(data.tags) ? data.tags : [],
   };
@@ -201,16 +203,30 @@ export async function permanentDeletePostApi(id: string): Promise<void> {
   });
 }
 
-export async function restorePageApi(id: string): Promise<PageItem> {
-  const data = await cmsRequest<{ ok: boolean; page: PageItem }>(
-    `/api/trash/pages/${encodeURIComponent(id)}/restore`,
+export async function restoreOrderApi(id: string): Promise<OrderItem> {
+  const data = await cmsRequest<{ ok: boolean; order: OrderItem }>(
+    `/api/trash/orders/${encodeURIComponent(id)}/restore`,
     { method: 'POST' },
   );
-  return data.page;
+  return data.order;
 }
 
-export async function permanentDeletePageApi(id: string): Promise<void> {
-  await cmsRequest<{ ok: boolean }>(`/api/trash/pages/${encodeURIComponent(id)}`, {
+export async function permanentDeleteOrderApi(id: string): Promise<void> {
+  await cmsRequest<{ ok: boolean }>(`/api/trash/orders/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function restoreServiceApi(id: string): Promise<ServiceItem> {
+  const data = await cmsRequest<{ ok: boolean; service: ServiceItem }>(
+    `/api/trash/services/${encodeURIComponent(id)}/restore`,
+    { method: 'POST' },
+  );
+  return data.service;
+}
+
+export async function permanentDeleteServiceApi(id: string): Promise<void> {
+  await cmsRequest<{ ok: boolean }>(`/api/trash/services/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
 }
@@ -249,39 +265,79 @@ export async function emptyTrashApi(): Promise<void> {
   });
 }
 
-// --- Pages (Halaman) API ---
-export async function fetchPagesApi(): Promise<PageItem[]> {
-  const data = await cmsRequest<{ pages: PageItem[] }>('/api/pages', {
+// --- Services (Katalog Jasa) API ---
+export async function fetchServicesApi(): Promise<ServiceItem[]> {
+  const data = await cmsRequest<{ services: ServiceItem[] }>('/api/services', {
     method: 'GET',
   });
-  return Array.isArray(data.pages) ? data.pages : [];
+  return Array.isArray(data.services) ? data.services : [];
 }
 
-export async function createPageApi(
-  payload: Omit<PageItem, 'id' | 'updatedAt'>,
-): Promise<PageItem> {
-  const data = await cmsRequest<{ page: PageItem }>('/api/pages', {
+export async function createServiceApi(
+  payload: Omit<ServiceItem, 'id' | 'updatedAt' | 'updatedAtIso'>,
+): Promise<ServiceItem> {
+  const data = await cmsRequest<{ service: ServiceItem }>('/api/services', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  return data.page;
+  return data.service;
 }
 
-export async function updatePageApi(
+export async function updateServiceApi(
   id: string,
-  payload: Partial<Omit<PageItem, 'id' | 'updatedAt'>>,
-): Promise<PageItem> {
-  const data = await cmsRequest<{ page: PageItem }>(`/api/pages/${encodeURIComponent(id)}`, {
+  payload: Partial<Omit<ServiceItem, 'id' | 'updatedAt' | 'updatedAtIso'>>,
+): Promise<ServiceItem> {
+  const data = await cmsRequest<{ service: ServiceItem }>(
+    `/api/services/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+  );
+  return data.service;
+}
+
+export async function deleteServiceApi(id: string): Promise<void> {
+  await cmsRequest<{ ok: boolean }>(`/api/services/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+// --- Orders & Transactions (Pesanan & Transaksi) API ---
+export async function fetchOrdersApi(): Promise<OrderItem[]> {
+  const data = await cmsRequest<{ orders: OrderItem[] }>('/api/orders', {
+    method: 'GET',
+  });
+  return Array.isArray(data.orders) ? data.orders : [];
+}
+
+export async function createOrderApi(
+  payload: Omit<OrderItem, 'id' | 'invoiceNumber' | 'createdAt' | 'updatedAt' | 'updatedAtIso'>,
+): Promise<OrderItem> {
+  const data = await cmsRequest<{ order: OrderItem }>('/api/orders', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return data.order;
+}
+
+export async function updateOrderApi(
+  id: string,
+  payload: Partial<Omit<OrderItem, 'id' | 'invoiceNumber' | 'createdAt' | 'updatedAt' | 'updatedAtIso'>>,
+): Promise<OrderItem> {
+  const data = await cmsRequest<{ order: OrderItem }>(`/api/orders/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  return data.page;
+  return data.order;
 }
 
-export async function deletePageApi(id: string): Promise<void> {
-  await cmsRequest<{ ok: boolean }>(`/api/pages/${encodeURIComponent(id)}`, {
+export async function deleteOrderApi(id: string): Promise<void> {
+  await cmsRequest<{ ok: boolean }>(`/api/orders/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
 }

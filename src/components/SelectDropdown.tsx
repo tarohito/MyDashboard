@@ -6,7 +6,7 @@ export interface SelectOption<T extends string = string> {
   value: T;
   label: string;
   description?: string;
-  tone?: 'success' | 'brand' | 'warn' | 'neutral';
+  tone?: 'success' | 'brand' | 'warn' | 'danger' | 'neutral';
 }
 
 interface SelectDropdownProps<T extends string = string> {
@@ -14,7 +14,7 @@ interface SelectDropdownProps<T extends string = string> {
   options: SelectOption<T>[];
   onChange: (value: T) => void;
   variant?: 'field' | 'pill';
-  tone?: 'success' | 'brand' | 'warn' | 'neutral';
+  tone?: 'success' | 'brand' | 'warn' | 'danger' | 'neutral';
   ariaLabel?: string;
 }
 
@@ -103,6 +103,7 @@ export function SelectDropdown<T extends string = string>(
     if (tone === 'success') return 'is-success';
     if (tone === 'brand') return 'is-brand';
     if (tone === 'warn') return 'is-warn';
+    if (tone === 'danger') return 'is-danger';
     return 'is-neutral';
   };
 

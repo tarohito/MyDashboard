@@ -31,7 +31,11 @@ export function canManageAllPosts(role: string): boolean {
   return role === 'Owner' || role === 'Admin' || role === 'Editor';
 }
 
-export function canManagePagesAndTags(role: string): boolean {
+export function canManageTags(role: string): boolean {
+  return role === 'Owner' || role === 'Admin' || role === 'Editor';
+}
+
+export function canManageOrders(role: string): boolean {
   return role === 'Owner' || role === 'Admin' || role === 'Editor';
 }
 

@@ -1,6 +1,6 @@
 import { Match, Show, Switch, type Component } from 'solid-js';
 
-export type EmptyStateVariant = 'posts' | 'pages' | 'tags' | 'users' | 'ssh' | 'search';
+export type EmptyStateVariant = 'posts' | 'orders' | 'services' | 'tags' | 'users' | 'ssh' | 'search';
 
 interface EmptyStateProps {
   variant: EmptyStateVariant;
@@ -36,16 +36,20 @@ const EmptyIllustration: Component<{ variant: EmptyStateVariant; size: number }>
         <path d="m47 53 1.2-4.2 6.3-6.3a1.6 1.6 0 0 1 2.3 2.3l-6.3 6.3L47 53Z" />
       </Match>
 
-      {/* Stacked Web Pages / Layout */}
-      <Match when={props.variant === 'pages'}>
-        <rect x="12" y="14" width="44" height="36" rx="5" />
-        <path d="M12 24h44" />
-        <circle cx="18" cy="19" r="1.2" fill="currentColor" stroke="none" />
-        <circle cx="23" cy="19" r="1.2" fill="currentColor" stroke="none" />
-        <circle cx="28" cy="19" r="1.2" fill="currentColor" stroke="none" />
-        <path d="M20 33h14" />
-        <path d="M20 40h22" />
-        <path d="M22 56h32a6 6 0 0 0 6-6V26" />
+      {/* Client Service Orders / Invoice */}
+      <Match when={props.variant === 'orders'}>
+        <path d="M16 12h40v48l-6-4-7 4-7-4-7 4-7-4-6 4V12Z" />
+        <path d="M25 25h22" />
+        <path d="M25 34h22" />
+        <path d="M25 43h14" />
+      </Match>
+
+      {/* Services Briefcase */}
+      <Match when={props.variant === 'services'}>
+        <rect x="12" y="22" width="48" height="36" rx="5" />
+        <path d="M26 22v-5a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v5" />
+        <path d="M12 36h48" />
+        <path d="M31 36v5h10v-5" />
       </Match>
 
       {/* Category Tag */}

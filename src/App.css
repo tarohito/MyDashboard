@@ -1919,6 +1919,11 @@ td .select-dropdown-wrap {
   color: #c2410c;
 }
 
+.status-select-trigger.is-danger {
+  background-color: #fef2f2;
+  color: #b91c1c;
+}
+
 .status-select-trigger.is-neutral {
   background-color: #eef0f4;
   color: #4b5563;
@@ -2033,6 +2038,10 @@ td .select-dropdown-wrap {
 
 .option-dot.is-warn {
   background-color: #ea580c;
+}
+
+.option-dot.is-danger {
+  background-color: #dc2626;
 }
 
 .option-dot.is-neutral {
@@ -2992,6 +3001,12 @@ td .select-dropdown-wrap {
   color: #fcd34d;
 }
 
+:root[data-theme='dark'] .status-select-trigger.is-danger,
+:root[data-theme='dark'] .status-pill.is-danger {
+  background-color: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+}
+
 :root[data-theme='dark'] .status-select-trigger.is-neutral,
 :root[data-theme='dark'] .status-pill.is-neutral {
   background-color: #252c3f;
@@ -3267,4 +3282,46 @@ td .select-dropdown-wrap {
 .tiptap-content.resize-cursor {
   cursor: col-resize;
 }
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .invoice-print-backdrop,
+  .invoice-print-backdrop * {
+    visibility: visible;
+  }
+
+  .invoice-print-backdrop {
+    position: fixed !important;
+    inset: 0 !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    backdrop-filter: none !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+  }
+
+  .invoice-print-sheet {
+    max-width: 100% !important;
+    max-height: none !important;
+    width: 100% !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .invoice-paper {
+    border: none !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
 }

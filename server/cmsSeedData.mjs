@@ -1,4 +1,4 @@
-export const CMS_SEED_VERSION = 2;
+export const CMS_SEED_VERSION = 3;
 
 function formatDateId(date) {
   return new Intl.DateTimeFormat('id-ID', {
@@ -154,50 +154,150 @@ export const DEFAULT_POSTS = POST_SEEDS.map(([title, tag, status, author, views,
   };
 });
 
-const PAGE_SEEDS = [
-  ['Tentang Publikasi', '/tentang', 'Published'],
-  ['Kebijakan Privasi', '/kebijakan-privasi', 'Published'],
-  ['Syarat & Ketentuan', '/syarat-ketentuan', 'Published'],
-  ['Hubungi Redaksi', '/kontak', 'Published'],
-  ['Susunan Redaksi', '/redaksi', 'Published'],
-  ['Pedoman Media Siber', '/pedoman-media', 'Published'],
-  ['Karier & Magang', '/karier', 'Published'],
-  ['Pasang Iklan & Sponsorship', '/iklan', 'Published'],
-  ['Kolaborasi & Kemitraan', '/kolaborasi', 'Published'],
-  ['Pertanyaan Umum (FAQ)', '/faq', 'Published'],
-  ['Panduan Kontributor Penulis', '/panduan-penulis', 'Published'],
-  ['Arsip Artikel Lengkap', '/arsip', 'Published'],
-  ['Langganan Buletin Mingguan', '/buletin', 'Published'],
-  ['Komunitas Pembaca', '/komunitas', 'Published'],
-  ['Daftar Mitra Teknologi', '/mitra', 'Published'],
-  ['Halaman Sponsor Resmi', '/sponsor', 'Draft'],
-  ['Keamanan & Pelaporan Bug', '/keamanan', 'Published'],
-  ['Lisensi Konten & Penggunaan', '/lisensi', 'Published'],
-  ['Pemberitahuan Hak Cipta', '/hak-cipta', 'Published'],
-  ['Peta Situs Publikasi', '/peta-situs', 'Published'],
-  ['Catatan Perubahan (Changelog)', '/changelog', 'Published'],
-  ['Peta Jalan Publik', '/roadmap', 'Draft'],
-  ['Status Layanan & Uptime', '/status-layanan', 'Published'],
-  ['Dokumentasi API Publik', '/dokumentasi-api', 'Draft'],
-  ['Press Kit & Aset Merek', '/press-kit', 'Published'],
-  ['Agenda Acara & Webinar', '/acara', 'Published'],
-  ['Katalog Podcast Redaksi', '/podcast', 'Draft'],
-  ['Pustaka E-Book Gratis', '/ebook', 'Published'],
-  ['Kumpulan Studi Kasus', '/studi-kasus', 'Draft'],
-  ['Pusat Bantuan & Dukungan', '/dukungan', 'Published'],
+const SERVICE_SEEDS = [
+  ['Landing Page Bisnis Konversi Tinggi', 'Website', 3500000, 7, 2, 'Desain responsif, copywriting hero, formulir WhatsApp, SEO dasar, deploy Cloudflare', 'Cocok untuk kampanye iklan, peluncuran produk, atau profil jasa UMKM yang siap terima leads.', true],
+  ['Website Company Profile Profesional', 'Website', 7500000, 14, 3, '5–8 halaman responsif, CMS blog, optimasi kecepatan, integrasi domain & email bisnis', 'Membangun kredibilitas perusahaan di mata klien korporat dan calon mitra strategis.', true],
+  ['Toko Online / E-Commerce Custom', 'Website', 14500000, 21, 3, 'Katalog produk, keranjang belanja, integrasi Midtrans/QRIS, dashboard pesanan, ongkir otomatis', 'Solusi toko daring tanpa biaya komisi marketplace dengan kendali penuh atas data pelanggan.', true],
+  ['Web Aplikasi & Dashboard Internal', 'Website', 22000000, 30, 3, 'Autentikasi peran, CRUD database D1, laporan analitik, ekspor CSV/PDF, dokumentasi API', 'Sistem operasional custom untuk mengelola inventaris, CRM, atau transaksi bisnis secara real-time.', true],
+  ['Redesign Website & Optimasi Speed', 'Website', 5500000, 10, 2, 'Audit Core Web Vitals, perombakan UI modern, kompresi aset Cloudinary, perbaikan SEO teknis', 'Menyegarkan tampilan website lama agar lebih modern, mobile-friendly, dan tembus skor 95+ Lighthouse.', true],
+  ['Website Portofolio Kreatif / Studio', 'Website', 4500000, 10, 2, 'Galeri studi kasus interaktif, animasi halus, mode gelap/terang, formulir konsultasi', 'Dirancang khusus untuk arsitek, fotografer, agensi, atau konsultan independen.', true],
+  ['Microsite Event & Registrasi Peserta', 'Website', 4000000, 7, 2, 'Jadwal acara, profil pembicara, formulir tiket, konfirmasi email otomatis, countdown', 'Halaman promosi cepat untuk seminar, konferensi, pameran, atau peluncuran produk musiman.', true],
+  ['Portal Berita & Publikasi Editorial', 'Website', 12000000, 18, 3, 'CMS artikel lengkap, manajemen kategori, JSON-LD SEO, sitemap otomatis, caching edge', 'Arsitektur media digital berkecepatan tinggi yang siap menangani ribuan artikel dan pembaca.', true],
+  ['Desain UI/UX Aplikasi Mobile (iOS/Android)', 'Desain UI/UX', 9500000, 14, 3, 'Wireframe alur pengguna, 20–30 layar high-fidelity Figma, prototipe klik, panduan komponen', 'Desain antarmuka aplikasi seluler yang intuitif dan siap langsung diserahkan ke tim developer.', true],
+  ['Desain UI/UX Website SaaS & Dashboard', 'Desain UI/UX', 8500000, 12, 3, 'Sistem desain token warna, komponen tabel & form, mode terang/gelap, prototipe Figma', 'Merancang pengalaman kerja dashboard B2B yang rapi, padat informasi namun tetap mudah dipahami.', true],
+  ['Design System & Pustaka Komponen Figma', 'Desain UI/UX', 11000000, 15, 2, 'Token warna/tipografi, 40+ komponen auto-layout varian, dokumentasi penggunaan tim', 'Fondasi visual terstandar agar tim desain dan engineering bekerja lebih cepat dan konsisten.', true],
+  ['Audit UX & Usability Testing Produk', 'Desain UI/UX', 4500000, 7, 1, 'Laporan temuan friksi, rekomendasi perbaikan wireframe, prioritas peningkatan konversi', 'Mengidentifikasi titik drop-off pengguna pada alur pendaftaran, checkout, atau onboarding.', true],
+  ['Prototipe Interaktif Pitch Deck Investor', 'Desain UI/UX', 5000000, 8, 2, 'Alur demo produk interaktif Figma, 10–15 layar utama, panduan presentasi investor', 'Membantu founder memvalidasi ide dan memukau investor sebelum biaya coding penuh dimulai.', true],
+  ['Paket Desain Landing Page (Figma Only)', 'Desain UI/UX', 2500000, 5, 2, 'Desain desktop & mobile di Figma, aset ikon terstruktur, siap slicing ke kode', 'Khusus tim yang sudah memiliki developer internal dan membutuhkan desain visual konversi tinggi.', true],
+  ['Identitas Merek & Logo Lengkap', 'Branding', 6500000, 12, 3, '3 konsep logo utama, palet warna, tipografi, kartu nama, kop surat, Brand Guidelines PDF', 'Membangun karakter visual bisnis yang berkesan, konsisten, dan siap dipakai di media cetak maupun digital.', true],
+  ['Desain Logo Profesional UMKM', 'Branding', 2200000, 5, 2, '2 alternatif konsep logo, file vektor AI/SVG/PNG transparan, panduan warna dasar', 'Pilihan hemat untuk brand baru yang ingin tampil profesional sejak hari pertama.', true],
+  ['Paket Desain Feed & Konten Media Sosial', 'Branding', 2800000, 7, 2, '18 desain feed/carousel, 6 template story, panduan grid visual, file siap edit', 'Menjaga konsistensi estetika akun Instagram/LinkedIn bisnis Anda selama satu bulan penuh.', true],
+  ['Desain Company Profile PDF & Pitch Deck', 'Branding', 3800000, 7, 2, '16–24 slide presentasi bisnis, infografis custom, format PDF cetak & editable', 'Materi presentasi meyakinkan untuk pengajuan tender B2B, kemitraan, atau penggalangan dana.', true],
+  ['Desain Kemasan Produk (Packaging)', 'Branding', 3500000, 9, 2, 'Desain dieline siap cetak, mockup 3D realistis, file CMYK resolusi tinggi', 'Meningkatkan daya tarik produk F&B, kosmetik, atau ritel di rak toko maupun foto katalog.', true],
+  ['Brand Refresh & Modernisasi Visual', 'Branding', 5000000, 10, 2, 'Penyegaran logo lama, pembaruan palet warna digital, template presentasi & sosial media', 'Memperbarui tampilan brand mapan agar tetap relevan bagi audiens generasi baru.', true],
+  ['Maintenance Website Bulanan (Basic)', 'Maintenance', 1200000, 30, 2, 'Backup rutin, pembaruan konten minor, pantau uptime 24/7, laporan bulanan', 'Menjaga website bisnis selalu aktif, aman, dan diperbarui tanpa perlu merekrut staf IT penuh waktu.', true],
+  ['Maintenance & Growth Retainer (Pro)', 'Maintenance', 3200000, 30, 4, 'Semua fitur Basic, 8 jam pengembangan fitur/UI bulanan, optimasi SEO & performa berkala', 'Kemitraan teknis berkelanjutan untuk bisnis yang aktif bereksperimen dan menambah fitur.', true],
+  ['Migrasi Server ke Cloudflare & Cloudinary', 'Maintenance', 2500000, 4, 1, 'Pemindahan DNS, setup Workers/Pages, migrasi media ke Cloudinary CDN, zero-downtime cutover', 'Memangkas biaya hosting bulanan sekaligus mempercepat waktu muat website secara global.', true],
+  ['Audit Keamanan & Perbaikan Website', 'Maintenance', 2800000, 5, 1, 'Pemindaian celah XSS/CSRF, pemasangan header keamanan, rotasi kredensial, hardening SSL', 'Melindungi website dan dashboard admin dari serangan bot maupun kebocoran sesi.', true],
+  ['Setup SEO Teknis, Schema & Search Console', 'Maintenance', 1800000, 5, 1, 'Konfigurasi sitemap.xml, robots.txt, JSON-LD, llms.txt, audit meta tag & indexing', 'Pondasi optimasi agar halaman bisnis dan artikel blog lebih mudah tampil di Google & AI Search.', true],
+  ['Integrasi Payment Gateway (Midtrans/Xendit)', 'Website', 4800000, 7, 2, 'Checkout QRIS/VA/E-Wallet, webhook verifikasi otomatis, catatan status transaksi, pengujian sandbox', 'Mengotomatiskan penerimaan pembayaran klien dan rekonsiliasi status lunas di sistem Anda.', true],
+  ['Website Booking & Reservasi Klinik/Studio', 'Website', 9800000, 16, 3, 'Kalender jadwal tersedia, pemilihan layanan, notifikasi WhatsApp, manajemen antrean admin', 'Memudahkan pelanggan memesan jadwal layanan sendiri 24 jam tanpa antri balas chat manual.', true],
+  ['Desain Sistem Ikon & Ilustrasi Custom', 'Branding', 3000000, 8, 2, '20 ikon custom konsisten + 4 ilustrasi hero vektor SVG, lisensi komersial penuh', 'Memberi ciri khas visual orisinal pada website dan aplikasi agar tidak terlihat seperti template.', true],
+  ['Konsultasi Arsitektur Produk & Vibecode Sprint', 'Website', 3500000, 5, 2, 'Sesi bedah arsitektur, MVP fungsional siap deploy, review kode & struktur database', 'Pendampingan cepat mengubah ide bisnis menjadi prototipe web nyata dalam hitungan hari.', false],
+  ['Pembuatan Template Email Newsletter HTML', 'Desain UI/UX', 1600000, 4, 2, '3 template email responsif (welcome, promo, digest), uji tampilan Gmail/Apple Mail', 'Memastikan kampanye email bisnis tampil rapi dan profesional di semua aplikasi email.', false],
 ];
 
-export const DEFAULT_PAGES = PAGE_SEEDS.map(([title, slug, status], idx) => {
-  const d = daysAgo(idx * 2 + 2);
-  return {
-    id: `page-${idx + 1}`,
-    title,
-    slug,
-    status,
-    updatedAt: formatDateId(d),
-    updatedAtIso: d.toISOString(),
-  };
-});
+export const DEFAULT_SERVICES = SERVICE_SEEDS.map(
+  ([name, category, price, estimatedDays, revisionLimit, deliverables, description, active], idx) => {
+    const d = daysAgo(idx * 2 + 1);
+    return {
+      id: `svc-${idx + 1}`,
+      name,
+      category,
+      price,
+      estimatedDays,
+      revisionLimit,
+      deliverables,
+      description,
+      active,
+      updatedAt: formatDateId(d),
+      updatedAtIso: d.toISOString(),
+    };
+  },
+);
+
+const ORDER_SEEDS = [
+  // [clientName, clientCompany, poNumber, email, wa, serviceIdx, projectStatus, paymentStatus, paymentTerms, paymentMethod, revUsed, deadlineDaysOffset, previewUrl, brief]
+  ['Rendra Prakarsa', 'PT Nusantara Logistik Digital', 'PO/NLD/2026/084', 'rendra@nusantaralogistik.co.id', '6281234500101', 1, 'InProgress', 'DP', 'DP 50%', 'Transfer Bank', 1, 8, 'https://staging.rolab.id/nld-web', 'Company profile bilingual (ID/EN) dengan halaman tracking armada dan kalkulator estimasi ongkir.'],
+  ['Salsa Maharani', 'Kopi Senja Roastery', '', 'salsa@kopisenja.id', '6281398700202', 0, 'Revision', 'DP', 'DP 50%', 'QRIS', 1, 3, 'https://staging.rolab.id/kopi-senja', 'Landing page promo paket langganan biji kopi bulanan untuk iklan Meta Ads.'],
+  ['Bambang Sutrisno', 'CV Karya Mandiri Konstruksi', 'PO/KMK/2026/019', 'bambang@karyamandiri.co.id', '6281122300303', 1, 'Completed', 'Paid', 'Tempo NET 14', 'Transfer Bank', 2, -5, 'https://karyamandiri.co.id', 'Website profil kontraktor + galeri proyek gedung bertingkat dan form permintaan penawaran tender.'],
+  ['Dinda Puspita', 'Lumina Skincare Indonesia', '', 'dinda@luminaskincare.id', '6285678900404', 2, 'InProgress', 'DP', 'DP 50%', 'Transfer Bank', 0, 12, 'https://staging.rolab.id/lumina-shop', 'Toko online 25 SKU skincare lengkap dengan checkout Midtrans QRIS dan voucher reseller.'],
+  ['Haryo Wibowo', 'PT Sinar Medika Utama', 'PO/SMU/2026/112', 'haryo@sinarmedika.co.id', '6281288900505', 26, 'Pending', 'Unpaid', 'Tempo NET 30', 'Transfer Bank', 0, 18, '', 'Sistem booking jadwal dokter untuk 3 cabang klinik di Jakarta dan Tangerang.'],
+  ['Aurel Setiawan', 'Studio Arsitek RuangTeduh', '', 'aurel@ruangteduh.studio', '6281766500606', 5, 'Completed', 'Paid', 'DP 50%', 'Transfer Bank', 2, -9, 'https://ruangteduh.studio', 'Website portofolio minimalis bergaya editorial dengan filter kategori residensial dan komersial.'],
+  ['Fikri Alamsyah', 'PT FinPay Solusi Nusantara', 'PO/FPS/2026/053', 'fikri@finpay.co.id', '6281199800707', 9, 'Revision', 'DP', 'DP 50%', 'Transfer Bank', 2, 4, 'https://figma.com/file/finpay-dashboard', 'Redesign UI/UX dashboard merchant transaksi harian dengan mode gelap dan grafik arus kas.'],
+  ['Nadia Larasati', 'Dapur Sehat Catering', '', 'nadia@dapursehat.id', '6285211200808', 14, 'Completed', 'Paid', 'Lunas di Awal', 'QRIS', 1, -12, 'https://drive.rolab.id/dapursehat-brand', 'Paket identitas merek baru, logo, warna pastel segar, dan panduan kemasan box katering.'],
+  ['Teguh Prasetyo', 'PT Agritech Pangan Lestari', 'PO/APL/2026/037', 'teguh@agritechpangan.id', '6281233400909', 3, 'InProgress', 'DP', 'Tempo NET 30', 'Transfer Bank', 1, 16, 'https://staging.rolab.id/agritech-erp', 'Dashboard internal pencatatan panen mitra petani dan penerbitan surat jalan gudang.'],
+  ['Vania Kusumadewi', 'Atelier Batik Kencana', '', 'vania@batikkencana.com', '6281877601010', 4, 'Pending', 'Unpaid', 'DP 50%', 'E-Wallet', 0, 10, '', 'Redesign website toko batik lawas agar cepat di mobile dan foto katalog tampil tajam.'],
+  ['Ridwan Hakim', 'Bintang Properti Syariah', '', 'ridwan@bintangproperti.id', '6281344501111', 0, 'Completed', 'Paid', 'Lunas di Awal', 'Transfer Bank', 1, -3, 'https://bintangproperti.id/cluster-baru', 'Landing page peluncuran perumahan 48 unit lengkap simulasi cicilan dan tombol survey lokasi.'],
+  ['Melisa Hartono', 'PT Cakra Energi Bersih', 'PO/CEB/2026/091', 'melisa@cakraenergi.co.id', '6281155601212', 17, 'Revision', 'DP', 'Tempo NET 14', 'Transfer Bank', 1, 2, 'https://drive.rolab.id/cakra-deck', 'Pitch deck & company profile 24 halaman untuk presentasi proyek panel surya industri.'],
+  ['Yusuf Ramadhan', 'KelasKoding Bootcamp', '', 'yusuf@kelaskoding.id', '6285788901313', 6, 'InProgress', 'Paid', 'Lunas di Awal', 'QRIS', 0, 6, 'https://staging.rolab.id/kelaskoding-summit', 'Microsite pendaftaran Tech Career Summit 2026 dengan integrasi formulir peserta.'],
+  ['Kartika Sari', 'Klinik Gigi SenyumCerah', '', 'kartika@senyumcerah.id', '6281299001414', 20, 'Completed', 'Paid', 'Lunas di Awal', 'Transfer Bank', 0, -1, 'https://senyumcerah.id', 'Maintenance bulanan Desember: update jadwal dokter, tambah 3 promo scaling, dan backup penuh.'],
+  ['Dennis Tanuwijaya', 'PT Vektor Teknologi Global', 'PO/VTG/2026/208', 'dennis@vektortech.id', '6281166701515', 10, 'InProgress', 'DP', 'Tempo NET 30', 'Transfer Bank', 1, 11, 'https://figma.com/file/vektor-ds', 'Pembuatan Design System Figma 50 komponen untuk menyatukan 3 produk web perusahaan.'],
+  ['Putra Mahendra', 'Bengkel Motor Custom Garage88', '', 'putra@garage88.id', '6285322101616', 15, 'Completed', 'Paid', 'Lunas di Awal', 'E-Wallet', 2, -15, 'https://drive.rolab.id/garage88-logo', 'Desain logo maskot vintage minimalis untuk merchandise kaos, stiker, dan papan nama bengkel.'],
+  ['Shinta Permatasari', 'Yayasan Pendidikan Cendekia', 'PO/YPC/2026/014', 'shinta@cendekia.or.id', '6281244501717', 7, 'Pending', 'DP', 'DP 50%', 'Transfer Bank', 0, 20, '', 'Portal berita sekolah & jurnal guru lengkap manajemen kategori dan arsip pengumuman PPDB.'],
+  ['Reza Pahlevi', 'PT Optima Distribusi Mandiri', 'PO/ODM/2026/076', 'reza@optimadistribusi.co.id', '6281188701818', 22, 'Completed', 'Paid', 'Tempo NET 14', 'Transfer Bank', 0, -7, 'https://optimadistribusi.co.id', 'Migrasi hosting lama ke Cloudflare Workers + optimasi 400 gambar katalog ke Cloudinary.'],
+  ['Citra Anggraini', 'Bloom Florist Jakarta', '', 'citra@bloomflorist.id', '6281922301919', 16, 'InProgress', 'Paid', 'Lunas di Awal', 'QRIS', 1, 5, 'https://drive.rolab.id/bloom-ig', '18 desain konten Instagram edisi akhir tahun dan template story katalog buket harian.'],
+  ['Ardiansyah Putra', 'Kantor Hukum Ardi & Rekan', '', 'ardi@ardirekan.law', '6281277802020', 1, 'Cancelled', 'Unpaid', 'DP 50%', 'Transfer Bank', 0, 14, '', 'Website profil firma hukum — proyek ditunda oleh klien hingga kuartal kedua tahun depan.'],
+  ['Lestari Wulandari', 'PT Graha Wisata Nusantara', 'PO/GWN/2026/062', 'lestari@grahawisata.co.id', '6281133402121', 8, 'InProgress', 'DP', 'DP 50%', 'Transfer Bank', 1, 13, 'https://figma.com/file/grahawisata-app', 'Desain UI/UX aplikasi pemesanan paket wisata domestik dan manajemen itinerary pelanggan.'],
+  ['Guntur Saputra', 'Sate Taichan Bang Guntur', '', 'guntur@taichanguntur.id', '6285611202222', 18, 'Completed', 'Paid', 'Lunas di Awal', 'QRIS', 1, -18, 'https://drive.rolab.id/taichan-pack', 'Desain kemasan kotak take-away tahan minyak + stiker segel untuk 5 gerai franchise.'],
+  ['Clara Nathania', 'PT Kosmetika Alami Jaya', 'PO/KAJ/2026/141', 'clara@kosmetikaalami.co.id', '6281255602323', 19, 'Revision', 'DP', 'Tempo NET 14', 'Transfer Bank', 1, 3, 'https://drive.rolab.id/kaj-refresh', 'Penyegaran identitas merek 10 tahun perusahaan dan pembaruan guideline katalog distributor.'],
+  ['Bayu Segara', 'Segara Marine Charter', '', 'bayu@segaracharter.com', '6281377802424', 25, 'InProgress', 'DP', 'DP 50%', 'Transfer Bank', 0, 7, 'https://staging.rolab.id/segara-pay', 'Integrasi pembayaran DP booking kapal wisata menggunakan Midtrans Virtual Account & kartu kredit.'],
+  ['Maya Indriani', 'Ruang Psikologi Harmoni', '', 'maya@psikologiharmoni.id', '6285899002525', 24, 'Completed', 'Paid', 'Lunas di Awal', 'QRIS', 0, -6, 'https://psikologiharmoni.id', 'Setup SEO teknis, Google Search Console, sitemap XML, dan struktur artikel layanan konseling.'],
+  ['Eko Wahyudi', 'PT Sentosa Manufaktur Baja', 'PO/SMB/2026/305', 'eko@sentosabaja.co.id', '6281144502626', 23, 'Completed', 'Paid', 'Tempo NET 30', 'Transfer Bank', 1, -10, 'https://sentosabaja.co.id', 'Audit keamanan portal distributor, penambalan celah autentikasi, dan pemasangan header CSP.'],
+  ['Niken Ayuningtyas', 'Karya Keramik Jogja', '', 'niken@karyakeramik.id', '6281566702727', 13, 'Pending', 'Unpaid', 'DP 50%', 'E-Wallet', 0, 9, '', 'Desain landing page Figma untuk pameran ekspor keramik artisan ke pasar Eropa.'],
+  ['Stefanus Gunawan', 'PT Awan Data Indonesia', 'PO/ADI/2026/099', 'stefanus@awandata.co.id', '6281266702828', 21, 'InProgress', 'Paid', 'Tempo NET 14', 'Transfer Bank', 1, 15, 'https://awandata.co.id', 'Retainer bulanan Pro: pembaruan kalkulator harga cloud dan optimasi halaman dokumentasi.'],
+  ['Rizky Fauzan', 'FitLab Gym & Wellness', '', 'rizky@fitlab.id', '6285744502929', 11, 'Completed', 'Paid', 'DP 50%', 'Transfer Bank', 1, -4, 'https://drive.rolab.id/fitlab-audit', 'Audit UX alur pendaftaran member baru di web mobile yang sebelumnya memiliki bounce rate tinggi.'],
+  ['Hana Salsabila', 'EduPlay Startup', '', 'hana@eduplay.id', '6281899003030', 12, 'Cancelled', 'Unpaid', 'DP 50%', 'Transfer Bank', 0, 12, '', 'Prototipe pitch deck investor — klien memutuskan fokus riset kurikulum terlebih dahulu.'],
+];
+
+export const DEFAULT_ORDERS = ORDER_SEEDS.map(
+  (
+    [
+      clientName,
+      clientCompany,
+      poNumber,
+      clientEmail,
+      clientWhatsapp,
+      serviceIdx,
+      projectStatus,
+      paymentStatus,
+      paymentTerms,
+      paymentMethod,
+      revisionUsed,
+      deadlineDaysOffset,
+      previewUrl,
+      brief,
+    ],
+    idx,
+  ) => {
+    const svc = DEFAULT_SERVICES[serviceIdx % DEFAULT_SERVICES.length];
+    const createdDate = daysAgo(idx * 2 + 1);
+    const deadlineDate = new Date(Date.UTC(2026, 11, 7, 9, 0, 0) + deadlineDaysOffset * 24 * 60 * 60 * 1000);
+    const totalAmount = svc.price;
+    const paidAmount =
+      paymentStatus === 'Paid'
+        ? totalAmount
+        : paymentStatus === 'DP'
+          ? Math.round(totalAmount * 0.5)
+          : 0;
+    const seq = String(30 - idx).padStart(3, '0');
+    return {
+      id: `ord-${idx + 1}`,
+      invoiceNumber: `INV-2026-${seq}`,
+      poNumber,
+      clientName,
+      clientCompany,
+      clientEmail,
+      clientWhatsapp,
+      serviceId: svc.id,
+      serviceName: svc.name,
+      brief,
+      totalAmount,
+      paidAmount,
+      paymentStatus,
+      paymentTerms,
+      paymentMethod,
+      projectStatus,
+      revisionUsed,
+      revisionLimit: svc.revisionLimit,
+      previewUrl,
+      deadline: deadlineDate.toISOString().slice(0, 10),
+      createdAt: formatDateId(createdDate),
+      updatedAt: formatDateId(createdDate),
+      updatedAtIso: createdDate.toISOString(),
+    };
+  },
+);
 
 export const SEED_TEAM_USERS = [
   ['Nadia Kusuma', 'nadia.kusuma@rolab.id', 'Admin', true],

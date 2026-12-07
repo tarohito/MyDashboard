@@ -195,8 +195,118 @@ export function createD1CmsRepository(db) {
       return asset;
     },
 
+    async listServices({ page = 1, limit = 12, category = '', q = '' } = {}) {
+      const safeLimit = Math.min(100, Math.max(1, Number(limit) || 12));
+      const safePage = Math.max(1, Number(page) || 1);
+      const offset = (safePage - 1) * safeLimit;
+      const where = ['deleted_at IS NULL'];
+      const binds = [];
+      if (category && category !== 'ALL') {
+        where.push('category = ?');
+        binds.push(category);
+      }
+      if (q && q.trim()) {
+        where.push('(LOWER(name) LIKE LOWER(?) OR LOWER(description) LIKE LOWER(?))');
+        const like = `%${q.trim()}%`;
+        binds.push(like, like);
+      }
+      const whereSql = `WHERE ${where.join(' AND ')}`;
+      const [rowsRes, countRes] = await db.batch([
+        db
+          .prepare(
+            `SELECT * FROM services ${whereSql} ORDER BY updated_at_iso DESC LIMIT ? OFFSET ?`,
+          )
+          .bind(...binds, safeLimit, offset),
+        db.prepare(`SELECT COUNT(*) AS total FROM services ${whereSql}`).bind(...binds),
+      ]);
+      const total = Number(countRes.results?.[0]?.total || 0);
+      return {
+        services: (rowsRes.results || []).map((s) => ({
+          id: s.id,
+          name: s.name,
+          category: s.category,
+          price: Number(s.price || 0),
+          estimatedDays: Number(s.estimated_days || 7),
+          revisionLimit: Number(s.revision_limit || 2),
+          deliverables: s.deliverables || '',
+          description: s.description || '',
+          active: Boolean(s.active),
+          updatedAt: s.updated_at,
+          updatedAtIso: s.updated_at_iso,
+        })),
+        total,
+        page: safePage,
+        limit: safeLimit,
+        totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+      };
+    },
+
+    async listOrders({ page = 1, limit = 10, status = '', paymentStatus = '', q = '' } = {}) {
+      const safeLimit = Math.min(100, Math.max(1, Number(limit) || 10));
+      const safePage = Math.max(1, Number(page) || 1);
+      const offset = (safePage - 1) * safeLimit;
+      const where = ['deleted_at IS NULL'];
+      const binds = [];
+      if (status && status !== 'ALL') {
+        where.push('project_status = ?');
+        binds.push(status);
+      }
+      if (paymentStatus && paymentStatus !== 'ALL') {
+        where.push('payment_status = ?');
+        binds.push(paymentStatus);
+      }
+      if (q && q.trim()) {
+        where.push(
+          '(LOWER(client_name) LIKE LOWER(?) OR LOWER(client_company) LIKE LOWER(?) OR LOWER(invoice_number) LIKE LOWER(?) OR LOWER(po_number) LIKE LOWER(?) OR LOWER(service_name) LIKE LOWER(?))',
+        );
+        const like = `%${q.trim()}%`;
+        binds.push(like, like, like, like, like);
+      }
+      const whereSql = `WHERE ${where.join(' AND ')}`;
+      const [rowsRes, countRes] = await db.batch([
+        db
+          .prepare(
+            `SELECT * FROM orders ${whereSql} ORDER BY updated_at_iso DESC LIMIT ? OFFSET ?`,
+          )
+          .bind(...binds, safeLimit, offset),
+        db.prepare(`SELECT COUNT(*) AS total FROM orders ${whereSql}`).bind(...binds),
+      ]);
+      const total = Number(countRes.results?.[0]?.total || 0);
+      return {
+        orders: (rowsRes.results || []).map((o) => ({
+          id: o.id,
+          invoiceNumber: o.invoice_number,
+          poNumber: o.po_number || '',
+          clientName: o.client_name,
+          clientCompany: o.client_company || '',
+          clientEmail: o.client_email || '',
+          clientWhatsapp: o.client_whatsapp || '',
+          serviceId: o.service_id || undefined,
+          serviceName: o.service_name,
+          brief: o.brief || '',
+          totalAmount: Number(o.total_amount || 0),
+          paidAmount: Number(o.paid_amount || 0),
+          paymentStatus: o.payment_status,
+          paymentTerms: o.payment_terms,
+          paymentMethod: o.payment_method,
+          projectStatus: o.project_status,
+          revisionUsed: Number(o.revision_used || 0),
+          revisionLimit: Number(o.revision_limit || 2),
+          previewUrl: o.preview_url || '',
+          deadline: o.deadline || '',
+          createdAt: o.created_at,
+          updatedAt: o.updated_at,
+          updatedAtIso: o.updated_at_iso,
+        })),
+        total,
+        page: safePage,
+        limit: safeLimit,
+        totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+      };
+    },
+
     async softDeleteByTable(table, id) {
-      const allowed = new Set(['posts', 'pages', 'tags', 'media']);
+      const allowed = new Set(['posts', 'tags', 'media', 'services', 'orders']);
       if (!allowed.has(table)) throw new Error('Invalid table');
       const now = new Date().toISOString();
       await db
@@ -206,7 +316,7 @@ export function createD1CmsRepository(db) {
     },
 
     async restoreByTable(table, id) {
-      const allowed = new Set(['posts', 'pages', 'tags', 'media']);
+      const allowed = new Set(['posts', 'tags', 'media', 'services', 'orders']);
       if (!allowed.has(table)) throw new Error('Invalid table');
       await db
         .prepare(`UPDATE ${table} SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL`)
@@ -215,7 +325,7 @@ export function createD1CmsRepository(db) {
     },
 
     async permanentDeleteByTable(table, id) {
-      const allowed = new Set(['posts', 'pages', 'tags', 'media']);
+      const allowed = new Set(['posts', 'tags', 'media', 'services', 'orders']);
       if (!allowed.has(table)) throw new Error('Invalid table');
       await db
         .prepare(`DELETE FROM ${table} WHERE id = ? AND deleted_at IS NOT NULL`)

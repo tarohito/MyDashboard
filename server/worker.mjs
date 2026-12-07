@@ -152,6 +152,35 @@ app.get('/api/media', async (c) => {
   return c.json(result);
 });
 
+app.get('/api/services', async (c) => {
+  if (!c.env?.DB) {
+    return c.json({ error: 'Binding Cloudflare D1 (DB) belum dikonfigurasi.' }, 500);
+  }
+  const repo = createD1CmsRepository(c.env.DB);
+  const result = await repo.listServices({
+    page: c.req.query('page'),
+    limit: c.req.query('limit') || '12',
+    category: c.req.query('category') || '',
+    q: c.req.query('q') || '',
+  });
+  return c.json(result);
+});
+
+app.get('/api/orders', async (c) => {
+  if (!c.env?.DB) {
+    return c.json({ error: 'Binding Cloudflare D1 (DB) belum dikonfigurasi.' }, 500);
+  }
+  const repo = createD1CmsRepository(c.env.DB);
+  const result = await repo.listOrders({
+    page: c.req.query('page'),
+    limit: c.req.query('limit') || '10',
+    status: c.req.query('status') || '',
+    paymentStatus: c.req.query('paymentStatus') || '',
+    q: c.req.query('q') || '',
+  });
+  return c.json(result);
+});
+
 // Edge-cached public robots.txt
 app.get('/api/seo/robots.txt', (c) => {
   const siteBase = String(c.env?.SITE_BASE_URL || 'https://example.com').replace(/\/+$/, '');

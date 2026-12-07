@@ -94,18 +94,56 @@ CREATE TRIGGER IF NOT EXISTS trg_posts_fts_delete AFTER DELETE ON posts BEGIN
   DELETE FROM posts_fts WHERE post_id = OLD.id;
 END;
 
--- 4. Static Pages (with soft-delete deleted_at)
-CREATE TABLE IF NOT EXISTS pages (
+-- 4. Services Catalog (with soft-delete deleted_at)
+CREATE TABLE IF NOT EXISTS services (
   id TEXT PRIMARY KEY,
-  title TEXT NOT NULL,
-  slug TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  status TEXT NOT NULL DEFAULT 'Draft' CHECK (status IN ('Published', 'Draft')),
+  name TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (category IN ('Website', 'Desain UI/UX', 'Branding', 'Maintenance')),
+  price INTEGER NOT NULL DEFAULT 0,
+  estimated_days INTEGER NOT NULL DEFAULT 7,
+  revision_limit INTEGER NOT NULL DEFAULT 2,
+  deliverables TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1,
   updated_at TEXT NOT NULL,
   updated_at_iso TEXT NOT NULL,
   deleted_at TEXT
 );
 
-CREATE INDEX IF NOT EXISTS idx_pages_active_updated ON pages(deleted_at, updated_at_iso DESC);
+CREATE INDEX IF NOT EXISTS idx_services_active_updated ON services(deleted_at, updated_at_iso DESC);
+CREATE INDEX IF NOT EXISTS idx_services_active_category ON services(deleted_at, category, active);
+
+-- 5. Client Service Orders & Transactions (supports DP, Pelunasan, B2B PO Number, & soft-delete)
+CREATE TABLE IF NOT EXISTS orders (
+  id TEXT PRIMARY KEY,
+  invoice_number TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  po_number TEXT NOT NULL DEFAULT '',
+  client_name TEXT NOT NULL,
+  client_company TEXT NOT NULL DEFAULT '',
+  client_email TEXT NOT NULL DEFAULT '',
+  client_whatsapp TEXT NOT NULL DEFAULT '',
+  service_id TEXT,
+  service_name TEXT NOT NULL,
+  brief TEXT NOT NULL DEFAULT '',
+  total_amount INTEGER NOT NULL DEFAULT 0,
+  paid_amount INTEGER NOT NULL DEFAULT 0,
+  payment_status TEXT NOT NULL DEFAULT 'Unpaid' CHECK (payment_status IN ('Unpaid', 'DP', 'Paid')),
+  payment_terms TEXT NOT NULL DEFAULT 'DP 50%' CHECK (payment_terms IN ('DP 50%', 'Lunas di Awal', 'Tempo NET 14', 'Tempo NET 30')),
+  payment_method TEXT NOT NULL DEFAULT 'Transfer Bank' CHECK (payment_method IN ('Transfer Bank', 'QRIS', 'E-Wallet')),
+  project_status TEXT NOT NULL DEFAULT 'Pending' CHECK (project_status IN ('Pending', 'InProgress', 'Revision', 'Completed', 'Cancelled')),
+  revision_used INTEGER NOT NULL DEFAULT 0,
+  revision_limit INTEGER NOT NULL DEFAULT 2,
+  preview_url TEXT NOT NULL DEFAULT '',
+  deadline TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  updated_at_iso TEXT NOT NULL,
+  deleted_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_orders_active_updated ON orders(deleted_at, updated_at_iso DESC);
+CREATE INDEX IF NOT EXISTS idx_orders_active_status ON orders(deleted_at, project_status, updated_at_iso DESC);
+CREATE INDEX IF NOT EXISTS idx_orders_active_payment ON orders(deleted_at, payment_status, updated_at_iso DESC);
 
 -- 5. Categories / Tags (with soft-delete deleted_at)
 CREATE TABLE IF NOT EXISTS tags (

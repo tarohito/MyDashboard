@@ -1,23 +1,31 @@
 import { createSignal } from 'solid-js';
 import { ApiError, getErrorMessage } from '../services/apiError';
 import {
-  createPageApi,
+  createOrderApi,
   createPostApi,
+  createServiceApi,
   createTagApi,
-  deletePageApi,
+  deleteOrderApi,
   deletePostApi,
+  deleteServiceApi,
   deleteTagApi,
-  fetchPagesApi,
+  fetchOrdersApi,
   fetchPostsApi,
+  fetchServicesApi,
   fetchTagsApi,
-  updatePageApi,
+  updateOrderApi,
   updatePostApi,
+  updateServiceApi,
   updateTagApi,
 } from '../services/cmsClient';
 import { notifyError, notifySuccess } from './errorStore';
 
 export type PostStatus = 'Draft' | 'Scheduled' | 'Published';
-export type PageStatus = 'Published' | 'Draft';
+export type ServiceCategory = 'Website' | 'Desain UI/UX' | 'Branding' | 'Maintenance';
+export type OrderProjectStatus = 'Pending' | 'InProgress' | 'Revision' | 'Completed' | 'Cancelled';
+export type OrderPaymentStatus = 'Unpaid' | 'DP' | 'Paid';
+export type OrderPaymentTerms = 'DP 50%' | 'Lunas di Awal' | 'Tempo NET 14' | 'Tempo NET 30';
+export type OrderPaymentMethod = 'Transfer Bank' | 'QRIS' | 'E-Wallet';
 
 export interface PostSeoMeta {
   metaTitle?: string;
@@ -46,12 +54,44 @@ export interface PostItem {
   seo?: PostSeoMeta;
 }
 
-export interface PageItem {
+export interface ServiceItem {
   id: string;
-  title: string;
-  slug: string;
-  status: PageStatus;
+  name: string;
+  category: ServiceCategory;
+  price: number;
+  estimatedDays: number;
+  revisionLimit: number;
+  deliverables: string;
+  description: string;
+  active: boolean;
   updatedAt: string;
+  updatedAtIso?: string;
+}
+
+export interface OrderItem {
+  id: string;
+  invoiceNumber: string;
+  poNumber: string;
+  clientName: string;
+  clientCompany: string;
+  clientEmail: string;
+  clientWhatsapp: string;
+  serviceId?: string;
+  serviceName: string;
+  brief: string;
+  totalAmount: number;
+  paidAmount: number;
+  paymentStatus: OrderPaymentStatus;
+  paymentTerms: OrderPaymentTerms;
+  paymentMethod: OrderPaymentMethod;
+  projectStatus: OrderProjectStatus;
+  revisionUsed: number;
+  revisionLimit: number;
+  previewUrl: string;
+  deadline: string;
+  createdAt: string;
+  updatedAt: string;
+  updatedAtIso?: string;
 }
 
 export interface TagItem {
@@ -66,13 +106,23 @@ export function formatCount(value: number): string {
   return new Intl.NumberFormat('id-ID').format(value);
 }
 
+export function formatCurrencyId(value: number): string {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(Number.isFinite(value) ? value : 0);
+}
+
 export function createDashboardStore() {
   const [posts, setPosts] = createSignal<PostItem[]>([]);
-  const [pages, setPages] = createSignal<PageItem[]>([]);
+  const [orders, setOrders] = createSignal<OrderItem[]>([]);
+  const [services, setServices] = createSignal<ServiceItem[]>([]);
   const [tags, setTags] = createSignal<TagItem[]>([]);
 
   const [syncError, setSyncError] = createSignal<string | null>(null);
-  const [pagesSyncError, setPagesSyncError] = createSignal<string | null>(null);
+  const [ordersSyncError, setOrdersSyncError] = createSignal<string | null>(null);
+  const [servicesSyncError, setServicesSyncError] = createSignal<string | null>(null);
   const [tagsSyncError, setTagsSyncError] = createSignal<string | null>(null);
 
   const syncPostsFromServer = async () => {
@@ -173,87 +223,183 @@ export function createDashboardStore() {
       });
   };
 
-  const syncPagesFromServer = async () => {
-    setPagesSyncError(null);
+  // --- Services Catalog Store ---
+  const syncServicesFromServer = async () => {
+    setServicesSyncError(null);
     try {
-      const remotePages = await fetchPagesApi();
-      setPages(remotePages);
+      const remoteServices = await fetchServicesApi();
+      setServices(remoteServices);
     } catch (err) {
-      const message = getErrorMessage(err, 'Gagal menyinkronkan daftar halaman.');
-      setPagesSyncError(message);
+      const message = getErrorMessage(err, 'Gagal menyinkronkan katalog jasa.');
+      setServicesSyncError(message);
       if (!(err instanceof ApiError && err.isUnauthorized)) {
-        notifyError(err, { title: 'Gagal Memuat Halaman' });
+        notifyError(err, { title: 'Gagal Memuat Katalog Jasa' });
       }
     }
   };
 
-  const addPage = (input: Omit<PageItem, 'id' | 'updatedAt'>) => {
-    const cleanSlug = input.slug.startsWith('/') ? input.slug : `/${input.slug}`;
-    const tempId = `page-${Date.now()}`;
-    const optimistic: PageItem = {
-      ...input,
-      slug: cleanSlug,
-      id: tempId,
-      updatedAt: 'Baru saja',
-    };
-    setPages((prev) => [optimistic, ...prev]);
+  const addService = async (
+    input: Omit<ServiceItem, 'id' | 'updatedAt' | 'updatedAtIso'>,
+  ): Promise<ServiceItem> => {
+    const tempId = `svc-${Date.now()}`;
+    const optimistic: ServiceItem = { ...input, id: tempId, updatedAt: 'Baru saja' };
+    setServices((prev) => [optimistic, ...prev]);
 
-    void createPageApi({ ...input, slug: cleanSlug })
-      .then((saved) => {
-        setPages((prev) => prev.map((p) => (p.id === tempId ? saved : p)));
-        notifySuccess(`Halaman "${saved.title}" berhasil disimpan.`, {
-          title: 'Halaman Disimpan',
-        });
-      })
-      .catch((err) => {
-        setPages((prev) => prev.filter((p) => p.id !== tempId));
-        if (!(err instanceof ApiError && err.isUnauthorized)) {
-          notifyError(err, { title: 'Gagal Menyimpan Halaman' });
-        }
+    try {
+      const saved = await createServiceApi(input);
+      setServices((prev) => prev.map((s) => (s.id === tempId ? saved : s)));
+      notifySuccess(`Layanan "${saved.name}" berhasil ditambahkan.`, {
+        title: 'Jasa Disimpan',
       });
+      return saved;
+    } catch (err) {
+      setServices((prev) => prev.filter((s) => s.id !== tempId));
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Menyimpan Jasa' });
+      }
+      throw err;
+    }
   };
 
-  const updatePage = (id: string, patch: Partial<PageItem>) => {
-    const prevSnapshot = pages();
-    const existing = prevSnapshot.find((p) => p.id === id);
-    if (!existing) return;
+  const updateService = async (
+    id: string,
+    patch: Partial<Omit<ServiceItem, 'id' | 'updatedAt' | 'updatedAtIso'>>,
+  ): Promise<ServiceItem | null> => {
+    const prevSnapshot = services();
+    const existing = prevSnapshot.find((s) => s.id === id);
+    if (!existing) return null;
 
-    setPages((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: 'Baru saja' } : p)),
+    setServices((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, ...patch, updatedAt: 'Baru saja' } : s)),
     );
 
-    void updatePageApi(id, patch)
-      .then((saved) => {
-        setPages((prev) => prev.map((p) => (p.id === id ? saved : p)));
-        notifySuccess(`Perubahan halaman "${saved.title}" berhasil disimpan.`, {
-          title: 'Halaman Diperbarui',
-        });
-      })
-      .catch((err) => {
-        setPages(prevSnapshot);
-        if (!(err instanceof ApiError && err.isUnauthorized)) {
-          notifyError(err, { title: 'Gagal Memperbarui Halaman' });
-        }
+    try {
+      const saved = await updateServiceApi(id, patch);
+      setServices((prev) => prev.map((s) => (s.id === id ? saved : s)));
+      notifySuccess(`Perubahan layanan "${saved.name}" berhasil disimpan.`, {
+        title: 'Jasa Diperbarui',
       });
+      return saved;
+    } catch (err) {
+      setServices(prevSnapshot);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Memperbarui Jasa' });
+      }
+      throw err;
+    }
   };
 
-  const deletePage = (id: string) => {
-    const prevSnapshot = pages();
-    const existing = prevSnapshot.find((p) => p.id === id);
+  const deleteService = (id: string) => {
+    const prevSnapshot = services();
+    const existing = prevSnapshot.find((s) => s.id === id);
     if (!existing) return;
 
-    setPages((prev) => prev.filter((p) => p.id !== id));
+    setServices((prev) => prev.filter((s) => s.id !== id));
 
-    void deletePageApi(id)
+    void deleteServiceApi(id)
       .then(() => {
-        notifySuccess(`Halaman "${existing.title}" dipindahkan ke Tempat Sampah.`, {
+        notifySuccess(`Layanan "${existing.name}" dipindahkan ke Tempat Sampah.`, {
           title: 'Dipindahkan ke Sampah',
         });
       })
       .catch((err) => {
-        setPages(prevSnapshot);
+        setServices(prevSnapshot);
         if (!(err instanceof ApiError && err.isUnauthorized)) {
-          notifyError(err, { title: 'Gagal Memindahkan Halaman' });
+          notifyError(err, { title: 'Gagal Memindahkan Layanan' });
+        }
+      });
+  };
+
+  // --- Client Orders & Transactions Store ---
+  const syncOrdersFromServer = async () => {
+    setOrdersSyncError(null);
+    try {
+      const remoteOrders = await fetchOrdersApi();
+      setOrders(remoteOrders);
+    } catch (err) {
+      const message = getErrorMessage(err, 'Gagal menyinkronkan daftar pesanan.');
+      setOrdersSyncError(message);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Memuat Pesanan' });
+      }
+    }
+  };
+
+  const addOrder = async (
+    input: Omit<OrderItem, 'id' | 'invoiceNumber' | 'createdAt' | 'updatedAt' | 'updatedAtIso'>,
+  ): Promise<OrderItem> => {
+    const tempId = `ord-${Date.now()}`;
+    const optimistic: OrderItem = {
+      ...input,
+      id: tempId,
+      invoiceNumber: 'INV-BARU',
+      createdAt: 'Baru saja',
+      updatedAt: 'Baru saja',
+    };
+    setOrders((prev) => [optimistic, ...prev]);
+
+    try {
+      const saved = await createOrderApi(input);
+      setOrders((prev) => prev.map((o) => (o.id === tempId ? saved : o)));
+      notifySuccess(`Pesanan ${saved.invoiceNumber} untuk ${saved.clientName} berhasil dibuat.`, {
+        title: 'Pesanan Disimpan',
+      });
+      return saved;
+    } catch (err) {
+      setOrders((prev) => prev.filter((o) => o.id !== tempId));
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Menyimpan Pesanan' });
+      }
+      throw err;
+    }
+  };
+
+  const updateOrder = async (
+    id: string,
+    patch: Partial<Omit<OrderItem, 'id' | 'invoiceNumber' | 'createdAt' | 'updatedAt' | 'updatedAtIso'>>,
+  ): Promise<OrderItem | null> => {
+    const prevSnapshot = orders();
+    const existing = prevSnapshot.find((o) => o.id === id);
+    if (!existing) return null;
+
+    setOrders((prev) =>
+      prev.map((o) => (o.id === id ? { ...o, ...patch, updatedAt: 'Baru saja' } : o)),
+    );
+
+    try {
+      const saved = await updateOrderApi(id, patch);
+      setOrders((prev) => prev.map((o) => (o.id === id ? saved : o)));
+      notifySuccess(`Pesanan ${saved.invoiceNumber} berhasil diperbarui.`, {
+        title: 'Pesanan Diperbarui',
+      });
+      return saved;
+    } catch (err) {
+      setOrders(prevSnapshot);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Memperbarui Pesanan' });
+      }
+      throw err;
+    }
+  };
+
+  const deleteOrder = (id: string) => {
+    const prevSnapshot = orders();
+    const existing = prevSnapshot.find((o) => o.id === id);
+    if (!existing) return;
+
+    setOrders((prev) => prev.filter((o) => o.id !== id));
+
+    void deleteOrderApi(id)
+      .then(() => {
+        notifySuccess(
+          `Pesanan ${existing.invoiceNumber} (${existing.clientName}) dipindahkan ke Tempat Sampah.`,
+          { title: 'Dipindahkan ke Sampah' },
+        );
+      })
+      .catch((err) => {
+        setOrders(prevSnapshot);
+        if (!(err instanceof ApiError && err.isUnauthorized)) {
+          notifyError(err, { title: 'Gagal Memindahkan Pesanan' });
         }
       });
   };
@@ -391,20 +537,26 @@ export function createDashboardStore() {
 
   return {
     posts,
-    pages,
+    orders,
+    services,
     tags,
     syncError,
-    pagesSyncError,
+    ordersSyncError,
+    servicesSyncError,
     tagsSyncError,
     syncPostsFromServer,
-    syncPagesFromServer,
+    syncOrdersFromServer,
+    syncServicesFromServer,
     syncTagsFromServer,
     addPost,
     updatePost,
     deletePost,
-    addPage,
-    updatePage,
-    deletePage,
+    addOrder,
+    updateOrder,
+    deleteOrder,
+    addService,
+    updateService,
+    deleteService,
     addTag,
     updateTag,
     deleteTag,

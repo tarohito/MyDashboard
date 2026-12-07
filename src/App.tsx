@@ -46,8 +46,11 @@ function App() {
     setCmsCsrfToken(active?.csrfToken ?? '');
     if (active) {
       void store.syncPostsFromServer();
-      void store.syncPagesFromServer();
       void store.syncTagsFromServer();
+      void store.syncServicesFromServer();
+      if (active.user.role !== 'Author') {
+        void store.syncOrdersFromServer();
+      }
       void syncMediaLibrary();
     }
   });

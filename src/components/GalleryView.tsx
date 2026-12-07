@@ -266,7 +266,7 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
           when={filteredAssets().length > 0}
           fallback={
             <EmptyState
-              variant={searchQuery() || typeFilter() !== 'ALL' ? 'search' : 'pages'}
+              variant={searchQuery() || typeFilter() !== 'ALL' ? 'search' : 'posts'}
               title={
                 searchQuery() || typeFilter() !== 'ALL'
                   ? 'Tidak ada gambar yang cocok'
@@ -275,7 +275,7 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
               description={
                 searchQuery() || typeFilter() !== 'ALL'
                   ? 'Coba ubah kata kunci pencarian atau filter tipe gambar.'
-                  : 'Unggah gambar pertama Anda untuk digunakan di artikel dan halaman.'
+                  : 'Unggah gambar pertama Anda untuk digunakan di artikel dan publikasi Anda.'
               }
               actionLabel={
                 searchQuery() || typeFilter() !== 'ALL' ? 'Reset filter' : 'Unggah gambar'
