@@ -399,26 +399,6 @@ export const UsersView: Component<UsersViewProps> = (props) => {
         </div>
       </div>
 
-      {/* Role Permissions Legend */}
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-        <div class="px-3.5 py-2.5 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)]">
-          <div class="font-semibold text-[var(--text-primary)]">Pemilik</div>
-          <div class="text-[var(--text-muted)] mt-0.5">Akses penuh sistem &amp; semua akun tim.</div>
-        </div>
-        <div class="px-3.5 py-2.5 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)]">
-          <div class="font-semibold text-[var(--text-primary)]">Admin</div>
-          <div class="text-[var(--text-muted)] mt-0.5">Kelola seluruh konten &amp; pengguna tim.</div>
-        </div>
-        <div class="px-3.5 py-2.5 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)]">
-          <div class="font-semibold text-[var(--text-primary)]">Editor</div>
-          <div class="text-[var(--text-muted)] mt-0.5">Kelola semua postingan, halaman &amp; kategori.</div>
-        </div>
-        <div class="px-3.5 py-2.5 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)]">
-          <div class="font-semibold text-[var(--text-primary)]">Penulis</div>
-          <div class="text-[var(--text-muted)] mt-0.5">Tulis &amp; kelola postingan milik sendiri.</div>
-        </div>
-      </div>
-
       {/* Users Table */}
       <Show
         when={!loading()}
