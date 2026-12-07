@@ -10,7 +10,6 @@ import {
   HomeIcon,
   PagesIcon,
   PostsIcon,
-  TagsIcon,
   TrashIcon,
   UserIcon,
   ViewSiteIcon,
@@ -21,7 +20,6 @@ export type NavSectionId =
   | 'view-site'
   | 'posts'
   | 'pages'
-  | 'tags'
   | 'gallery'
   | 'users'
   | 'trash'
@@ -31,7 +29,8 @@ export type PostsSubId =
   | 'all'
   | 'drafts'
   | 'scheduled'
-  | 'published';
+  | 'published'
+  | 'tags';
 
 interface SidebarProps {
   activeNav: NavSectionId;
@@ -74,10 +73,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
   const middleItems = createMemo<NavItemDef[]>(() => {
     const items: NavItemDef[] = [];
     if (canManagePagesAndTags(props.userRole)) {
-      items.push(
-        { id: 'pages', label: 'Halaman', icon: () => <PagesIcon size={18} /> },
-        { id: 'tags', label: 'Kategori', icon: () => <TagsIcon size={18} /> },
-      );
+      items.push({ id: 'pages', label: 'Halaman', icon: () => <PagesIcon size={18} /> });
     }
     items.push({ id: 'gallery', label: 'Galeri', icon: () => <GalleryIcon size={18} /> });
     if (canManageUsers(props.userRole)) {
