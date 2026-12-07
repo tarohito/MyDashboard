@@ -67,35 +67,20 @@ function defaultDeadline(daysFromNow = 14): string {
   return d.toISOString().slice(0, 10);
 }
 
-function projectStatusCopy(status: OrderProjectStatus): { title: string; desc: string } {
+function projectStatusHint(status: OrderProjectStatus): string {
   if (status === 'InProgress') {
-    return {
-      title: 'Sedang dikerjakan',
-      desc: 'Proyek aktif dalam tahap desain atau pengembangan sesuai brief klien.',
-    };
+    return 'Proyek aktif dalam tahap desain atau pengembangan sesuai brief klien.';
   }
   if (status === 'Revision') {
-    return {
-      title: 'Tahap revisi',
-      desc: 'Menunggu atau mengerjakan penyesuaian berdasarkan masukan klien.',
-    };
+    return 'Menunggu atau mengerjakan penyesuaian berdasarkan masukan klien.';
   }
   if (status === 'Completed') {
-    return {
-      title: 'Proyek selesai',
-      desc: 'Hasil akhir telah diserahkan ke klien dan proyek dinyatakan rampung.',
-    };
+    return 'Hasil akhir telah diserahkan ke klien dan proyek dinyatakan rampung.';
   }
   if (status === 'Cancelled') {
-    return {
-      title: 'Pesanan dibatalkan',
-      desc: 'Transaksi tidak dilanjutkan dan dikecualikan dari total piutang aktif.',
-    };
+    return 'Transaksi tidak dilanjutkan dan dikecualikan dari total piutang aktif.';
   }
-  return {
-    title: 'Menunggu konfirmasi',
-    desc: 'Pesanan baru tercatat, menunggu DP masuk, PO klien, atau finalisasi brief.',
-  };
+  return 'Pesanan baru tercatat, menunggu DP masuk, PO klien, atau finalisasi brief.';
 }
 
 export const OrderEditor: Component<OrderEditorProps> = (props) => {
@@ -213,11 +198,16 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
     }
   };
 
+  const selectedCatalogService = createMemo(() =>
+    props.services.find((s) => s.id === serviceId()) ?? null,
+  );
+
   const numericTotal = createMemo(() => Math.max(0, Math.round(Number(totalAmount()) || 0)));
   const numericPaid = createMemo(() =>
     Math.max(0, Math.min(numericTotal(), Math.round(Number(paidAmount()) || 0))),
   );
   const remainingBalance = createMemo(() => Math.max(0, numericTotal() - numericPaid()));
+  const halfAmount = createMemo(() => Math.round(numericTotal() * 0.5));
   const computedPaymentStatus = createMemo<OrderPaymentStatus>(() => {
     const t = numericTotal();
     const p = numericPaid();
@@ -226,7 +216,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
     return 'Unpaid';
   });
 
-  const statusInfo = createMemo(() => projectStatusCopy(projectStatus()));
+  const statusHint = createMemo(() => projectStatusHint(projectStatus()));
 
   const handleSubmit = async (e?: Event) => {
     e?.preventDefault();
@@ -413,21 +403,25 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
           onSubmit={(e) => void handleSubmit(e)}
           novalidate
         >
-          <div class="max-w-3xl mx-auto pt-6 space-y-6">
+          <div class="max-w-3xl mx-auto pt-6 space-y-5">
             {/* Bagian 1: Layanan & Paket Jasa */}
-            <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 space-y-4">
-              <div>
+            <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 sm:p-6 space-y-4">
+              <div class="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
                 <h2 class="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                  Layanan & Paket Jasa
+                  Layanan &amp; Paket Jasa
                 </h2>
-                <p class="text-[12.5px] text-[var(--text-muted)] mt-0.5">
-                  Pilih paket dari Katalog Jasa untuk mengisi tarif, batas revisi, dan estimasi tenggat otomatis.
-                </p>
+                <Show when={selectedCatalogService()}>
+                  {(svc) => (
+                    <span class="text-[11.5px] font-medium text-[var(--text-muted)] tabular-nums">
+                      {svc().category} · {formatCurrencyId(svc().price)} · Est. {svc().estimatedDays} hari
+                    </span>
+                  )}
+                </Show>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="form-field">
-                  <span>Paket dari Katalog Jasa</span>
+                  <span>Paket Katalog</span>
                   <SelectDropdown<string>
                     ariaLabel="Pilih paket layanan dari katalog"
                     value={serviceId()}
@@ -461,14 +455,14 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
             </section>
 
             {/* Bagian 2: Informasi Klien & PO */}
-            <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 space-y-4">
-              <div>
+            <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 sm:p-6 space-y-4">
+              <div class="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
                 <h2 class="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                  Informasi Klien & Referensi PO
+                  Informasi Klien
                 </h2>
-                <p class="text-[12.5px] text-[var(--text-muted)] mt-0.5">
-                  Isi kolom Nomor PO jika klien perusahaan menerbitkan Purchase Order agar otomatis tercetak di Invoice.
-                </p>
+                <span class="text-[11.5px] text-[var(--text-muted)]">
+                  Nomor PO otomatis tercetak di Invoice
+                </span>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -496,7 +490,10 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                 </div>
 
                 <div class="form-field">
-                  <label for="editor-order-company">Perusahaan / Brand (Opsional)</label>
+                  <label for="editor-order-company" class="flex items-baseline gap-1.5">
+                    <span>Perusahaan / Brand</span>
+                    <span class="text-[11px] font-normal text-[var(--text-muted)]">opsional</span>
+                  </label>
                   <input
                     id="editor-order-company"
                     type="text"
@@ -506,20 +503,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                     onInput={(e) => setClientCompany(e.currentTarget.value)}
                   />
                 </div>
-              </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div class="form-field">
-                  <label for="editor-order-po">Nomor PO Klien (Opsional)</label>
-                  <input
-                    id="editor-order-po"
-                    type="text"
-                    class="domain-input font-mono text-[13px]"
-                    placeholder="PO/2026/045"
-                    value={poNumber()}
-                    onInput={(e) => setPoNumber(e.currentTarget.value)}
-                  />
-                </div>
                 <div class="form-field">
                   <label for="editor-order-email">Email Klien</label>
                   <input
@@ -531,6 +515,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                     onInput={(e) => setClientEmail(e.currentTarget.value)}
                   />
                 </div>
+
                 <div class="form-field">
                   <label for="editor-order-wa">No. WhatsApp</label>
                   <input
@@ -542,34 +527,49 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                     onInput={(e) => setClientWhatsapp(e.currentTarget.value)}
                   />
                 </div>
+
+                <div class="form-field sm:col-span-2">
+                  <label for="editor-order-po" class="flex items-baseline gap-1.5">
+                    <span>Nomor PO Klien</span>
+                    <span class="text-[11px] font-normal text-[var(--text-muted)]">opsional</span>
+                  </label>
+                  <input
+                    id="editor-order-po"
+                    type="text"
+                    class="domain-input font-mono text-[13px]"
+                    placeholder="PO/2026/045"
+                    value={poNumber()}
+                    onInput={(e) => setPoNumber(e.currentTarget.value)}
+                  />
+                </div>
               </div>
             </section>
 
-            {/* Bagian 3: Brief Proyek & Pratinjau */}
-            <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 space-y-4">
-              <div>
+            {/* Bagian 3: Brief & Ruang Lingkup */}
+            <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 sm:p-6 space-y-4">
+              <div class="pb-3 border-b border-[var(--border-subtle)]">
                 <h2 class="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                  Brief & Ruang Lingkup Kerja
+                  Brief &amp; Ruang Lingkup
                 </h2>
-                <p class="text-[12.5px] text-[var(--text-muted)] mt-0.5">
-                  Catat detail kebutuhan klien, referensi desain, fitur utama, serta tautan staging atau Figma.
-                </p>
               </div>
 
               <div class="form-field">
-                <label for="editor-order-brief">Ringkasan Brief & Kesepakatan</label>
+                <label for="editor-order-brief">Catatan Brief &amp; Kesepakatan</label>
                 <textarea
                   id="editor-order-brief"
                   rows={5}
-                  class="w-full p-3.5 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-input)] text-[13.5px] leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none resize-y transition-colors focus:border-[var(--brand-primary)]"
-                  placeholder="Tuliskan detail ruang lingkup proyek, daftar halaman, integrasi pihak ketiga, atau catatan revisi..."
+                  class="feedback-textarea !min-h-[132px] leading-relaxed"
+                  placeholder="Tuliskan detail ruang lingkup proyek, daftar halaman, integrasi, atau catatan revisi..."
                   value={brief()}
                   onInput={(e) => setBrief(e.currentTarget.value)}
                 />
               </div>
 
               <div class="form-field">
-                <label for="editor-order-preview">Link Pratinjau / Figma / Staging (Opsional)</label>
+                <label for="editor-order-preview" class="flex items-baseline gap-1.5">
+                  <span>Tautan Figma / Staging</span>
+                  <span class="text-[11px] font-normal text-[var(--text-muted)]">opsional</span>
+                </label>
                 <input
                   id="editor-order-preview"
                   type="url"
@@ -597,96 +597,56 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
               sidebarOpen() ? 'translate-x-0' : 'lg:translate-x-4'
             }`}
           >
-            {/* Section 1: Status & Progres Proyek */}
-            <div class="p-5 border-b border-[var(--border-subtle)] space-y-3.5">
-              <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">
-                Status Proyek
-              </h2>
-
-              <div class="flex items-start gap-2.5 p-3 rounded-[var(--radius-control)] bg-[var(--surface-subtle)]">
+            {/* Section 1: Ringkasan & Tagihan Live (selalu terlihat di atas) */}
+            <div class="p-5 border-b border-[var(--border-subtle)] space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">
+                  Tagihan &amp; Pembayaran
+                </h2>
                 <span
-                  class={`mt-1 w-2.5 h-2.5 rounded-full shrink-0 ${
-                    projectStatus() === 'Completed'
-                      ? 'bg-emerald-500'
-                      : projectStatus() === 'InProgress'
-                        ? 'bg-[var(--brand-primary)]'
-                        : projectStatus() === 'Revision'
-                          ? 'bg-amber-500'
-                          : projectStatus() === 'Cancelled'
-                            ? 'bg-red-500'
-                            : 'border-2 border-dashed border-[var(--text-muted)]'
+                  class={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                    computedPaymentStatus() === 'Paid'
+                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                      : computedPaymentStatus() === 'DP'
+                        ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+                        : 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300'
                   }`}
-                />
-                <div class="space-y-1 text-xs">
-                  <strong class="block font-semibold text-[var(--text-primary)]">
-                    {statusInfo().title}
+                >
+                  {computedPaymentStatus() === 'Paid'
+                    ? 'Lunas'
+                    : computedPaymentStatus() === 'DP'
+                      ? 'DP Masuk'
+                      : 'Belum Bayar'}
+                </span>
+              </div>
+
+              {/* Ringkasan Nominal Live */}
+              <div class="rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3.5 space-y-2 text-[12.5px]">
+                <div class="flex items-baseline justify-between gap-2">
+                  <span class="text-[11.5px] font-medium text-[var(--text-muted)]">Sisa Tagihan</span>
+                  <strong class="text-[17px] font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
+                    {formatCurrencyId(remainingBalance())}
                   </strong>
-                  <p class="text-[var(--text-secondary)] leading-relaxed">
-                    {statusInfo().desc}
-                  </p>
+                </div>
+                <div class="pt-2 border-t border-[var(--border-subtle)] space-y-1">
+                  <div class="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
+                    <span>Total Harga</span>
+                    <span class="font-medium text-[var(--text-primary)] tabular-nums">
+                      {formatCurrencyId(numericTotal())}
+                    </span>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
+                    <span>Sudah Dibayar</span>
+                    <span class="font-medium text-emerald-600 dark:text-emerald-400 tabular-nums">
+                      {formatCurrencyId(numericPaid())}
+                    </span>
+                  </div>
                 </div>
               </div>
 
               <div class="space-y-3">
                 <div class="form-field">
-                  <span>Tahap Pengerjaan</span>
-                  <SelectDropdown<OrderProjectStatus>
-                    ariaLabel="Tahap pengerjaan proyek"
-                    value={projectStatus()}
-                    options={PROJECT_STATUS_OPTIONS}
-                    onChange={setProjectStatus}
-                  />
-                </div>
-
-                <div class="form-field">
-                  <label for="editor-order-deadline">Target Tenggat</label>
-                  <input
-                    id="editor-order-deadline"
-                    type="date"
-                    class="domain-input"
-                    value={deadline()}
-                    onInput={(e) => setDeadline(e.currentTarget.value)}
-                  />
-                </div>
-
-                <div class="grid grid-cols-2 gap-2.5">
-                  <div class="form-field">
-                    <label for="editor-order-rev-used">Revisi Dipakai</label>
-                    <input
-                      id="editor-order-rev-used"
-                      type="number"
-                      min="0"
-                      max="20"
-                      class="domain-input tabular-nums"
-                      value={revisionUsed()}
-                      onInput={(e) => setRevisionUsed(e.currentTarget.value)}
-                    />
-                  </div>
-                  <div class="form-field">
-                    <label for="editor-order-rev-limit">Maks. Revisi</label>
-                    <input
-                      id="editor-order-rev-limit"
-                      type="number"
-                      min="0"
-                      max="20"
-                      class="domain-input tabular-nums"
-                      value={revisionLimit()}
-                      onInput={(e) => setRevisionLimit(e.currentTarget.value)}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Section 2: Tagihan & Pembayaran */}
-            <div class="p-5 border-b border-[var(--border-subtle)] space-y-3.5">
-              <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">
-                Tagihan & Pembayaran
-              </h2>
-
-              <div class="space-y-3">
-                <div class="form-field">
-                  <label for="editor-order-total">Total Harga Proyek (Rp)</label>
+                  <label for="editor-order-total">Total Harga (Rp)</label>
                   <input
                     id="editor-order-total"
                     type="number"
@@ -704,21 +664,33 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                     <div class="flex items-center gap-1">
                       <button
                         type="button"
-                        class="px-1.5 py-0.5 rounded text-[10.5px] font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--brand-soft)] hover:text-[var(--brand-primary)] text-[var(--text-secondary)] cursor-pointer transition-colors"
+                        class={`px-1.5 py-0.5 rounded-[var(--radius-badge)] border text-[10.5px] font-semibold cursor-pointer transition-colors ${
+                          numericPaid() === 0
+                            ? 'bg-[var(--brand-soft)] border-[var(--brand-primary)]/35 text-[var(--brand-primary)] dark:text-violet-300'
+                            : 'bg-[var(--surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)]'
+                        }`}
                         onClick={() => setPaidAmount('0')}
                       >
                         0%
                       </button>
                       <button
                         type="button"
-                        class="px-1.5 py-0.5 rounded text-[10.5px] font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--brand-soft)] hover:text-[var(--brand-primary)] text-[var(--text-secondary)] cursor-pointer transition-colors"
-                        onClick={() => setPaidAmount(String(Math.round(numericTotal() * 0.5)))}
+                        class={`px-1.5 py-0.5 rounded-[var(--radius-badge)] border text-[10.5px] font-semibold cursor-pointer transition-colors ${
+                          numericTotal() > 0 && numericPaid() === halfAmount()
+                            ? 'bg-[var(--brand-soft)] border-[var(--brand-primary)]/35 text-[var(--brand-primary)] dark:text-violet-300'
+                            : 'bg-[var(--surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)]'
+                        }`}
+                        onClick={() => setPaidAmount(String(halfAmount()))}
                       >
-                        DP 50%
+                        50%
                       </button>
                       <button
                         type="button"
-                        class="px-1.5 py-0.5 rounded text-[10.5px] font-semibold bg-[var(--surface-subtle)] hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300 text-[var(--text-secondary)] cursor-pointer transition-colors"
+                        class={`px-1.5 py-0.5 rounded-[var(--radius-badge)] border text-[10.5px] font-semibold cursor-pointer transition-colors ${
+                          numericTotal() > 0 && numericPaid() === numericTotal()
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-500/15 dark:border-emerald-500/35 dark:text-emerald-300'
+                            : 'bg-[var(--surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)]'
+                        }`}
                         onClick={() => setPaidAmount(String(numericTotal()))}
                       >
                         Lunas
@@ -758,45 +730,75 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
               </div>
             </div>
 
-            {/* Section 3: Ringkasan Tagihan Live */}
-            <div class="p-5 space-y-3">
-              <div class="flex items-center justify-between gap-2">
-                <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">
-                  Ringkasan Tagihan
-                </h2>
-                <span
-                  class={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                    computedPaymentStatus() === 'Paid'
-                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                      : computedPaymentStatus() === 'DP'
-                        ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
-                        : 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300'
-                  }`}
-                >
-                  {computedPaymentStatus() === 'Paid'
-                    ? 'Lunas'
-                    : computedPaymentStatus() === 'DP'
-                      ? 'DP Masuk'
-                      : 'Belum Bayar'}
-                </span>
-              </div>
+            {/* Section 2: Status Proyek, Tenggat & Revisi */}
+            <div class="p-5 space-y-3.5">
+              <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">
+                Progres &amp; Tenggat
+              </h2>
 
-              <div class="rounded-[var(--radius-control)] bg-[var(--surface-subtle)] p-3.5 space-y-2 text-[12.5px]">
-                <div class="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
-                  <span>Total Harga</span>
-                  <span class="font-medium text-[var(--text-primary)] tabular-nums">
-                    {formatCurrencyId(numericTotal())}
-                  </span>
+              <div class="space-y-3">
+                <div class="form-field">
+                  <span>Status Proyek</span>
+                  <SelectDropdown<OrderProjectStatus>
+                    ariaLabel="Tahap pengerjaan proyek"
+                    value={projectStatus()}
+                    options={PROJECT_STATUS_OPTIONS}
+                    onChange={setProjectStatus}
+                  />
+                  <div class="flex items-start gap-2 pt-1 text-[11.5px] font-normal text-[var(--text-muted)] leading-snug">
+                    <span
+                      class={`mt-1 w-2 h-2 rounded-full shrink-0 ${
+                        projectStatus() === 'Completed'
+                          ? 'bg-emerald-500'
+                          : projectStatus() === 'InProgress'
+                            ? 'bg-[var(--brand-primary)]'
+                            : projectStatus() === 'Revision'
+                              ? 'bg-amber-500'
+                              : projectStatus() === 'Cancelled'
+                                ? 'bg-red-500'
+                                : 'border border-dashed border-[var(--text-muted)]'
+                      }`}
+                    />
+                    <span>{statusHint()}</span>
+                  </div>
                 </div>
-                <div class="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
-                  <span>Sudah Dibayar</span>
-                  <span class="font-medium text-emerald-600 dark:text-emerald-400 tabular-nums">
-                    - {formatCurrencyId(numericPaid())}
-                  </span>
+
+                <div class="form-field">
+                  <label for="editor-order-deadline">Target Tenggat</label>
+                  <input
+                    id="editor-order-deadline"
+                    type="date"
+                    class="domain-input"
+                    value={deadline()}
+                    onInput={(e) => setDeadline(e.currentTarget.value)}
+                  />
                 </div>
-                <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] text-[13.5px] font-bold text-[var(--text-primary)]">
-                  <span>Sisa Tagihan</span>
-                  <span class="tabular-nums">{formatCurrencyId(remainingBalance())}</span>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="form-field">
+                    <label for="editor-order-rev-used">Revisi Dipakai</label>
+                    <input
+                      id="editor-order-rev-used"
+                      type="number"
+                      min="0"
+                      max="20"
+                      class="domain-input tabular-nums"
+                      value={revisionUsed()}
+                      onInput={(e) => setRevisionUsed(e.currentTarget.value)}
+                    />
+                  </div>
+                  <div class="form-field">
+                    <label for="editor-order-rev-limit">Maks. Revisi</label>
+                    <input
+                      id="editor-order-rev-limit"
+                      type="number"
+                      min="0"
+                      max="20"
+                      class="domain-input tabular-nums"
+                      value={revisionLimit()}
+                      onInput={(e) => setRevisionLimit(e.currentTarget.value)}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
