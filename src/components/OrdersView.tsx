@@ -11,15 +11,12 @@ import {
   formatCurrencyId,
   type DashboardStore,
   type OrderItem,
-  type OrderPaymentMethod,
   type OrderPaymentStatus,
-  type OrderPaymentTerms,
   type OrderProjectStatus,
 } from '../data/dashboardStore';
 import { ActionMenu } from './ActionMenu';
 import { ConfirmModal } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
-import { FieldError } from './FieldError';
 import {
   BillingCardIcon,
   CloseIcon,
@@ -35,13 +32,11 @@ import {
 } from './Icons';
 import { Pagination } from './Pagination';
 import { SelectDropdown } from './SelectDropdown';
-import { focusFirstInvalidField, validateRequiredText } from '../utils/formValidation';
 
 interface OrdersViewProps {
   store: DashboardStore;
-  createTrigger: number;
-  preselectedServiceId?: string | null;
-  onClearPreselectedService?: () => void;
+  onCreateOrder: () => void;
+  onEditOrder: (order: OrderItem) => void;
 }
 
 type OrderFilterTab = 'ALL' | OrderProjectStatus;
@@ -67,19 +62,6 @@ const PAYMENT_STATUS_OPTIONS: {
   { value: 'Unpaid', label: 'Belum Bayar', tone: 'danger' },
   { value: 'DP', label: 'DP Masuk', tone: 'warn' },
   { value: 'Paid', label: 'Lunas', tone: 'success' },
-];
-
-const PAYMENT_TERMS_OPTIONS: { value: OrderPaymentTerms; label: string }[] = [
-  { value: 'DP 50%', label: 'DP 50% + Pelunasan' },
-  { value: 'Lunas di Awal', label: 'Lunas di Awal' },
-  { value: 'Tempo NET 14', label: 'Tempo NET 14 (PO)' },
-  { value: 'Tempo NET 30', label: 'Tempo NET 30 (PO)' },
-];
-
-const PAYMENT_METHOD_OPTIONS: { value: OrderPaymentMethod; label: string }[] = [
-  { value: 'Transfer Bank', label: 'Transfer Bank' },
-  { value: 'QRIS', label: 'QRIS' },
-  { value: 'E-Wallet', label: 'E-Wallet' },
 ];
 
 function paymentStatusLabel(status: OrderPaymentStatus): string {
@@ -127,131 +109,9 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
   const [page, setPage] = createSignal(1);
   const [pageSize, setPageSize] = createSignal(10);
 
-  // Modal Create/Edit Order state
-  const [modalOpen, setModalOpen] = createSignal(false);
-  const [editingOrder, setEditingOrder] = createSignal<OrderItem | null>(null);
-  const [saving, setSaving] = createSignal(false);
-  const [serviceId, setServiceId] = createSignal('');
-  const [serviceName, setServiceName] = createSignal('');
-  const [clientName, setClientName] = createSignal('');
-  const [clientCompany, setClientCompany] = createSignal('');
-  const [poNumber, setPoNumber] = createSignal('');
-  const [clientEmail, setClientEmail] = createSignal('');
-  const [clientWhatsapp, setClientWhatsapp] = createSignal('');
-  const [totalAmount, setTotalAmount] = createSignal('0');
-  const [paidAmount, setPaidAmount] = createSignal('0');
-  const [paymentTerms, setPaymentTerms] = createSignal<OrderPaymentTerms>('DP 50%');
-  const [paymentMethod, setPaymentMethod] = createSignal<OrderPaymentMethod>('Transfer Bank');
-  const [projectStatus, setProjectStatus] = createSignal<OrderProjectStatus>('Pending');
-  const [revisionUsed, setRevisionUsed] = createSignal('0');
-  const [revisionLimit, setRevisionLimit] = createSignal('2');
-  const [deadline, setDeadline] = createSignal('');
-  const [previewUrl, setPreviewUrl] = createSignal('');
-  const [brief, setBrief] = createSignal('');
-  const [clientNameError, setClientNameError] = createSignal<string | null>(null);
-  const [serviceNameError, setServiceNameError] = createSignal<string | null>(null);
-
   // Invoice Preview Modal & Delete Confirm
   const [invoiceOrder, setInvoiceOrder] = createSignal<OrderItem | null>(null);
   const [pendingTrashOrder, setPendingTrashOrder] = createSignal<OrderItem | null>(null);
-
-  const defaultDeadline = (daysFromNow = 14) => {
-    const d = new Date(Date.now() + daysFromNow * 24 * 60 * 60 * 1000);
-    return d.toISOString().slice(0, 10);
-  };
-
-  const openCreateModal = (presetServiceId?: string | null) => {
-    const svc = presetServiceId
-      ? props.store.services().find((s) => s.id === presetServiceId)
-      : props.store.services().find((s) => s.active) || props.store.services()[0];
-
-    setEditingOrder(null);
-    setServiceId(svc?.id ?? '');
-    setServiceName(svc?.name ?? '');
-    setClientName('');
-    setClientCompany('');
-    setPoNumber('');
-    setClientEmail('');
-    setClientWhatsapp('');
-    setTotalAmount(String(svc?.price ?? 3500000));
-    setPaidAmount('0');
-    setPaymentTerms('DP 50%');
-    setPaymentMethod('Transfer Bank');
-    setProjectStatus('Pending');
-    setRevisionUsed('0');
-    setRevisionLimit(String(svc?.revisionLimit ?? 2));
-    setDeadline(defaultDeadline(svc?.estimatedDays ?? 14));
-    setPreviewUrl('');
-    setBrief('');
-    setClientNameError(null);
-    setServiceNameError(null);
-    setModalOpen(true);
-  };
-
-  const openEditModal = (order: OrderItem) => {
-    setEditingOrder(order);
-    setServiceId(order.serviceId ?? '');
-    setServiceName(order.serviceName);
-    setClientName(order.clientName);
-    setClientCompany(order.clientCompany);
-    setPoNumber(order.poNumber);
-    setClientEmail(order.clientEmail);
-    setClientWhatsapp(order.clientWhatsapp);
-    setTotalAmount(String(order.totalAmount));
-    setPaidAmount(String(order.paidAmount));
-    setPaymentTerms(order.paymentTerms);
-    setPaymentMethod(order.paymentMethod);
-    setProjectStatus(order.projectStatus);
-    setRevisionUsed(String(order.revisionUsed));
-    setRevisionLimit(String(order.revisionLimit));
-    setDeadline(order.deadline);
-    setPreviewUrl(order.previewUrl);
-    setBrief(order.brief);
-    setClientNameError(null);
-    setServiceNameError(null);
-    setModalOpen(true);
-  };
-
-  let lastTrigger = props.createTrigger;
-  createEffect(() => {
-    const t = props.createTrigger;
-    if (t > lastTrigger) {
-      lastTrigger = t;
-      openCreateModal(props.preselectedServiceId);
-      props.onClearPreselectedService?.();
-    }
-  });
-
-  createEffect(() => {
-    const preset = props.preselectedServiceId;
-    if (preset) {
-      openCreateModal(preset);
-      props.onClearPreselectedService?.();
-    }
-  });
-
-  const handleSelectCatalogService = (nextSvcId: string) => {
-    setServiceId(nextSvcId);
-    const found = props.store.services().find((s) => s.id === nextSvcId);
-    if (found) {
-      setServiceName(found.name);
-      setTotalAmount(String(found.price));
-      setRevisionLimit(String(found.revisionLimit));
-      if (!editingOrder()) {
-        setDeadline(defaultDeadline(found.estimatedDays));
-      }
-      setServiceNameError(null);
-    }
-  };
-
-  const serviceSelectOptions = createMemo(() => [
-    { value: '', label: 'Custom / Tanpa paket katalog' },
-    ...props.store.services().map((s) => ({
-      value: s.id,
-      label: s.name,
-      description: `${s.category} · ${formatCurrencyId(s.price)} · ${s.estimatedDays} hari`,
-    })),
-  ]);
 
   const counts = createMemo(() => {
     const all = props.store.orders();
@@ -311,66 +171,6 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
     const start = (current - 1) * size;
     return list.slice(start, start + size);
   });
-
-  const handleSaveOrder = async (e: Event) => {
-    e.preventDefault();
-    const cErr = validateRequiredText(clientName(), 'Nama klien', { minLength: 2, maxLength: 100 });
-    const sErr = validateRequiredText(serviceName(), 'Nama layanan jasa', { minLength: 2, maxLength: 140 });
-    setClientNameError(cErr);
-    setServiceNameError(sErr);
-
-    if (
-      focusFirstInvalidField([
-        ['order-modal-client', cErr],
-        ['order-modal-service-name', sErr],
-      ])
-    ) {
-      return;
-    }
-
-    const total = Math.max(0, Math.round(Number(totalAmount()) || 0));
-    const paid = Math.max(0, Math.min(total, Math.round(Number(paidAmount()) || 0)));
-    const computedPayStatus: OrderPaymentStatus =
-      total > 0 && paid >= total ? 'Paid' : paid > 0 ? 'DP' : 'Unpaid';
-    const revLimit = Math.min(20, Math.max(0, Math.round(Number(revisionLimit()) || 0)));
-    const revUsed = Math.min(revLimit, Math.max(0, Math.round(Number(revisionUsed()) || 0)));
-
-    const payload = {
-      serviceId: serviceId() || undefined,
-      serviceName: serviceName().trim(),
-      clientName: clientName().trim(),
-      clientCompany: clientCompany().trim(),
-      poNumber: poNumber().trim(),
-      clientEmail: clientEmail().trim(),
-      clientWhatsapp: clientWhatsapp().trim(),
-      totalAmount: total,
-      paidAmount: paid,
-      paymentStatus: computedPayStatus,
-      paymentTerms: paymentTerms(),
-      paymentMethod: paymentMethod(),
-      projectStatus: projectStatus(),
-      revisionUsed: revUsed,
-      revisionLimit: revLimit,
-      deadline: deadline().trim(),
-      previewUrl: previewUrl().trim(),
-      brief: brief().trim(),
-    };
-
-    setSaving(true);
-    try {
-      const existing = editingOrder();
-      if (existing) {
-        await props.store.updateOrder(existing.id, payload);
-      } else {
-        await props.store.addOrder(payload);
-      }
-      setModalOpen(false);
-    } catch {
-      // store already handles rollback and toast
-    } finally {
-      setSaving(false);
-    }
-  };
 
   return (
     <div class="space-y-4">
@@ -575,7 +375,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
                   setStatusTab('ALL');
                   setPaymentFilter('ALL');
                 } else {
-                  openCreateModal();
+                  props.onCreateOrder();
                 }
               }}
             />
@@ -695,7 +495,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
                             {
                               label: 'Edit pesanan',
                               icon: () => <EditIcon size={15} />,
-                              onClick: () => openEditModal(order),
+                              onClick: () => props.onEditOrder(order),
                             },
                             ...(order.revisionUsed < order.revisionLimit &&
                             order.projectStatus !== 'Completed' &&
@@ -752,306 +552,6 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
           />
         </Show>
       </section>
-
-      {/* MODAL: BUAT / EDIT PESANAN */}
-      <Show when={modalOpen()}>
-        <Portal>
-          <div
-            class="modal-backdrop"
-            onClick={() => {
-              if (!saving()) setModalOpen(false);
-            }}
-          >
-            <div
-              class="modal-card modal-card-wide max-h-[90vh] overflow-y-auto"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="order-modal-heading"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div class="modal-header">
-                <h2 id="order-modal-heading" class="modal-title">
-                  {editingOrder()
-                    ? `Edit Pesanan ${editingOrder()!.invoiceNumber}`
-                    : 'Buat Pesanan Jasa Baru'}
-                </h2>
-                <button
-                  type="button"
-                  class="modal-close"
-                  aria-label="Tutup modal pesanan"
-                  onClick={() => {
-                    if (!saving()) setModalOpen(false);
-                  }}
-                >
-                  <CloseIcon size={17} />
-                </button>
-              </div>
-
-              <form class="flex flex-col gap-4" onSubmit={handleSaveOrder} novalidate>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div class="form-field">
-                    <span>Pilih dari Katalog Jasa</span>
-                    <SelectDropdown<string>
-                      ariaLabel="Pilih paket layanan dari katalog"
-                      value={serviceId()}
-                      options={serviceSelectOptions()}
-                      onChange={handleSelectCatalogService}
-                    />
-                  </div>
-                  <div class="form-field">
-                    <label for="order-modal-service-name">
-                      Nama Layanan / Proyek <span aria-hidden="true" class="text-red-500">*</span>
-                    </label>
-                    <input
-                      id="order-modal-service-name"
-                      type="text"
-                      class="domain-input"
-                      required
-                      placeholder="Contoh: Website Company Profile"
-                      value={serviceName()}
-                      aria-invalid={serviceNameError() ? 'true' : 'false'}
-                      aria-describedby={
-                        serviceNameError() ? 'order-modal-service-name-error' : undefined
-                      }
-                      onInput={(e) => {
-                        setServiceName(e.currentTarget.value);
-                        if (serviceNameError()) setServiceNameError(null);
-                      }}
-                    />
-                    <FieldError id="order-modal-service-name-error" message={serviceNameError()} />
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div class="form-field">
-                    <label for="order-modal-client">
-                      Nama Klien <span aria-hidden="true" class="text-red-500">*</span>
-                    </label>
-                    <input
-                      id="order-modal-client"
-                      type="text"
-                      class="domain-input"
-                      required
-                      placeholder="Contoh: Rendra Prakarsa"
-                      value={clientName()}
-                      aria-invalid={clientNameError() ? 'true' : 'false'}
-                      aria-describedby={clientNameError() ? 'order-modal-client-error' : undefined}
-                      onInput={(e) => {
-                        setClientName(e.currentTarget.value);
-                        if (clientNameError()) setClientNameError(null);
-                      }}
-                    />
-                    <FieldError id="order-modal-client-error" message={clientNameError()} />
-                  </div>
-                  <div class="form-field">
-                    <label for="order-modal-company">Perusahaan / Brand (Opsional)</label>
-                    <input
-                      id="order-modal-company"
-                      type="text"
-                      class="domain-input"
-                      placeholder="Contoh: PT Nusantara Logistik Digital"
-                      value={clientCompany()}
-                      onInput={(e) => setClientCompany(e.currentTarget.value)}
-                    />
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div class="form-field">
-                    <label for="order-modal-po">Nomor PO Klien (Opsional)</label>
-                    <input
-                      id="order-modal-po"
-                      type="text"
-                      class="domain-input font-mono text-[13px]"
-                      placeholder="PO/2026/045"
-                      value={poNumber()}
-                      onInput={(e) => setPoNumber(e.currentTarget.value)}
-                    />
-                  </div>
-                  <div class="form-field">
-                    <label for="order-modal-email">Email Klien</label>
-                    <input
-                      id="order-modal-email"
-                      type="email"
-                      class="domain-input"
-                      placeholder="klien@perusahaan.co.id"
-                      value={clientEmail()}
-                      onInput={(e) => setClientEmail(e.currentTarget.value)}
-                    />
-                  </div>
-                  <div class="form-field">
-                    <label for="order-modal-wa">No. WhatsApp</label>
-                    <input
-                      id="order-modal-wa"
-                      type="tel"
-                      class="domain-input"
-                      placeholder="0812xxxx atau 62812xxxx"
-                      value={clientWhatsapp()}
-                      onInput={(e) => setClientWhatsapp(e.currentTarget.value)}
-                    />
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div class="form-field">
-                    <label for="order-modal-total">Total Harga Proyek (Rp)</label>
-                    <input
-                      id="order-modal-total"
-                      type="number"
-                      min="0"
-                      step="50000"
-                      class="domain-input tabular-nums"
-                      value={totalAmount()}
-                      onInput={(e) => setTotalAmount(e.currentTarget.value)}
-                    />
-                  </div>
-                  <div class="form-field">
-                    <div class="flex items-center justify-between gap-2">
-                      <label for="order-modal-paid">Sudah Dibayar (Rp)</label>
-                      <div class="flex items-center gap-1">
-                        <button
-                          type="button"
-                          class="px-1.5 py-0.5 rounded text-[10.5px] font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--brand-soft)] hover:text-[var(--brand-primary)] text-[var(--text-secondary)] cursor-pointer transition-colors"
-                          onClick={() => {
-                            const t = Math.max(0, Number(totalAmount()) || 0);
-                            setPaidAmount(String(Math.round(t * 0.5)));
-                          }}
-                        >
-                          DP 50%
-                        </button>
-                        <button
-                          type="button"
-                          class="px-1.5 py-0.5 rounded text-[10.5px] font-semibold bg-[var(--surface-subtle)] hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300 text-[var(--text-secondary)] cursor-pointer transition-colors"
-                          onClick={() => {
-                            const t = Math.max(0, Number(totalAmount()) || 0);
-                            setPaidAmount(String(t));
-                          }}
-                        >
-                          Lunas
-                        </button>
-                      </div>
-                    </div>
-                    <input
-                      id="order-modal-paid"
-                      type="number"
-                      min="0"
-                      step="50000"
-                      class="domain-input tabular-nums"
-                      value={paidAmount()}
-                      onInput={(e) => setPaidAmount(e.currentTarget.value)}
-                    />
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div class="form-field">
-                    <span>Skema Pembayaran</span>
-                    <SelectDropdown<OrderPaymentTerms>
-                      ariaLabel="Skema pembayaran"
-                      value={paymentTerms()}
-                      options={PAYMENT_TERMS_OPTIONS}
-                      onChange={setPaymentTerms}
-                    />
-                  </div>
-                  <div class="form-field">
-                    <span>Metode Bayar</span>
-                    <SelectDropdown<OrderPaymentMethod>
-                      ariaLabel="Metode pembayaran"
-                      value={paymentMethod()}
-                      options={PAYMENT_METHOD_OPTIONS}
-                      onChange={setPaymentMethod}
-                    />
-                  </div>
-                  <div class="form-field">
-                    <span>Status Proyek</span>
-                    <SelectDropdown<OrderProjectStatus>
-                      ariaLabel="Status proyek"
-                      value={projectStatus()}
-                      options={PROJECT_STATUS_OPTIONS}
-                      onChange={setProjectStatus}
-                    />
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div class="form-field">
-                    <label for="order-modal-deadline">Target Tenggat</label>
-                    <input
-                      id="order-modal-deadline"
-                      type="date"
-                      class="domain-input"
-                      value={deadline()}
-                      onInput={(e) => setDeadline(e.currentTarget.value)}
-                    />
-                  </div>
-                  <div class="form-field">
-                    <label for="order-modal-rev-used">Revisi Terpakai</label>
-                    <input
-                      id="order-modal-rev-used"
-                      type="number"
-                      min="0"
-                      max="20"
-                      class="domain-input tabular-nums"
-                      value={revisionUsed()}
-                      onInput={(e) => setRevisionUsed(e.currentTarget.value)}
-                    />
-                  </div>
-                  <div class="form-field">
-                    <label for="order-modal-rev-limit">Batas Maks Revisi</label>
-                    <input
-                      id="order-modal-rev-limit"
-                      type="number"
-                      min="0"
-                      max="20"
-                      class="domain-input tabular-nums"
-                      value={revisionLimit()}
-                      onInput={(e) => setRevisionLimit(e.currentTarget.value)}
-                    />
-                  </div>
-                </div>
-
-                <div class="form-field">
-                  <label for="order-modal-preview">Link Pratinjau / Figma / Staging (Opsional)</label>
-                  <input
-                    id="order-modal-preview"
-                    type="url"
-                    class="domain-input"
-                    placeholder="https://staging.studio.id/proyek-klien"
-                    value={previewUrl()}
-                    onInput={(e) => setPreviewUrl(e.currentTarget.value)}
-                  />
-                </div>
-
-                <div class="form-field">
-                  <label for="order-modal-brief">Ringkasan Brief & Ruang Lingkup</label>
-                  <textarea
-                    id="order-modal-brief"
-                    rows={3}
-                    class="domain-input !h-auto py-2.5 resize-y"
-                    placeholder="Catatan kebutuhan klien, halaman utama, integrasi, atau kesepakatan khusus..."
-                    value={brief()}
-                    onInput={(e) => setBrief(e.currentTarget.value)}
-                  />
-                </div>
-
-                <div class="modal-actions">
-                  <button
-                    type="button"
-                    class="subview-back-btn"
-                    disabled={saving()}
-                    onClick={() => setModalOpen(false)}
-                  >
-                    Batal
-                  </button>
-                  <button type="submit" class="btn-primary" disabled={saving()}>
-                    {saving() ? 'Menyimpan...' : 'Simpan Pesanan'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </Portal>
-      </Show>
 
       {/* MODAL: PRATINJAU & CETAK INVOICE PDF */}
       <Show when={invoiceOrder()}>

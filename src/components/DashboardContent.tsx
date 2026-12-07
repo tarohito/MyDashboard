@@ -14,6 +14,7 @@ import {
   formatCount,
   formatCurrencyId,
   type DashboardStore,
+  type OrderItem,
   type PostItem,
   type PostStatus,
   type TagItem,
@@ -41,6 +42,7 @@ import { ConfirmModal } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
 import { FieldError } from './FieldError';
 import { GalleryView } from './GalleryView';
+import { OrderEditor, type OrderEditorPayload } from './OrderEditor';
 import { OrdersView } from './OrdersView';
 import { Pagination } from './Pagination';
 import { PostEditor, type PostEditorPayload } from './PostEditor';
@@ -157,10 +159,12 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
   const [postEditorOpen, setPostEditorOpen] = createSignal(false);
   const [editingPost, setEditingPost] = createSignal<PostItem | null>(null);
 
-  // Orders & Services triggers
-  const [createOrderTrigger, setCreateOrderTrigger] = createSignal(0);
-  const [createServiceTrigger, setCreateServiceTrigger] = createSignal(0);
+  // Full-page Order Editor & Services trigger state
+  const [orderEditorOpen, setOrderEditorOpen] = createSignal(false);
+  const [editingOrder, setEditingOrder] = createSignal<OrderItem | null>(null);
   const [preselectedServiceId, setPreselectedServiceId] = createSignal<string | null>(null);
+  const [createServiceTrigger, setCreateServiceTrigger] = createSignal(0);
+  let keepOrderEditorOnNextNav = false;
 
   // Tag Modal state
   const [tagModalOpen, setTagModalOpen] = createSignal(false);
@@ -186,6 +190,38 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
   const openNewPostModal = () => {
     setEditingPost(null);
     setPostEditorOpen(true);
+  };
+
+  const openNewOrderEditor = (serviceId: string | null = null) => {
+    setEditingOrder(null);
+    setPreselectedServiceId(serviceId);
+    setOrderEditorOpen(true);
+  };
+
+  const openEditOrderEditor = (order: OrderItem) => {
+    setEditingOrder(order);
+    setPreselectedServiceId(null);
+    setOrderEditorOpen(true);
+  };
+
+  const handleSaveOrderEditor = async (
+    payload: OrderEditorPayload,
+    existingId?: string | null,
+  ): Promise<boolean> => {
+    const targetId = existingId || editingOrder()?.id || null;
+    try {
+      if (targetId) {
+        await props.store.updateOrder(targetId, payload);
+      } else {
+        await props.store.addOrder(payload);
+      }
+      setOrderEditorOpen(false);
+      setEditingOrder(null);
+      setPreselectedServiceId(null);
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   let postDetailAbort: AbortController | null = null;
@@ -232,6 +268,13 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
       lastNav = nav;
       lastSub = sub;
       setPostEditorOpen(false);
+      if (keepOrderEditorOnNextNav && nav === 'orders') {
+        keepOrderEditorOnNextNav = false;
+      } else {
+        setOrderEditorOpen(false);
+        setEditingOrder(null);
+        setPreselectedServiceId(null);
+      }
       if (nav === 'view-site') {
         setSiteLoading(true);
       }
@@ -590,6 +633,23 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         />
       }
     >
+      <Show
+        when={!orderEditorOpen()}
+        fallback={
+          <OrderEditor
+            initialOrder={editingOrder()}
+            preselectedServiceId={preselectedServiceId()}
+            services={props.store.services()}
+            onRegisterLeaveGuard={props.onRegisterLeaveGuard}
+            onSave={handleSaveOrderEditor}
+            onCancel={() => {
+              setOrderEditorOpen(false);
+              setEditingOrder(null);
+              setPreselectedServiceId(null);
+            }}
+          />
+        }
+      >
       <div
         class={`main-scroll flex-1 overflow-y-auto px-4 pt-5 pb-20 sm:px-6 sm:pb-8 md:px-8 md:pt-7 ${
           props.activeNav === 'view-site' ? 'flex flex-col gap-4 !pb-6' : 'space-y-5'
@@ -622,7 +682,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
             <button
               type="button"
               class="btn-primary"
-              onClick={() => setCreateOrderTrigger((n) => n + 1)}
+              onClick={() => openNewOrderEditor()}
             >
               <PlusIcon size={16} />
               <span>Buat Pesanan</span>
@@ -1459,9 +1519,8 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           >
             <OrdersView
               store={props.store}
-              createTrigger={createOrderTrigger()}
-              preselectedServiceId={preselectedServiceId()}
-              onClearPreselectedService={() => setPreselectedServiceId(null)}
+              onCreateOrder={() => openNewOrderEditor()}
+              onEditOrder={openEditOrderEditor}
             />
           </Show>
         </Match>
@@ -1482,8 +1541,9 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               store={props.store}
               createTrigger={createServiceTrigger()}
               onCreateOrderFromService={(svcId) => {
-                setPreselectedServiceId(svcId);
+                keepOrderEditorOnNextNav = true;
                 props.onSelectNav('orders');
+                openNewOrderEditor(svcId);
               }}
             />
           </Show>
@@ -1966,6 +2026,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         }}
       />
       </div>
+      </Show>
     </Show>
   );
 };
