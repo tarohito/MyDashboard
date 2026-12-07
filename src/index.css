@@ -13,7 +13,9 @@
   /* Layer 1: Canvas & Sidebar */
   --canvas-bg: #f6f7fa;
   --sidebar-bg: #f0f2f6;
-  --sidebar-hover: #e5e8f0;
+  --menu-item-hover: #eaedf4;
+  --menu-item-selected: #f1f3f8;
+  --sidebar-hover: var(--menu-item-hover);
   --nav-active-bg: #ffffff;
 
   /* Layer 2: Primary Cards & Active Nav */
@@ -83,7 +85,9 @@
   /* Layer 1: Canvas & Sidebar (Neutral Obsidian & Charcoal) */
   --canvas-bg: #101011;
   --sidebar-bg: #18181a;
-  --sidebar-hover: #242427;
+  --menu-item-hover: #29292c;
+  --menu-item-selected: #303031;
+  --sidebar-hover: var(--menu-item-hover);
   --nav-active-bg: #303031;
 
   /* Layer 2: Primary Cards (#18181a with crisp #303031 border) */
@@ -96,7 +100,7 @@
   --surface-input: #101011;
 
   /* Layer 4: Elevated Popovers, Dropdowns, Modals & Floating Bar */
-  --surface-elevated: #1e1e21;
+  --surface-elevated: #18181a;
 
   --border-subtle: #303031;
   --border-strong: #404044;
