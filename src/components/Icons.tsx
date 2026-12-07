@@ -28,15 +28,15 @@ export const CoinIcon: Component<IconProps> = (props) => (
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    stroke-width="2"
+    stroke-width="1.75"
     stroke-linecap="round"
     stroke-linejoin="round"
     class={props.class}
     aria-hidden="true"
   >
-    <circle cx="12" cy="12" r="9" />
-    <path d="M14.5 9.5a2.5 2.5 0 0 0-2.5-1.5c-1.4 0-2.5.8-2.5 2s1.1 1.8 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2a2.5 2.5 0 0 1-2.5-1.5" />
-    <path d="M12 6.5v11" />
+    <circle cx="12" cy="12" r="8.25" />
+    <path d="M14.25 9.75a2.25 2.25 0 0 0-2.25-1.4c-1.25 0-2.25.72-2.25 1.8s1 1.65 2.25 1.85 2.25.72 2.25 1.85-1 1.8-2.25 1.8a2.25 2.25 0 0 1-2.25-1.35" />
+    <path d="M12 7v10" />
   </svg>
 );
 
@@ -434,9 +434,9 @@ export const BillingCardIcon: Component<IconProps> = (props) => (
     class={props.class}
     aria-hidden="true"
   >
-    <rect x="3" y="5" width="18" height="14" rx="2.2" />
-    <path d="M3 9.5h18" />
-    <path d="M7 14.5h4" />
+    <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+    <path d="M3.5 10h17" />
+    <path d="M7.5 14.5h3.5" />
   </svg>
 );
 

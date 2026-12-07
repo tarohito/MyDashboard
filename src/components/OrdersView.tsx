@@ -238,7 +238,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
           }}
         >
           <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
-            <CoinIcon size={20} />
+            <CoinIcon size={20} class="w-5 h-5 shrink-0" />
           </span>
           <div class="flex flex-col gap-1 min-w-0">
             <span class="text-xs font-medium text-[var(--text-muted)]">Pemasukan Diterima</span>
@@ -260,7 +260,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
           }}
         >
           <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
-            <BillingCardIcon size={20} />
+            <BillingCardIcon size={20} class="w-5 h-5 shrink-0" />
           </span>
           <div class="flex flex-col gap-1 min-w-0">
             <span class="text-xs font-medium text-[var(--text-muted)]">Sisa Tagihan (Piutang)</span>
@@ -282,7 +282,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
           }}
         >
           <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0">
-            <OrdersIcon size={20} />
+            <OrdersIcon size={20} class="w-5 h-5 shrink-0" />
           </span>
           <div class="flex flex-col gap-1 min-w-0">
             <span class="text-xs font-medium text-[var(--text-muted)]">Proyek Berjalan</span>
