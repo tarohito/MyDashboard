@@ -614,10 +614,10 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                 when={featuredImage()}
                 fallback={
                   <div
-                    class={`rounded-[var(--radius-card)] border-2 border-dashed px-6 py-10 text-center transition-colors cursor-pointer ${
+                    class={`group rounded-[var(--radius-card)] border-2 border-dashed px-6 py-10 text-center transition-all duration-150 cursor-pointer ${
                       draggingFile()
                         ? 'border-[var(--brand-primary)] bg-[var(--brand-soft)]'
-                        : 'border-[var(--border-input)] bg-[var(--surface-card)] hover:border-[var(--border-strong)]'
+                        : 'border-[var(--border-input)] bg-[var(--surface-card)] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-soft)]/60'
                     }`}
                     onClick={() => setImagePickerOpen(true)}
                     onDragOver={(e) => {
@@ -632,7 +632,13 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                     }}
                   >
                     <div class="flex flex-col items-center justify-center gap-2.5">
-                      <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] inline-flex items-center justify-center">
+                      <span
+                        class={`w-10 h-10 rounded-[var(--radius-panel)] inline-flex items-center justify-center transition-colors duration-150 ${
+                          draggingFile()
+                            ? 'bg-[var(--brand-primary)]/15 text-[var(--brand-primary)]'
+                            : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] group-hover:bg-[var(--brand-primary)]/15 group-hover:text-[var(--brand-primary)]'
+                        }`}
+                      >
                         <svg
                           width="18"
                           height="18"
@@ -650,7 +656,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                       </span>
                       <p class="text-[13px] text-[var(--text-secondary)]">
                         Seret gambar ke sini atau{' '}
-                        <span class="font-semibold text-[var(--text-primary)] underline underline-offset-2">
+                        <span class="font-semibold text-[var(--text-primary)] underline underline-offset-2 transition-colors duration-150 group-hover:text-[var(--brand-primary)]">
                           pilih dari pustaka
                         </span>
                       </p>
@@ -660,7 +666,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               >
                 {(imgUrl) => (
                   <div class="space-y-2.5">
-                    <div class="relative overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]">
+                    <div class="relative overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] transition-all duration-150 hover:border-[var(--brand-primary)] hover:ring-2 hover:ring-[var(--brand-primary)]/20">
                       <img
                         src={imgUrl()}
                         alt={featuredImageAlt() || 'Pratinjau gambar utama'}
