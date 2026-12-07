@@ -1136,7 +1136,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           <div class="space-y-4">
             {/* Submenu Status Postingan (di atas pembungkus outline) */}
             <nav
-              class="flex items-center gap-1 border-b border-[var(--border-subtle)] overflow-x-auto"
+              class="flex items-center gap-1 border-b border-[var(--border-subtle)] overflow-x-auto overflow-y-hidden"
               aria-label="Submenu status postingan"
             >
               <For
@@ -1169,10 +1169,10 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                     <button
                       type="button"
                       aria-current={isActive() ? 'page' : undefined}
-                      class={`inline-flex items-center gap-2 px-3.5 py-2.5 text-[13.5px] whitespace-nowrap transition-colors cursor-pointer border-b-2 -mb-px ${
+                      class={`relative inline-flex items-center gap-2 px-3.5 py-2.5 text-[13.5px] whitespace-nowrap transition-colors cursor-pointer ${
                         isActive()
-                          ? 'border-[var(--brand-primary)] text-[var(--text-primary)] font-semibold'
-                          : 'border-transparent text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+                          ? 'text-[var(--text-primary)] font-semibold'
+                          : 'text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)]'
                       }`}
                       onClick={() => props.onSelectPostsSub(tab.id)}
                     >
@@ -1186,6 +1186,12 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                       >
                         {tab.count()}
                       </span>
+                      <Show when={isActive()}>
+                        <span
+                          class="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[var(--brand-primary)]"
+                          aria-hidden="true"
+                        />
+                      </Show>
                     </button>
                   );
                 }}
