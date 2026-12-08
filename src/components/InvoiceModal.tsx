@@ -1,4 +1,12 @@
-import { For, Show, createMemo, onCleanup, onMount, type Component } from 'solid-js';
+import {
+  For,
+  Show,
+  createMemo,
+  createSignal,
+  onCleanup,
+  onMount,
+  type Component,
+} from 'solid-js';
 import { Portal } from 'solid-js/web';
 import rolabLogo from '../assets/logo.svg';
 import {
@@ -9,7 +17,9 @@ import {
   type OrderProjectStatus,
   type ServiceItem,
 } from '../data/dashboardStore';
-import { CloseIcon, PrinterIcon } from './Icons';
+import { downloadInvoicePdf, printInvoiceElement } from '../utils/invoiceExport';
+import { notifyError, notifySuccess } from '../data/errorStore';
+import { CloseIcon, DownloadIcon, PrinterIcon } from './Icons';
 
 interface InvoiceModalProps {
   order: OrderItem | null;
@@ -117,6 +127,37 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
           return map;
         });
 
+        let paperRef: HTMLElement | undefined;
+        const [printing, setPrinting] = createSignal(false);
+        const [exportingPdf, setExportingPdf] = createSignal(false);
+
+        const handlePrint = async () => {
+          if (printing()) return;
+          setPrinting(true);
+          try {
+            await printInvoiceElement(paperRef, ord());
+          } catch (err) {
+            notifyError(err, { title: 'Gagal Membuka Cetak' });
+          } finally {
+            setPrinting(false);
+          }
+        };
+
+        const handleDownloadPdf = async () => {
+          if (exportingPdf()) return;
+          setExportingPdf(true);
+          try {
+            const filename = await downloadInvoicePdf(ord(), props.services ?? [], rolabLogo);
+            notifySuccess(`File "${filename}" berhasil diunduh.`, {
+              title: 'PDF Invoice Tersimpan',
+            });
+          } catch (err) {
+            notifyError(err, { title: 'Gagal Menyimpan PDF' });
+          } finally {
+            setExportingPdf(false);
+          }
+        };
+
         return (
           <Portal>
             <div
@@ -151,7 +192,10 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                 </div>
 
                 {/* Lembar Kertas Invoice Agensi Kreatif (1:1 dengan hasil cetak A4) */}
-                <article class="invoice-paper rounded-[var(--radius-panel)] border border-zinc-200 bg-white text-zinc-900 shadow-sm overflow-hidden">
+                <article
+                  ref={paperRef}
+                  class="invoice-paper rounded-[var(--radius-panel)] border border-zinc-200 bg-white text-zinc-900 shadow-sm overflow-hidden"
+                >
                   <div class="p-7 sm:p-10 space-y-8">
                     {/* 1. Masthead Studio & Judul Dokumen (tanpa blok warna di header) */}
                     <header class="flex flex-col sm:flex-row sm:items-start justify-between gap-6">
@@ -550,11 +594,21 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                   </button>
                   <button
                     type="button"
-                    class="btn-primary"
-                    onClick={() => window.print()}
+                    class="subview-back-btn"
+                    disabled={printing() || exportingPdf()}
+                    onClick={() => void handlePrint()}
                   >
                     <PrinterIcon size={15} />
-                    <span>Cetak / Simpan PDF</span>
+                    <span>{printing() ? 'Menyiapkan...' : 'Cetak'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-primary"
+                    disabled={exportingPdf() || printing()}
+                    onClick={() => void handleDownloadPdf()}
+                  >
+                    <DownloadIcon size={15} />
+                    <span>{exportingPdf() ? 'Menyimpan PDF...' : 'Simpan PDF'}</span>
                   </button>
                 </div>
               </div>

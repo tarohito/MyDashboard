@@ -2539,8 +2539,8 @@ td .select-dropdown-wrap {
 
 @media print {
   @page {
-    size: A4;
-    margin: 12mm;
+    size: A4 portrait;
+    margin: 10mm;
   }
 
   * {
@@ -2548,23 +2548,30 @@ td .select-dropdown-wrap {
     print-color-adjust: exact !important;
   }
 
-  body * {
-    visibility: hidden;
+  html,
+  body {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
-  .invoice-print-backdrop,
-  .invoice-print-backdrop * {
-    visibility: visible;
+  #root {
+    display: none !important;
   }
 
   .invoice-print-backdrop {
-    position: fixed !important;
-    inset: 0 !important;
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
     background: #ffffff !important;
     padding: 0 !important;
     backdrop-filter: none !important;
-    align-items: flex-start !important;
-    justify-content: center !important;
+    -webkit-backdrop-filter: none !important;
+    animation: none !important;
+    height: auto !important;
   }
 
   .invoice-print-sheet {
@@ -2576,6 +2583,7 @@ td .select-dropdown-wrap {
     padding: 0 !important;
     background: #ffffff !important;
     overflow: visible !important;
+    animation: none !important;
   }
 
   .invoice-paper {
@@ -2583,6 +2591,13 @@ td .select-dropdown-wrap {
     border-radius: 0 !important;
     box-shadow: none !important;
     background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  .invoice-paper tr,
+  .invoice-paper footer {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   .no-print {
