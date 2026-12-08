@@ -31,11 +31,9 @@ import {
 } from '../services/cmsClient';
 import { ConfirmModal } from './ConfirmModal';
 import {
-  BillingCardIcon,
   CheckIcon,
   CloudIcon,
   CopyIcon,
-  DatabaseIcon,
   DownloadIcon,
   EyeIcon,
   RefreshIcon,
@@ -510,91 +508,11 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
   ];
 
   return (
-    <div class="space-y-5">
-      {/* Ringkasan Konfigurasi (seragam dengan strip KPI 3 kolom di Dasbor & Pesanan) */}
-      <div class="grid grid-cols-1 sm:grid-cols-3 overflow-hidden rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
-        <button
-          type="button"
-          class="relative flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)] cursor-pointer"
-          onClick={() => setActiveTab('invoice')}
-        >
-          <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] dark:text-[var(--text-primary)] inline-flex items-center justify-center shrink-0">
-            <BillingCardIcon size={20} class="w-5 h-5 shrink-0" />
-          </span>
-          <div class="flex flex-col gap-1 min-w-0 max-w-full">
-            <span class="text-xs font-medium text-[var(--text-muted)]">Identitas Invoice</span>
-            <strong class="text-xl font-bold tracking-tight text-[var(--text-primary)] truncate">
-              {appSettings().invoice.studioName}
-            </strong>
-            <span class="text-xs text-[var(--text-secondary)] truncate">
-              Prefix {appSettings().invoice.invoicePrefix} · Bank, QRIS &amp; E-Wallet
-            </span>
-          </div>
-          <Show when={activeTab() === 'invoice'}>
-            <span
-              class="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--brand-primary)]"
-              aria-hidden="true"
-            />
-          </Show>
-        </button>
-
-        <button
-          type="button"
-          class="relative flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)] cursor-pointer"
-          onClick={() => setActiveTab('cloudflare')}
-        >
-          <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] dark:text-[var(--text-primary)] inline-flex items-center justify-center shrink-0">
-            <DatabaseIcon size={20} class="w-5 h-5 shrink-0" />
-          </span>
-          <div class="flex flex-col gap-1 min-w-0 max-w-full">
-            <span class="text-xs font-medium text-[var(--text-muted)]">Database Cloudflare D1</span>
-            <strong class="text-xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums truncate">
-              {totalDatabaseEntries()} entri aktif
-            </strong>
-            <span class="text-xs text-[var(--text-secondary)] truncate">
-              {formatDateTimeId(appSettings().cloudflare.lastBackupAt)}
-            </span>
-          </div>
-          <Show when={activeTab() === 'cloudflare'}>
-            <span
-              class="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--brand-primary)]"
-              aria-hidden="true"
-            />
-          </Show>
-        </button>
-
-        <button
-          type="button"
-          class="relative flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)] cursor-pointer"
-          onClick={() => setActiveTab('cloudinary')}
-        >
-          <span class="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] dark:text-[var(--text-primary)] inline-flex items-center justify-center shrink-0">
-            <CloudIcon size={20} class="w-5 h-5 shrink-0" />
-          </span>
-          <div class="flex flex-col gap-1 min-w-0 max-w-full">
-            <span class="text-xs font-medium text-[var(--text-muted)]">Penyimpanan Cloudinary</span>
-            <strong class="text-xl font-bold tracking-tight text-[var(--text-primary)] truncate">
-              {settingsRuntime().cloudinaryActive ? 'Cloudinary Aktif' : 'Fallback Lokal'}
-            </strong>
-            <span class="text-xs text-[var(--text-secondary)] tabular-nums truncate">
-              {settingsStats().mediaCloudinary} Cloudinary · {settingsStats().mediaLocal} lokal
-            </span>
-          </div>
-          <Show when={activeTab() === 'cloudinary'}>
-            <span
-              class="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--brand-primary)]"
-              aria-hidden="true"
-            />
-          </Show>
-        </button>
-      </div>
-
-      {/* Grup Submenu Tab + Konten (seragam dengan Pesanan, Postingan & Tempat Sampah) */}
-      <div class="space-y-4">
-        <nav
-          class="flex items-center gap-1 border-b border-[var(--border-subtle)] overflow-x-auto overflow-y-hidden"
-          aria-label="Kategori pengaturan sistem"
-        >
+    <div class="space-y-4">
+      <nav
+        class="flex items-center gap-1 border-b border-[var(--border-subtle)] overflow-x-auto overflow-y-hidden"
+        aria-label="Kategori pengaturan sistem"
+      >
           <For each={tabs}>
             {(tab) => {
               const isActive = () => activeTab() === tab.id;
@@ -1605,7 +1523,6 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
             </div>
           </Match>
         </Switch>
-      </div>
 
       {/* Modal Konfirmasi Pulihkan Database */}
       <ConfirmModal
