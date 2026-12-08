@@ -43,10 +43,6 @@ interface CloudinarySignatureResponse {
 
 let cachedMediaConfig: MediaUploadConfig | null = null;
 
-export function resetMediaConfigCache(): void {
-  cachedMediaConfig = null;
-}
-
 export async function fetchMediaConfigApi(): Promise<MediaUploadConfig> {
   if (cachedMediaConfig) return cachedMediaConfig;
   try {
@@ -387,23 +383,7 @@ export async function deleteTagApi(
   );
 }
 
-// --- App Settings (Invoice, Cloudflare D1 Backup, Cloudinary) API ---
-export interface UpdateCloudinaryPayload {
-  cloudName: string;
-  apiKey: string;
-  apiSecret?: string;
-  clearApiSecret?: boolean;
-  folder: string;
-}
-
-export interface CloudinaryTestResponse {
-  ok: boolean;
-  cloudName: string;
-  folder: string;
-  uploadUrl: string;
-  message: string;
-}
-
+// --- App Settings (Invoice & Cloudflare D1 Backup) API ---
 export async function fetchSettingsApi(): Promise<SettingsResponsePayload> {
   return cmsRequest<SettingsResponsePayload>('/api/settings', { method: 'GET' });
 }
@@ -425,24 +405,6 @@ export async function updateCloudflareSettingsApi(
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-  });
-}
-
-export async function updateCloudinarySettingsApi(
-  payload: UpdateCloudinaryPayload,
-): Promise<SettingsResponsePayload> {
-  const res = await cmsRequest<SettingsResponsePayload>('/api/settings/cloudinary', {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  resetMediaConfigCache();
-  return res;
-}
-
-export async function testCloudinarySettingsApi(): Promise<CloudinaryTestResponse> {
-  return cmsRequest<CloudinaryTestResponse>('/api/settings/cloudinary/test', {
-    method: 'POST',
   });
 }
 

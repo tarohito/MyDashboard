@@ -107,7 +107,7 @@ const NAV_SUBTITLES: Record<NavSectionId, string> = {
   tags: 'Organisasi topik konten dan pengelompokan artikel publikasi.',
   gallery: 'Kelola seluruh gambar dan aset media yang digunakan pada publikasi Anda.',
   users: 'Kelola akun tim, peran akses (Pemilik, Admin, Editor, Penulis), dan sesi aktif.',
-  settings: 'Konfigurasi invoice, backup Cloudflare D1, dan Cloudinary.',
+  settings: 'Konfigurasi invoice dan backup database Cloudflare D1.',
   trash: 'Pulihkan postingan, pesanan, produk / jasa, kategori, atau gambar yang dipindahkan ke sampah.',
   account: 'Kelola informasi pribadi, keamanan, dan preferensi akun Anda.',
 };

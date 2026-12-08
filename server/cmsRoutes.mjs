@@ -151,12 +151,6 @@ const DEFAULT_APP_SETTINGS = {
     backupNote: 'Backup rutin sebelum migrasi skema atau rilis produksi.',
     lastBackupAt: null,
   },
-  cloudinary: {
-    cloudName: '',
-    apiKey: '',
-    apiSecret: '',
-    folder: 'mydashboard',
-  },
 };
 
 function mergeAppSettings(raw) {
@@ -169,10 +163,6 @@ function mergeAppSettings(raw) {
     cloudflare: {
       ...DEFAULT_APP_SETTINGS.cloudflare,
       ...(s.cloudflare && typeof s.cloudflare === 'object' ? s.cloudflare : {}),
-    },
-    cloudinary: {
-      ...DEFAULT_APP_SETTINGS.cloudinary,
-      ...(s.cloudinary && typeof s.cloudinary === 'object' ? s.cloudinary : {}),
     },
   };
 }
@@ -219,16 +209,6 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
   }
 
   const cmsDb = loadCmsDb();
-
-  function getEffectiveCloudinaryEnv() {
-    const saved = cmsDb.settings?.cloudinary || {};
-    return {
-      CLOUDINARY_CLOUD_NAME: saved.cloudName || process.env.CLOUDINARY_CLOUD_NAME || '',
-      CLOUDINARY_API_KEY: saved.apiKey || process.env.CLOUDINARY_API_KEY || '',
-      CLOUDINARY_API_SECRET: saved.apiSecret || process.env.CLOUDINARY_API_SECRET || '',
-      CLOUDINARY_FOLDER: saved.folder || process.env.CLOUDINARY_FOLDER || 'mydashboard',
-    };
-  }
 
   function saveCmsDb() {
     const tmp = `${cmsDbPath}.tmp`;
@@ -360,7 +340,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
 
   // --- MEDIA LIBRARY, CLOUDINARY DIRECT SIGNED UPLOAD & LOCAL FALLBACK ---
   app.get('/api/media/config', requireAuth, (c) => {
-    const cloud = getCloudinaryConfig(getEffectiveCloudinaryEnv());
+    const cloud = getCloudinaryConfig(process.env);
     return c.json({
       provider: cloud ? 'cloudinary' : 'local',
       cloudName: cloud?.cloudName ?? null,
@@ -369,7 +349,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
   });
 
   app.post('/api/media/signature', requireAuth, requireCsrf, async (c) => {
-    const cloud = getCloudinaryConfig(getEffectiveCloudinaryEnv());
+    const cloud = getCloudinaryConfig(process.env);
     if (!cloud) {
       return c.json(
         { error: 'Cloudinary belum dikonfigurasi di server. Gunakan unggahan standar.' },
@@ -860,7 +840,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     }
 
     if (target.publicId) {
-      await destroyCloudinaryAsset(target.publicId, getEffectiveCloudinaryEnv()).catch((err) => {
+      await destroyCloudinaryAsset(target.publicId, process.env).catch((err) => {
         console.warn('[cloudinary-destroy-warn]', err?.message || err);
       });
     }
@@ -1002,12 +982,11 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     }
 
     const trashedMedia = cmsDb.media.filter((m) => Boolean(m.deletedAt));
-    const effectiveCloud = getEffectiveCloudinaryEnv();
     await Promise.all(
       trashedMedia
         .filter((m) => Boolean(m.publicId))
         .map((m) =>
-          destroyCloudinaryAsset(m.publicId, effectiveCloud).catch((err) => {
+          destroyCloudinaryAsset(m.publicId, process.env).catch((err) => {
             console.warn('[cloudinary-destroy-warn]', err?.message || err);
           }),
         ),
@@ -1889,21 +1868,9 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     });
   });
 
-  // --- APP SETTINGS (INVOICE, CLOUDFLARE D1 BACKUP, CLOUDINARY) ---
+  // --- APP SETTINGS (INVOICE & CLOUDFLARE D1 BACKUP) ---
   function buildSettingsPayload() {
     const settings = mergeAppSettings(cmsDb.settings);
-    const effectiveCloud = getEffectiveCloudinaryEnv();
-    const envHasCloud = Boolean(
-      process.env.CLOUDINARY_CLOUD_NAME &&
-        process.env.CLOUDINARY_API_KEY &&
-        process.env.CLOUDINARY_API_SECRET,
-    );
-    const rawSecret = String(effectiveCloud.CLOUDINARY_API_SECRET || '');
-    const apiSecretHint = rawSecret
-      ? rawSecret.length > 4
-        ? `••••••••${rawSecret.slice(-4)}`
-        : '••••'
-      : '';
 
     const activePosts = cmsDb.posts.filter((p) => !p.deletedAt);
     const activeServices = cmsDb.services.filter((s) => !s.deletedAt);
@@ -1917,22 +1884,10 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       cmsDb.tags.filter((t) => t.deletedAt).length +
       cmsDb.media.filter((m) => m.deletedAt).length;
 
-    const mediaCloudinary = activeMedia.filter(
-      (m) => m.provider === 'cloudinary' || /^https:\/\/res\.cloudinary\.com\//i.test(m.url || ''),
-    ).length;
-
     return {
       settings: {
         invoice: settings.invoice,
         cloudflare: settings.cloudflare,
-        cloudinary: {
-          cloudName: settings.cloudinary.cloudName || effectiveCloud.CLOUDINARY_CLOUD_NAME || '',
-          apiKey: settings.cloudinary.apiKey || effectiveCloud.CLOUDINARY_API_KEY || '',
-          folder: settings.cloudinary.folder || effectiveCloud.CLOUDINARY_FOLDER || 'mydashboard',
-          hasApiSecret: Boolean(rawSecret),
-          apiSecretHint,
-          configuredViaEnv: envHasCloud && !settings.cloudinary.apiSecret,
-        },
       },
       stats: {
         posts: activePosts.length,
@@ -1940,13 +1895,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
         orders: activeOrders.length,
         tags: activeTags.length,
         mediaTotal: activeMedia.length,
-        mediaCloudinary,
-        mediaLocal: Math.max(0, activeMedia.length - mediaCloudinary),
         trashTotal,
-      },
-      runtime: {
-        mode: 'node-local',
-        cloudinaryActive: Boolean(getCloudinaryConfig(effectiveCloud)),
       },
     };
   }
@@ -2100,10 +2049,6 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     const safeSettingsSnapshot = {
       invoice: cmsDb.settings?.invoice || DEFAULT_APP_SETTINGS.invoice,
       cloudflare: cmsDb.settings?.cloudflare || DEFAULT_APP_SETTINGS.cloudflare,
-      cloudinary: {
-        cloudName: cmsDb.settings?.cloudinary?.cloudName || '',
-        folder: cmsDb.settings?.cloudinary?.folder || 'mydashboard',
-      },
     };
     out.push(
       `INSERT OR REPLACE INTO app_settings (key, value_json, updated_at_iso) VALUES (${sqlValue('workspace')}, ${sqlValue(JSON.stringify(safeSettingsSnapshot))}, ${sqlValue(nowIso)});`,
@@ -2194,67 +2139,6 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     return c.json(buildSettingsPayload());
   });
 
-  app.patch('/api/settings/cloudinary', requireAuth, requireCsrf, async (c) => {
-    const { auth } = c.var;
-    const role = normalizeRole(auth.user.role);
-    if (!['Owner', 'Admin'].includes(role)) {
-      return c.json({ error: 'Hanya Pemilik atau Admin yang dapat mengubah pengaturan Cloudinary.' }, 403);
-    }
-    const parsed = await readLargeJson(c);
-    if (parsed.error) return c.json({ error: parsed.error }, parsed.errorStatus);
-    const body = parsed.data;
-
-    cmsDb.settings = mergeAppSettings(cmsDb.settings);
-    const nextFolder = String(body.folder ?? cmsDb.settings.cloudinary.folder)
-      .trim()
-      .replace(/[^a-zA-Z0-9/_-]/g, '')
-      .replace(/^\/+|\/+$/g, '')
-      .slice(0, 80);
-
-    const nextSecret =
-      body.clearApiSecret === true
-        ? ''
-        : typeof body.apiSecret === 'string' && body.apiSecret.trim().length > 0
-          ? body.apiSecret.trim().slice(0, 160)
-          : cmsDb.settings.cloudinary.apiSecret;
-
-    cmsDb.settings.cloudinary = {
-      ...cmsDb.settings.cloudinary,
-      cloudName: String(body.cloudName ?? cmsDb.settings.cloudinary.cloudName).trim().slice(0, 80),
-      apiKey: String(body.apiKey ?? cmsDb.settings.cloudinary.apiKey).trim().slice(0, 120),
-      apiSecret: nextSecret,
-      folder: nextFolder || 'mydashboard',
-    };
-    saveCmsDb();
-    return c.json(buildSettingsPayload());
-  });
-
-  app.post('/api/settings/cloudinary/test', requireAuth, requireCsrf, async (c) => {
-    const { auth } = c.var;
-    const role = normalizeRole(auth.user.role);
-    if (!['Owner', 'Admin'].includes(role)) {
-      return c.json({ error: 'Hanya Pemilik atau Admin yang dapat menguji koneksi Cloudinary.' }, 403);
-    }
-    const config = getCloudinaryConfig(getEffectiveCloudinaryEnv());
-    if (!config) {
-      return c.json(
-        {
-          error:
-            'Kredensial Cloudinary belum lengkap. Isi Cloud Name, API Key, dan API Secret terlebih dahulu.',
-        },
-        400,
-      );
-    }
-    const signed = await createCloudinaryUploadSignature(config);
-    return c.json({
-      ok: true,
-      cloudName: signed.cloudName,
-      folder: signed.folder,
-      uploadUrl: signed.uploadUrl,
-      message: `Konfigurasi Cloudinary (${signed.cloudName}) valid dan siap menandatangani unggahan ke folder "${signed.folder}".`,
-    });
-  });
-
   app.get('/api/settings/backup/export', requireAuth, (c) => {
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
@@ -2299,10 +2183,6 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       settings: {
         invoice: cmsDb.settings.invoice,
         cloudflare: cmsDb.settings.cloudflare,
-        cloudinary: {
-          cloudName: cmsDb.settings.cloudinary.cloudName,
-          folder: cmsDb.settings.cloudinary.folder,
-        },
       },
     };
 
@@ -2362,15 +2242,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     cmsDb.tags = backup.tags;
     cmsDb.media = backup.media;
     if (backup.settings && typeof backup.settings === 'object') {
-      const currentSecret = cmsDb.settings?.cloudinary?.apiSecret || '';
-      const currentApiKey = cmsDb.settings?.cloudinary?.apiKey || '';
       cmsDb.settings = mergeAppSettings(backup.settings);
-      if (!cmsDb.settings.cloudinary.apiSecret) {
-        cmsDb.settings.cloudinary.apiSecret = currentSecret;
-      }
-      if (!cmsDb.settings.cloudinary.apiKey) {
-        cmsDb.settings.cloudinary.apiKey = currentApiKey;
-      }
     }
     saveCmsDb();
 

@@ -31,19 +31,9 @@ export interface CloudflareBackupSettings {
   lastBackupAt: string | null;
 }
 
-export interface CloudinarySettingsView {
-  cloudName: string;
-  apiKey: string;
-  folder: string;
-  hasApiSecret: boolean;
-  apiSecretHint: string;
-  configuredViaEnv: boolean;
-}
-
 export interface AppSettings {
   invoice: InvoiceSettings;
   cloudflare: CloudflareBackupSettings;
-  cloudinary: CloudinarySettingsView;
 }
 
 export interface SettingsDatabaseStats {
@@ -52,18 +42,12 @@ export interface SettingsDatabaseStats {
   orders: number;
   tags: number;
   mediaTotal: number;
-  mediaCloudinary: number;
-  mediaLocal: number;
   trashTotal: number;
 }
 
 export interface SettingsResponsePayload {
   settings: AppSettings;
   stats: SettingsDatabaseStats;
-  runtime: {
-    mode: string;
-    cloudinaryActive: boolean;
-  };
 }
 
 export const DEFAULT_INVOICE_SETTINGS: InvoiceSettings = {
@@ -99,14 +83,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     backupNote: 'Backup rutin sebelum migrasi skema atau rilis produksi.',
     lastBackupAt: null,
   },
-  cloudinary: {
-    cloudName: '',
-    apiKey: '',
-    folder: 'mydashboard',
-    hasApiSecret: false,
-    apiSecretHint: '',
-    configuredViaEnv: false,
-  },
 };
 
 const [appSettingsSignal, setAppSettingsSignal] = createSignal<AppSettings>(DEFAULT_APP_SETTINGS);
@@ -116,35 +92,21 @@ const [settingsStatsSignal, setSettingsStatsSignal] = createSignal<SettingsDatab
   orders: 0,
   tags: 0,
   mediaTotal: 0,
-  mediaCloudinary: 0,
-  mediaLocal: 0,
   trashTotal: 0,
-});
-const [settingsRuntimeSignal, setSettingsRuntimeSignal] = createSignal<{
-  mode: string;
-  cloudinaryActive: boolean;
-}>({
-  mode: 'node-local',
-  cloudinaryActive: false,
 });
 
 export const appSettings = appSettingsSignal;
 export const settingsStats = settingsStatsSignal;
-export const settingsRuntime = settingsRuntimeSignal;
 
 export function applySettingsPayload(payload: SettingsResponsePayload): void {
   if (payload?.settings) {
     setAppSettingsSignal({
       invoice: { ...DEFAULT_INVOICE_SETTINGS, ...payload.settings.invoice },
       cloudflare: { ...DEFAULT_APP_SETTINGS.cloudflare, ...payload.settings.cloudflare },
-      cloudinary: { ...DEFAULT_APP_SETTINGS.cloudinary, ...payload.settings.cloudinary },
     });
   }
   if (payload?.stats) {
     setSettingsStatsSignal(payload.stats);
-  }
-  if (payload?.runtime) {
-    setSettingsRuntimeSignal(payload.runtime);
   }
 }
 
