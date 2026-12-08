@@ -251,8 +251,8 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
   const serviceSelectOptions = createMemo(() => [
     {
       value: '',
-      label: 'Custom / Tanpa paket katalog',
-      description: 'Tentukan nama layanan dan tarif secara manual.',
+      label: 'Custom / Tanpa katalog',
+      description: 'Tentukan nama produk / jasa dan tarif secara manual.',
     },
     ...props.services.map((s) => ({
       value: s.id,
@@ -327,7 +327,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
     let firstInvalidLineIdx = -1;
     let firstLineErr: string | null = null;
     for (let i = 0; i < lines.length; i += 1) {
-      const err = validateRequiredText(lines[i].name, `Nama jasa #${i + 1}`, {
+      const err = validateRequiredText(lines[i].name, `Nama produk / jasa #${i + 1}`, {
         minLength: 2,
         maxLength: 140,
       });
@@ -525,12 +525,12 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
           novalidate
         >
           <div class="max-w-[760px] mx-auto space-y-6">
-            {/* Bagian 1: Daftar Layanan & Paket Jasa (Multi-Jasa) */}
+            {/* Bagian 1: Daftar Produk / Jasa */}
             <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 sm:p-6 space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-[var(--border-subtle)]">
                 <div class="flex items-center gap-2.5">
                   <h2 class="text-[15px] font-semibold text-[var(--text-primary)]">
-                    Daftar Jasa
+                    Daftar Produk / Jasa
                   </h2>
                   <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--surface-subtle)] text-[var(--text-secondary)] tabular-nums">
                     {lines.length} item
@@ -543,7 +543,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                   onClick={handleAddLine}
                 >
                   <PlusIcon size={14} />
-                  <span>Tambah Jasa</span>
+                  <span>Tambah Produk / Jasa</span>
                 </button>
               </div>
 
@@ -551,7 +551,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                 <For each={lines}>
                   {(line, index) => (
                     <div class="rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] p-4 sm:p-4.5 space-y-3.5">
-                      {/* Header Baris Jasa */}
+                      {/* Header Baris Produk / Jasa */}
                       <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
                         <div class="flex items-center gap-2 min-w-0">
                           <span class="font-mono text-[11.5px] font-semibold text-[var(--text-muted)]">
@@ -572,8 +572,8 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                             <button
                               type="button"
                               class="icon-action-btn is-danger !w-7 !h-7"
-                              aria-label={`Hapus jasa #${index() + 1}`}
-                              title="Hapus jasa ini"
+                              aria-label={`Hapus produk / jasa #${index() + 1}`}
+                              title="Hapus produk / jasa ini"
                               onClick={() => handleRemoveLine(index())}
                             >
                               <TrashIcon size={14} />
@@ -582,12 +582,12 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                         </div>
                       </div>
 
-                      {/* Baris 1: Paket Katalog & Nama Jasa */}
+                      {/* Baris 1: Katalog & Nama Produk / Jasa */}
                       <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         <div class="form-field">
-                          <span>Paket Katalog</span>
+                          <span>Katalog Produk / Jasa</span>
                           <SelectDropdown<string>
-                            ariaLabel={`Pilih paket katalog untuk jasa ${index() + 1}`}
+                            ariaLabel={`Pilih katalog produk / jasa untuk item ${index() + 1}`}
                             value={line.serviceId}
                             options={serviceSelectOptions()}
                             onChange={(val) => handleSelectCatalogForLine(index(), val)}
@@ -596,7 +596,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
 
                         <div class="form-field">
                           <label for={`editor-order-line-name-${index()}`}>
-                            Nama Layanan / Jasa <span aria-hidden="true" class="text-red-500">*</span>
+                            Nama Produk / Jasa <span aria-hidden="true" class="text-red-500">*</span>
                           </label>
                           <input
                             id={`editor-order-line-name-${index()}`}
@@ -681,10 +681,10 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
 
               <FieldError id="editor-order-items-error" message={itemsError()} />
 
-              {/* Footer Subtotal Jasa */}
+              {/* Footer Subtotal Produk / Jasa */}
               <div class="flex items-center justify-between gap-3 pt-3 border-t border-[var(--border-subtle)] text-[13px]">
                 <span class="text-[var(--text-muted)]">
-                  Subtotal {lines.length} jasa
+                  Subtotal ({lines.length} produk / jasa)
                 </span>
                 <strong class="text-[15px] font-bold text-[var(--text-primary)] tabular-nums">
                   {formatCurrencyId(linesSubtotal())}
@@ -867,7 +867,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                 </div>
                 <div class="pt-2 border-t border-[var(--border-subtle)] space-y-1">
                   <div class="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
-                    <span>Subtotal ({lines.length} jasa)</span>
+                    <span>Subtotal ({lines.length} produk / jasa)</span>
                     <span class="font-medium text-[var(--text-primary)] tabular-nums">
                       {formatCurrencyId(linesSubtotal())}
                     </span>

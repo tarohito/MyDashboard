@@ -888,13 +888,13 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
     if (!['Owner', 'Admin', 'Editor'].includes(role)) {
-      return c.json({ error: 'Anda tidak memiliki izin memulihkan layanan jasa.' }, 403);
+      return c.json({ error: 'Anda tidak memiliki izin memulihkan produk / jasa.' }, 403);
     }
 
     const id = c.req.param('id');
     const target = cmsDb.services.find((s) => s.id === id && s.deletedAt);
     if (!target) {
-      return c.json({ error: 'Layanan jasa di tempat sampah tidak ditemukan.' }, 404);
+      return c.json({ error: 'Produk / jasa di tempat sampah tidak ditemukan.' }, 404);
     }
 
     delete target.deletedAt;
@@ -906,13 +906,13 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
     if (!['Owner', 'Admin', 'Editor'].includes(role)) {
-      return c.json({ error: 'Anda tidak memiliki izin menghapus permanen layanan jasa.' }, 403);
+      return c.json({ error: 'Anda tidak memiliki izin menghapus permanen produk / jasa.' }, 403);
     }
 
     const id = c.req.param('id');
     const target = cmsDb.services.find((s) => s.id === id && s.deletedAt);
     if (!target) {
-      return c.json({ error: 'Layanan jasa di tempat sampah tidak ditemukan.' }, 404);
+      return c.json({ error: 'Produk / jasa di tempat sampah tidak ditemukan.' }, 404);
     }
 
     cmsDb.services = cmsDb.services.filter((s) => s.id !== id);
@@ -984,7 +984,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
     if (!['Owner', 'Admin', 'Editor'].includes(role)) {
-      return c.json({ error: 'Anda tidak memiliki izin mengelola katalog jasa.' }, 403);
+      return c.json({ error: 'Anda tidak memiliki izin mengelola katalog produk / jasa.' }, 403);
     }
 
     const parsed = await readLargeJson(c);
@@ -994,7 +994,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     const body = parsed.data;
     const name = String(body.name || '').trim();
     if (name.length < 2 || name.length > 120) {
-      return c.json({ error: 'Nama layanan harus terdiri dari 2 hingga 120 karakter.' }, 400);
+      return c.json({ error: 'Nama produk / jasa harus terdiri dari 2 hingga 120 karakter.' }, 400);
     }
 
     const category = VALID_SERVICE_CATEGORIES.includes(body.category)
@@ -1015,7 +1015,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       estimatedDays,
       revisionLimit,
       deliverables: deliverables || 'Konsultasi brief, pengerjaan profesional, dan serah terima file final.',
-      description: description || 'Paket layanan digital profesional sesuai kebutuhan bisnis Anda.',
+      description: description || 'Produk / jasa profesional sesuai kebutuhan bisnis Anda.',
       active: body.active !== false,
       updatedAt: formatDateId(now),
       updatedAtIso: now.toISOString(),
@@ -1030,13 +1030,13 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
     if (!['Owner', 'Admin', 'Editor'].includes(role)) {
-      return c.json({ error: 'Anda tidak memiliki izin mengubah layanan jasa.' }, 403);
+      return c.json({ error: 'Anda tidak memiliki izin mengubah produk / jasa.' }, 403);
     }
 
     const id = c.req.param('id');
     const existing = cmsDb.services.find((s) => s.id === id && !s.deletedAt);
     if (!existing) {
-      return c.json({ error: 'Layanan jasa tidak ditemukan.' }, 404);
+      return c.json({ error: 'Produk / jasa tidak ditemukan.' }, 404);
     }
 
     const parsed = await readLargeJson(c);
@@ -1047,7 +1047,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
 
     const nextName = typeof body.name === 'string' ? body.name.trim() : existing.name;
     if (nextName.length < 2 || nextName.length > 120) {
-      return c.json({ error: 'Nama layanan harus terdiri dari 2 hingga 120 karakter.' }, 400);
+      return c.json({ error: 'Nama produk / jasa harus terdiri dari 2 hingga 120 karakter.' }, 400);
     }
 
     const now = new Date();
@@ -1091,13 +1091,13 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
     if (!['Owner', 'Admin', 'Editor'].includes(role)) {
-      return c.json({ error: 'Anda tidak memiliki izin memindahkan layanan jasa ke sampah.' }, 403);
+      return c.json({ error: 'Anda tidak memiliki izin memindahkan produk / jasa ke sampah.' }, 403);
     }
 
     const id = c.req.param('id');
     const target = cmsDb.services.find((s) => s.id === id && !s.deletedAt);
     if (!target) {
-      return c.json({ error: 'Layanan jasa tidak ditemukan.' }, 404);
+      return c.json({ error: 'Produk / jasa tidak ditemukan.' }, 404);
     }
 
     target.deletedAt = new Date().toISOString();
@@ -1270,7 +1270,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       ? finalItems[0].name
       : String(body.serviceName || '').trim() || linkedService?.name || '';
     if (primaryServiceName.length < 2) {
-      return c.json({ error: 'Pilih minimal 1 paket layanan atau isi nama jasa pesanan.' }, 400);
+      return c.json({ error: 'Pilih minimal 1 item katalog atau isi nama produk / jasa pesanan.' }, 400);
     }
 
     const itemsSubtotal = finalItems
@@ -1387,7 +1387,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     if (body.items !== undefined) {
       const sanitized = sanitizeOrderItems(body.items);
       if (!sanitized || sanitized.length === 0) {
-        return c.json({ error: 'Pesanan harus memiliki minimal 1 layanan jasa.' }, 400);
+        return c.json({ error: 'Pesanan harus memiliki minimal 1 produk / jasa.' }, 400);
       }
       nextItems = sanitized;
     }
@@ -1399,7 +1399,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
           ? body.serviceName.trim()
           : existing.serviceName;
     if (nextServiceName.length < 2) {
-      return c.json({ error: 'Nama jasa pesanan tidak boleh kosong.' }, 400);
+      return c.json({ error: 'Nama produk / jasa pesanan tidak boleh kosong.' }, 400);
     }
 
     const nextServiceId =

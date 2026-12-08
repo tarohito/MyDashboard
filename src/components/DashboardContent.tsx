@@ -85,7 +85,7 @@ const NAV_TITLES: Record<NavSectionId, string> = {
   'view-site': 'Lihat Situs',
   posts: 'Postingan',
   orders: 'Pesanan & Transaksi',
-  services: 'Katalog Jasa',
+  services: 'Produk / Jasa',
   tags: 'Kategori',
   gallery: 'Galeri',
   users: 'Pengguna',
@@ -94,15 +94,15 @@ const NAV_TITLES: Record<NavSectionId, string> = {
 };
 
 const NAV_SUBTITLES: Record<NavSectionId, string> = {
-  dashboard: 'Ringkasan publikasi, pesanan jasa aktif, dan performa terbaru.',
+  dashboard: 'Ringkasan publikasi, pesanan produk / jasa aktif, dan performa terbaru.',
   'view-site': 'Pratinjau langsung tampilan halaman publik situs Anda.',
   posts: 'Kelola draf, jadwal terbit, dan seluruh artikel yang sudah diterbitkan.',
-  orders: 'Kelola pesanan desain & website, pembayaran DP/lunas, nomor PO klien, batas revisi, dan cetak invoice.',
-  services: 'Daftar paket jasa studio, tarif standar, estimasi hari kerja, dan ruang lingkup output.',
+  orders: 'Kelola pesanan produk / jasa, pembayaran DP/lunas, nomor PO klien, batas revisi, dan cetak invoice.',
+  services: 'Daftar katalog produk / jasa, tarif standar, estimasi hari kerja, dan ruang lingkup output.',
   tags: 'Organisasi topik konten dan pengelompokan artikel publikasi.',
   gallery: 'Kelola seluruh gambar dan aset media yang digunakan pada publikasi Anda.',
   users: 'Kelola akun tim, peran akses (Pemilik, Admin, Editor, Penulis), dan sesi aktif.',
-  trash: 'Pulihkan postingan, pesanan, layanan jasa, kategori, atau gambar yang dipindahkan ke sampah.',
+  trash: 'Pulihkan postingan, pesanan, produk / jasa, kategori, atau gambar yang dipindahkan ke sampah.',
   account: 'Kelola informasi pribadi, keamanan, dan preferensi akun Anda.',
 };
 
@@ -700,7 +700,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               onClick={() => setCreateServiceTrigger((n) => n + 1)}
             >
               <PlusIcon size={16} />
-              <span>Tambah Jasa</span>
+              <span>Tambah Produk / Jasa</span>
             </button>
           </Show>
           <Show
@@ -1525,14 +1525,14 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           </Show>
         </Match>
 
-        {/* 5. KATALOG JASA */}
+        {/* 5. PRODUK / JASA */}
         <Match when={props.activeNav === 'services'}>
           <Show
             when={canManageOrders(props.currentUser.role)}
             fallback={
               <section class={cardSurfaceClass}>
                 <p class="text-sm text-[var(--text-secondary)]">
-                  Anda tidak memiliki izin untuk mengakses katalog jasa.
+                  Anda tidak memiliki izin untuk mengakses katalog produk / jasa.
                 </p>
               </section>
             }

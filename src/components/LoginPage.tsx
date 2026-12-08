@@ -176,7 +176,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                 </div>
                 <div class="masonry-tile tile-dark-quote">
                   <p class="tile-quote">
-                    Semua artikel, proyek portofolio, dan pencatatan orderan jasa kini tersusun dalam satu ruang kerja.
+                    Semua artikel, proyek portofolio, dan pencatatan pesanan produk / jasa kini tersusun dalam satu ruang kerja.
                   </p>
                   <span class="tile-meta">RINGKASAN LIVE</span>
                 </div>
@@ -202,7 +202,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                   <span class="tile-purple-label">SolidJS UI</span>
                 </div>
                 <div class="masonry-tile tile-dark-card">
-                  <span class="tile-meta">ORDERAN JASA</span>
+                  <span class="tile-meta">PRODUK / JASA</span>
                   <p class="tile-quote">4 Proyek Aktif · Terpantau</p>
                 </div>
                 <div class="masonry-tile tile-teal-art">
@@ -245,7 +245,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
               <div class="masonry-group">
                 <div class="masonry-tile tile-dark-quote">
                   <p class="tile-quote">
-                    Catatan orderan jasa, nominal, dan deadline klien tercatat rapi tanpa spreadsheet terpisah.
+                    Catatan pesanan produk / jasa, nominal, dan deadline klien tercatat rapi tanpa spreadsheet terpisah.
                   </p>
                   <span class="tile-meta">MANAJEMEN ORDER</span>
                 </div>
@@ -256,7 +256,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                 </div>
                 <div class="masonry-tile tile-dark-card">
                   <span class="tile-badge">2026</span>
-                  <p class="tile-quote">Studio Portofolio &amp; Layanan Jasa Digital</p>
+                  <p class="tile-quote">Studio Portofolio &amp; Katalog Produk / Jasa</p>
                 </div>
                 <div class="masonry-tile tile-warm-art">
                   <span class="tile-brand-word">Porto Studio</span>

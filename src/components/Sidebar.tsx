@@ -85,7 +85,7 @@ const SIDEBAR_ITEMS: Record<SidebarItemId, SidebarItemMeta> = {
   'view-site': { label: 'Lihat situs', icon: () => <ViewSiteIcon size={18} /> },
   posts: { label: 'Postingan', icon: () => <PostsIcon size={18} /> },
   orders: { label: 'Pesanan', icon: () => <OrdersIcon size={18} /> },
-  services: { label: 'Katalog Jasa', icon: () => <ServicesIcon size={18} /> },
+  services: { label: 'Produk / Jasa', icon: () => <ServicesIcon size={18} /> },
   tags: { label: 'Kategori', icon: () => <TagsIcon size={18} /> },
   gallery: { label: 'Galeri', icon: () => <GalleryIcon size={18} /> },
   users: { label: 'Pengguna', icon: () => <UserIcon size={18} /> },

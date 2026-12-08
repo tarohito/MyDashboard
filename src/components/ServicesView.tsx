@@ -135,7 +135,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
 
   const handleSaveService = async (e: Event) => {
     e.preventDefault();
-    const err = validateRequiredText(name(), 'Nama layanan jasa', { minLength: 2, maxLength: 120 });
+    const err = validateRequiredText(name(), 'Nama produk / jasa', { minLength: 2, maxLength: 120 });
     setNameError(err);
     if (focusFirstInvalidField([['service-modal-name', err]])) {
       return;
@@ -197,7 +197,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
           <input
             type="search"
             class="domain-input !pl-9"
-            placeholder="Cari paket jasa, output, atau deskripsi..."
+            placeholder="Cari produk / jasa, output, atau deskripsi..."
             value={searchQuery()}
             onInput={(e) => setSearchQuery(e.currentTarget.value)}
           />
@@ -205,7 +205,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
 
         <div class="w-full sm:w-52 shrink-0">
           <SelectDropdown<CategoryFilter>
-            ariaLabel="Filter kategori jasa"
+            ariaLabel="Filter kategori produk / jasa"
             value={categoryFilter()}
             options={[
               { value: 'ALL', label: 'Semua Kategori' },
@@ -224,18 +224,18 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
               variant={searchQuery().trim() || categoryFilter() !== 'ALL' ? 'search' : 'services'}
               title={
                 searchQuery().trim() || categoryFilter() !== 'ALL'
-                  ? 'Layanan tidak ditemukan'
-                  : 'Belum ada paket jasa'
+                  ? 'Produk / jasa tidak ditemukan'
+                  : 'Belum ada produk / jasa'
               }
               description={
                 searchQuery().trim() || categoryFilter() !== 'ALL'
                   ? 'Coba ubah kategori atau kata kunci pencarian.'
-                  : 'Tambahkan paket jasa desain atau pembuatan website agar pembuatan pesanan & invoice lebih cepat.'
+                  : 'Tambahkan daftar produk / jasa agar pembuatan pesanan & invoice lebih cepat.'
               }
               actionLabel={
                 searchQuery().trim() || categoryFilter() !== 'ALL'
                   ? 'Reset filter'
-                  : 'Tambah paket jasa'
+                  : 'Tambah produk / jasa'
               }
               onAction={() => {
                 if (searchQuery().trim() || categoryFilter() !== 'ALL') {
@@ -312,15 +312,15 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
                       <span>Buat pesanan</span>
                     </button>
                     <ActionMenu
-                      ariaLabel={`Opsi aksi jasa ${svc.name}`}
+                      ariaLabel={`Opsi aksi produk / jasa ${svc.name}`}
                       items={[
                         {
-                          label: 'Edit layanan',
+                          label: 'Edit produk / jasa',
                           icon: () => <EditIcon size={15} />,
                           onClick: () => openEditModal(svc),
                         },
                         {
-                          label: svc.active ? 'Nonaktifkan layanan' : 'Aktifkan layanan',
+                          label: svc.active ? 'Nonaktifkan produk / jasa' : 'Aktifkan produk / jasa',
                           icon: () => <CheckIcon size={15} />,
                           onClick: () =>
                             void props.store.updateService(svc.id, { active: !svc.active }),
@@ -346,7 +346,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
             page={page()}
             pageSize={pageSize()}
             totalItems={filteredServices().length}
-            itemLabel="layanan"
+            itemLabel="produk / jasa"
             pageSizeOptions={[12, 24, 48]}
             onPageChange={setPage}
             onPageSizeChange={(size) => {
@@ -357,7 +357,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
         </div>
       </Show>
 
-      {/* MODAL: TAMBAH / EDIT PAKET JASA */}
+      {/* MODAL: TAMBAH / EDIT PRODUK / JASA */}
       <Show when={modalOpen()}>
         <Portal>
           <div
@@ -375,12 +375,12 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
             >
               <div class="modal-header">
                 <h2 id="service-modal-heading" class="modal-title">
-                  {editingService() ? 'Edit Paket Jasa' : 'Tambah Paket Jasa Baru'}
+                  {editingService() ? 'Edit Produk / Jasa' : 'Tambah Produk / Jasa Baru'}
                 </h2>
                 <button
                   type="button"
                   class="modal-close"
-                  aria-label="Tutup modal paket jasa"
+                  aria-label="Tutup modal produk / jasa"
                   onClick={() => {
                     if (!saving()) setModalOpen(false);
                   }}
@@ -393,7 +393,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div class="form-field">
                     <label for="service-modal-name">
-                      Nama Layanan <span aria-hidden="true" class="text-red-500">*</span>
+                      Nama Produk / Jasa <span aria-hidden="true" class="text-red-500">*</span>
                     </label>
                     <input
                       id="service-modal-name"
@@ -414,7 +414,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
                   <div class="form-field">
                     <span>Kategori</span>
                     <SelectDropdown<ServiceCategory>
-                      ariaLabel="Kategori jasa"
+                      ariaLabel="Kategori produk / jasa"
                       value={category()}
                       options={CATEGORY_OPTIONS}
                       onChange={setCategory}
@@ -480,12 +480,12 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
                 </div>
 
                 <div class="form-field">
-                  <label for="service-modal-desc">Deskripsi Paket</label>
+                  <label for="service-modal-desc">Deskripsi Produk / Jasa</label>
                   <textarea
                     id="service-modal-desc"
                     rows={3}
                     class="feedback-textarea !min-h-[88px] leading-relaxed"
-                    placeholder="Jelaskan untuk siapa paket jasa ini cocok dan manfaat utamanya..."
+                    placeholder="Jelaskan untuk siapa produk / jasa ini cocok dan manfaat utamanya..."
                     value={description()}
                     onInput={(e) => setDescription(e.currentTarget.value)}
                   />
@@ -498,7 +498,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
                     checked={active()}
                     onChange={(e) => setActive(e.currentTarget.checked)}
                   />
-                  <span>Tampilkan sebagai paket aktif di katalog</span>
+                  <span>Tampilkan sebagai produk / jasa aktif di katalog</span>
                 </label>
 
                 <div class="modal-actions">
@@ -511,7 +511,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
                     Batal
                   </button>
                   <button type="submit" class="btn-primary" disabled={saving()}>
-                    {saving() ? 'Menyimpan...' : 'Simpan Paket Jasa'}
+                    {saving() ? 'Menyimpan...' : 'Simpan Produk / Jasa'}
                   </button>
                 </div>
               </form>
@@ -523,10 +523,10 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
       {/* KONFIRMASI PINDAH KE SAMPAH */}
       <ConfirmModal
         open={Boolean(pendingTrashService())}
-        title="Pindahkan layanan ke sampah?"
+        title="Pindahkan produk / jasa ke sampah?"
         description={
           <>
-            Layanan{' '}
+            Produk / jasa{' '}
             <strong class="font-semibold text-[var(--text-primary)] break-words">
               {pendingTrashService()?.name ?? ''}
             </strong>{' '}

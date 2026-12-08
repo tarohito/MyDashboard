@@ -268,12 +268,12 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                       </div>
                     </section>
 
-                    {/* 3. Tabel Ruang Lingkup Pekerjaan (Mendukung Multi-Jasa Editorial) */}
-                    <section aria-label="Rincian layanan dan ruang lingkup" class="space-y-4">
+                    {/* 3. Tabel Ruang Lingkup Produk / Jasa (Mendukung Multi-Item Editorial) */}
+                    <section aria-label="Rincian produk / jasa dan ruang lingkup" class="space-y-4">
                       <table class="w-full text-left border-collapse">
                         <thead>
                           <tr class="border-b-2 border-zinc-950 text-[10.5px] font-bold uppercase tracking-[0.12em] text-zinc-500">
-                            <th class="pb-3 pr-4">Layanan &amp; Ruang Lingkup Kerja</th>
+                            <th class="pb-3 pr-4">Produk / Jasa &amp; Ruang Lingkup</th>
                             <Show
                               when={showUnitBreakdown()}
                               fallback={
@@ -292,7 +292,7 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                               const linkedSvc = () =>
                                 line.serviceId ? serviceById().get(line.serviceId) : undefined;
                               const categoryLabel = () =>
-                                line.category || linkedSvc()?.category || 'Layanan Kreatif';
+                                line.category || linkedSvc()?.category || 'Produk / Jasa';
                               const deliverables = () =>
                                 parseDeliverables(linkedSvc()?.deliverables);
                               const qty = () => Math.max(1, line.qty || 1);
@@ -372,7 +372,7 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                         </tbody>
                       </table>
 
-                      {/* Catatan Brief & Ketentuan Proyek (untuk pesanan multi-jasa) */}
+                      {/* Catatan Brief & Ketentuan Proyek (untuk pesanan multi produk / jasa) */}
                       <Show when={showUnitBreakdown()}>
                         <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 rounded-lg bg-zinc-50 border border-zinc-200/80 px-4 py-3 text-[12px] text-zinc-600">
                           <div class="space-y-1 min-w-0 flex-1">
@@ -383,7 +383,7 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                               when={ord().brief}
                               fallback={
                                 <p class="m-0 text-zinc-500">
-                                  Cakupan layanan sesuai rincian paket di atas.
+                                  Cakupan produk / jasa sesuai rincian item di atas.
                                 </p>
                               }
                             >
@@ -438,7 +438,7 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                         <div class="space-y-2 text-[13px]">
                           <Show when={adjustment() !== 0}>
                             <div class="flex items-center justify-between gap-3 text-zinc-600">
-                              <span>Subtotal Layanan</span>
+                              <span>Subtotal Produk / Jasa</span>
                               <span class="font-medium text-zinc-800 tabular-nums">
                                 {formatCurrencyId(linesSubtotal())}
                               </span>

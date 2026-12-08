@@ -293,10 +293,10 @@ export function createDashboardStore() {
       const remoteServices = await fetchServicesApi();
       setServices(remoteServices);
     } catch (err) {
-      const message = getErrorMessage(err, 'Gagal menyinkronkan katalog jasa.');
+      const message = getErrorMessage(err, 'Gagal menyinkronkan katalog produk / jasa.');
       setServicesSyncError(message);
       if (!(err instanceof ApiError && err.isUnauthorized)) {
-        notifyError(err, { title: 'Gagal Memuat Katalog Jasa' });
+        notifyError(err, { title: 'Gagal Memuat Produk / Jasa' });
       }
     }
   };
@@ -311,14 +311,14 @@ export function createDashboardStore() {
     try {
       const saved = await createServiceApi(input);
       setServices((prev) => prev.map((s) => (s.id === tempId ? saved : s)));
-      notifySuccess(`Layanan "${saved.name}" berhasil ditambahkan.`, {
-        title: 'Jasa Disimpan',
+      notifySuccess(`Produk / jasa "${saved.name}" berhasil ditambahkan.`, {
+        title: 'Produk / Jasa Disimpan',
       });
       return saved;
     } catch (err) {
       setServices((prev) => prev.filter((s) => s.id !== tempId));
       if (!(err instanceof ApiError && err.isUnauthorized)) {
-        notifyError(err, { title: 'Gagal Menyimpan Jasa' });
+        notifyError(err, { title: 'Gagal Menyimpan Produk / Jasa' });
       }
       throw err;
     }
@@ -339,14 +339,14 @@ export function createDashboardStore() {
     try {
       const saved = await updateServiceApi(id, patch);
       setServices((prev) => prev.map((s) => (s.id === id ? saved : s)));
-      notifySuccess(`Perubahan layanan "${saved.name}" berhasil disimpan.`, {
-        title: 'Jasa Diperbarui',
+      notifySuccess(`Perubahan produk / jasa "${saved.name}" berhasil disimpan.`, {
+        title: 'Produk / Jasa Diperbarui',
       });
       return saved;
     } catch (err) {
       setServices(prevSnapshot);
       if (!(err instanceof ApiError && err.isUnauthorized)) {
-        notifyError(err, { title: 'Gagal Memperbarui Jasa' });
+        notifyError(err, { title: 'Gagal Memperbarui Produk / Jasa' });
       }
       throw err;
     }
@@ -361,14 +361,14 @@ export function createDashboardStore() {
 
     void deleteServiceApi(id)
       .then(() => {
-        notifySuccess(`Layanan "${existing.name}" dipindahkan ke Tempat Sampah.`, {
+        notifySuccess(`Produk / jasa "${existing.name}" dipindahkan ke Tempat Sampah.`, {
           title: 'Dipindahkan ke Sampah',
         });
       })
       .catch((err) => {
         setServices(prevSnapshot);
         if (!(err instanceof ApiError && err.isUnauthorized)) {
-          notifyError(err, { title: 'Gagal Memindahkan Layanan' });
+          notifyError(err, { title: 'Gagal Memindahkan Produk / Jasa' });
         }
       });
   };

@@ -70,7 +70,7 @@ function formatDeletedAt(iso?: string): string {
 function entryKindLabel(kind: TrashedEntry['kind']): string {
   if (kind === 'post') return 'Postingan';
   if (kind === 'order') return 'Pesanan';
-  if (kind === 'service') return 'Katalog Jasa';
+  if (kind === 'service') return 'Produk / Jasa';
   if (kind === 'tag') return 'Kategori';
   return 'Gambar';
 }
@@ -210,7 +210,7 @@ export const TrashView: Component<TrashViewProps> = (props) => {
         await restoreServiceApi(entry.id);
         setTrashedServices((prev) => prev.filter((s) => s.id !== entry.id));
         props.onServiceRestored();
-        notifySuccess(`Layanan "${entry.title}" berhasil dipulihkan.`, {
+        notifySuccess(`Produk / jasa "${entry.title}" berhasil dipulihkan.`, {
           title: 'Berhasil Dipulihkan',
         });
       } else if (entry.kind === 'tag') {
@@ -301,7 +301,7 @@ export const TrashView: Component<TrashViewProps> = (props) => {
             { id: 'all' as TrashTab, label: 'Semua', count: () => allEntries().length },
             { id: 'posts' as TrashTab, label: 'Postingan', count: () => trashedPosts().length },
             { id: 'orders' as TrashTab, label: 'Pesanan', count: () => trashedOrders().length },
-            { id: 'services' as TrashTab, label: 'Katalog Jasa', count: () => trashedServices().length },
+            { id: 'services' as TrashTab, label: 'Produk / Jasa', count: () => trashedServices().length },
             { id: 'tags' as TrashTab, label: 'Kategori', count: () => trashedTags().length },
             { id: 'media' as TrashTab, label: 'Galeri', count: () => trashedMedia().length },
           ]}
@@ -399,7 +399,7 @@ export const TrashView: Component<TrashViewProps> = (props) => {
                 description={
                   searchQuery()
                     ? 'Coba kata kunci lain untuk menemukan item di sampah.'
-                    : 'Postingan, pesanan, layanan jasa, kategori, atau gambar yang dipindahkan ke sampah akan disimpan sementara di sini.'
+                    : 'Postingan, pesanan, produk / jasa, kategori, atau gambar yang dipindahkan ke sampah akan disimpan sementara di sini.'
                 }
               />
             }

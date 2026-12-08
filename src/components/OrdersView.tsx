@@ -89,14 +89,14 @@ function buildWhatsappUrl(order: OrderItem): string {
   const lines = getOrderServiceLines(order);
   const serviceSummary =
     lines.length > 1
-      ? `"${lines[0].name}" (+${lines.length - 1} jasa lainnya)`
+      ? `"${lines[0].name}" (+${lines.length - 1} produk / jasa lainnya)`
       : `"${order.serviceName}"`;
   const poPart = order.poNumber ? ` (PO: ${order.poNumber})` : '';
   const balancePart =
     remaining > 0
       ? ` Sisa tagihan saat ini ${formatCurrencyId(remaining)}.`
       : ' Pembayaran telah lunas, terima kasih.';
-  const text = `Halo ${order.clientName}, kami dari Rolab Studio ingin menginformasikan progres pesanan ${order.invoiceNumber}${poPart} untuk layanan ${serviceSummary} (Status: ${projectStatusLabel(order.projectStatus)}).${balancePart}`;
+  const text = `Halo ${order.clientName}, kami dari Rolab Studio ingin menginformasikan progres pesanan ${order.invoiceNumber}${poPart} untuk produk / jasa ${serviceSummary} (Status: ${projectStatusLabel(order.projectStatus)}).${balancePart}`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
@@ -408,7 +408,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
               <input
                 type="search"
                 class="domain-input !pl-9"
-                placeholder="Cari invoice, nomor PO, klien, atau layanan..."
+                placeholder="Cari invoice, nomor PO, klien, atau produk / jasa..."
                 value={searchQuery()}
                 onInput={(e) => setSearchQuery(e.currentTarget.value)}
               />
@@ -445,7 +445,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
             fallback={
               <EmptyState
                 variant={hasActiveFilter() ? 'search' : 'orders'}
-                title={hasActiveFilter() ? 'Pesanan tidak ditemukan' : 'Belum ada pesanan jasa'}
+                title={hasActiveFilter() ? 'Pesanan tidak ditemukan' : 'Belum ada pesanan produk / jasa'}
                 description={
                   hasActiveFilter()
                     ? 'Coba ubah filter status proyek, status bayar, atau kata kunci pencarian.'
@@ -485,7 +485,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
 
                       return (
                         <tr class="hover:bg-[var(--surface-hover)] transition-colors">
-                          {/* Kolom 1: Layanan + Badge Multi-Jasa + Invoice + PO */}
+                          {/* Kolom 1: Produk / Jasa + Badge Multi-Item + Invoice + PO */}
                           <td class="px-4 py-3.5 align-middle max-w-[280px]">
                             <div
                               class="flex items-center gap-1.5 min-w-0"
@@ -496,7 +496,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
                               </span>
                               <Show when={extraCount() > 0}>
                                 <span class="shrink-0 px-1.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300 tabular-nums">
-                                  +{extraCount()} jasa
+                                  +{extraCount()} produk / jasa
                                 </span>
                               </Show>
                             </div>
@@ -634,7 +634,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
                             </h3>
                             <Show when={extraCount() > 0}>
                               <span class="shrink-0 px-1.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300 tabular-nums">
-                                +{extraCount()} jasa
+                                +{extraCount()} produk / jasa
                               </span>
                             </Show>
                           </div>
