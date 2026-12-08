@@ -174,17 +174,60 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
     setPaymentFilter('ALL');
   };
 
+  const buildOrderActions = (order: OrderItem) => {
+    const waUrl = buildWhatsappUrl(order);
+    return [
+      {
+        label: 'Pratinjau & Cetak Invoice',
+        icon: () => <PrinterIcon size={15} />,
+        onClick: () => setInvoiceOrder(order),
+      },
+      {
+        label: 'Edit pesanan',
+        icon: () => <EditIcon size={15} />,
+        onClick: () => props.onEditOrder(order),
+      },
+      ...(order.revisionUsed < order.revisionLimit &&
+      order.projectStatus !== 'Completed' &&
+      order.projectStatus !== 'Cancelled'
+        ? [
+            {
+              label: `Catat revisi (${order.revisionUsed + 1}/${order.revisionLimit})`,
+              icon: () => <PlusIcon size={15} />,
+              onClick: () =>
+                void props.store.updateOrder(order.id, {
+                  revisionUsed: order.revisionUsed + 1,
+                  projectStatus: 'Revision',
+                }),
+            },
+          ]
+        : []),
+      ...(waUrl
+        ? [
+            {
+              label: 'Hubungi via WhatsApp',
+              icon: () => <MessageCircleIcon size={15} />,
+              onClick: () => window.open(waUrl, '_blank', 'noopener,noreferrer'),
+            },
+          ]
+        : []),
+      {
+        label: 'Pindahkan ke sampah',
+        icon: () => <TrashIcon size={15} />,
+        danger: true,
+        dividerBefore: true,
+        onClick: () => setPendingTrashOrder(order),
+      },
+    ];
+  };
+
   return (
     <div class="space-y-5">
       {/* Ringkasan Finansial (posisi & gaya seragam dengan kartu KPI Dasbor) */}
       <div class="grid grid-cols-1 sm:grid-cols-3 overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
         <button
           type="button"
-          class={`flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)] cursor-pointer ${
-            statusTab() === 'ALL' && paymentFilter() === 'Paid'
-              ? 'bg-[var(--surface-hover)]'
-              : ''
-          }`}
+          class="relative flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)] cursor-pointer"
           onClick={() => {
             if (statusTab() === 'ALL' && paymentFilter() === 'Paid') {
               setPaymentFilter('ALL');
@@ -206,15 +249,14 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
               Akumulasi DP &amp; pelunasan masuk
             </span>
           </div>
+          <Show when={statusTab() === 'ALL' && paymentFilter() === 'Paid'}>
+            <span class="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--brand-primary)]" aria-hidden="true" />
+          </Show>
         </button>
 
         <button
           type="button"
-          class={`flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)] cursor-pointer ${
-            statusTab() === 'ALL' && paymentFilter() === 'DP'
-              ? 'bg-[var(--surface-hover)]'
-              : ''
-          }`}
+          class="relative flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)] cursor-pointer"
           onClick={() => {
             if (statusTab() === 'ALL' && paymentFilter() === 'DP') {
               setPaymentFilter('ALL');
@@ -236,15 +278,14 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
               Menunggu pelunasan &amp; tempo PO
             </span>
           </div>
+          <Show when={statusTab() === 'ALL' && paymentFilter() === 'DP'}>
+            <span class="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--brand-primary)]" aria-hidden="true" />
+          </Show>
         </button>
 
         <button
           type="button"
-          class={`flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)] cursor-pointer ${
-            statusTab() === 'InProgress' && paymentFilter() === 'ALL'
-              ? 'bg-[var(--surface-hover)]'
-              : ''
-          }`}
+          class="relative flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)] cursor-pointer"
           onClick={() => {
             if (statusTab() === 'InProgress' && paymentFilter() === 'ALL') {
               setStatusTab('ALL');
@@ -266,10 +307,13 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
               {counts().InProgress} dikerjakan · {counts().Revision} revisi
             </span>
           </div>
+          <Show when={statusTab() === 'InProgress' && paymentFilter() === 'ALL'}>
+            <span class="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--brand-primary)]" aria-hidden="true" />
+          </Show>
         </button>
       </div>
 
-      {/* Grup Tab Status + Kartu Daftar Transaksi (seragam dengan Postingan & Tempat Sampah) */}
+      {/* Grup Tab Status + Kartu Daftar Transaksi (seragam dengan Postingan & Pengguna) */}
       <div class="space-y-4">
         <nav
           class="flex items-center gap-1 border-b border-[var(--border-subtle)] overflow-x-auto overflow-y-hidden"
@@ -409,77 +453,79 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
               />
             }
           >
-            <div class="space-y-2.5">
-              {/* Label Kolom Desktop (sejajar presisi dengan setiap baris pesanan) */}
-              <div
-                class="hidden lg:flex items-center justify-between gap-4 px-4 pt-0.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] select-none"
-                aria-hidden="true"
-              >
-                <span class="flex-1 min-w-0">Pesanan &amp; Klien</span>
-                <div class="flex items-center gap-3 shrink-0">
-                  <span class="w-[148px] text-right">Nominal</span>
-                  <span class="w-[124px] text-right">Proyek</span>
-                  <span class="w-[124px] text-right">Pembayaran</span>
-                  <span class="w-8" />
-                </div>
-              </div>
+            {/* Tampilan Tabel Presisi untuk Tablet & Desktop (seragam dengan UsersView) */}
+            <div class="hidden md:block overflow-x-auto rounded-[var(--radius-panel)] border border-[var(--border-subtle)]">
+              <table class="w-full border-collapse text-left text-[13px]">
+                <thead>
+                  <tr class="bg-[var(--surface-subtle)] border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    <th class="px-4 py-3">Pesanan</th>
+                    <th class="px-4 py-3">Klien</th>
+                    <th class="px-4 py-3 hidden xl:table-cell">Tenggat</th>
+                    <th class="px-4 py-3 text-right">Nominal</th>
+                    <th class="px-4 py-3">Proyek</th>
+                    <th class="px-4 py-3">Pembayaran</th>
+                    <th class="px-4 py-3 text-right w-12">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[var(--border-subtle)]">
+                  <For each={paginatedOrders()}>
+                    {(order) => {
+                      const remaining = () => Math.max(0, order.totalAmount - order.paidAmount);
 
-              <div class="flex flex-col gap-2.5">
-                <For each={paginatedOrders()}>
-                  {(order) => {
-                    const remaining = () => Math.max(0, order.totalAmount - order.paidAmount);
-                    const waUrl = () => buildWhatsappUrl(order);
-
-                    return (
-                      <article class="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 lg:gap-4 p-4 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] border border-transparent hover:border-[var(--border-subtle)] transition-colors">
-                        {/* Kolom 1: Layanan, Invoice/PO, Klien & Meta */}
-                        <div class="min-w-0 flex-1 space-y-1">
-                          <div class="flex flex-wrap items-center gap-2 min-w-0">
-                            <span class="font-mono text-[11.5px] font-semibold px-2 py-0.5 rounded-[var(--radius-compact)] bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)] shrink-0">
-                              {order.invoiceNumber}
-                            </span>
-                            <h3 class="text-[14px] font-semibold text-[var(--text-primary)] truncate">
+                      return (
+                        <tr class="hover:bg-[var(--surface-hover)] transition-colors">
+                          {/* Kolom 1: Layanan + Invoice + PO */}
+                          <td class="px-4 py-3.5 align-middle max-w-[280px]">
+                            <div class="font-semibold text-[var(--text-primary)] truncate">
                               {order.serviceName}
-                            </h3>
-                            <Show when={order.poNumber}>
-                              <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300 shrink-0">
-                                PO {order.poNumber}
-                              </span>
-                            </Show>
-                          </div>
+                            </div>
+                            <div class="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-[var(--text-muted)]">
+                              <button
+                                type="button"
+                                class="font-mono font-medium text-[var(--text-secondary)] hover:text-[var(--brand-primary)] hover:underline cursor-pointer transition-colors"
+                                title="Buka pratinjau invoice"
+                                onClick={() => setInvoiceOrder(order)}
+                              >
+                                {order.invoiceNumber}
+                              </button>
+                              <Show when={order.poNumber}>
+                                <span aria-hidden="true">·</span>
+                                <span class="font-mono text-[11px] font-medium text-[var(--brand-primary)] dark:text-violet-300 truncate">
+                                  PO {order.poNumber}
+                                </span>
+                              </Show>
+                            </div>
+                          </td>
 
-                          <p class="text-[12.5px] text-[var(--text-secondary)] truncate">
-                            <span class="font-medium text-[var(--text-primary)]">
+                          {/* Kolom 2: Klien & Perusahaan */}
+                          <td class="px-4 py-3.5 align-middle max-w-[200px]">
+                            <div class="font-medium text-[var(--text-primary)] truncate">
                               {order.clientName}
-                            </span>
-                            <Show when={order.clientCompany}>
-                              <span> · {order.clientCompany}</span>
-                            </Show>
-                          </p>
+                            </div>
+                            <div class="mt-0.5 text-[12px] text-[var(--text-muted)] truncate">
+                              {order.clientCompany || order.clientEmail || 'Klien personal'}
+                            </div>
+                          </td>
 
-                          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[var(--text-muted)]">
-                            <span>Tenggat {formatDeadline(order.deadline)}</span>
-                            <span>•</span>
-                            <span>
+                          {/* Kolom 3: Tenggat & Revisi (Desktop Lebar) */}
+                          <td class="px-4 py-3.5 align-middle hidden xl:table-cell whitespace-nowrap">
+                            <div class="text-[var(--text-primary)]">
+                              {formatDeadline(order.deadline)}
+                            </div>
+                            <div class="mt-0.5 text-[12px] text-[var(--text-muted)]">
                               Revisi {order.revisionUsed}/{order.revisionLimit}
-                            </span>
-                            <span>•</span>
-                            <span>
-                              {order.paymentTerms} · {order.paymentMethod}
-                            </span>
-                          </div>
-                        </div>
+                            </div>
+                          </td>
 
-                        {/* Kolom 2-5: Nominal, Status Proyek, Status Pembayaran & Aksi */}
-                        <div class="flex flex-wrap lg:flex-nowrap items-center justify-between lg:justify-end gap-3 shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-[var(--border-subtle)]">
-                          <div class="text-left lg:text-right lg:w-[148px] shrink-0">
-                            <div class="text-[14px] font-bold text-[var(--text-primary)] tabular-nums">
+                          {/* Kolom 4: Nominal & Status Sisa */}
+                          <td class="px-4 py-3.5 align-middle text-right whitespace-nowrap">
+                            <div class="font-semibold text-[var(--text-primary)] tabular-nums">
                               {formatCurrencyId(order.totalAmount)}
                             </div>
                             <Show
                               when={order.projectStatus !== 'Cancelled'}
                               fallback={
-                                <div class="text-[11.5px] text-[var(--text-muted)]">
+                                <div class="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
                                   Dibatalkan
                                 </div>
                               }
@@ -487,7 +533,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
                               <Show
                                 when={remaining() > 0}
                                 fallback={
-                                  <div class="text-[11.5px] font-medium text-emerald-600 dark:text-emerald-400">
+                                  <div class="mt-0.5 text-[11.5px] font-medium text-emerald-600 dark:text-emerald-400">
                                     Terbayar penuh
                                   </div>
                                 }
@@ -495,96 +541,145 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
                                 <Show
                                   when={order.paidAmount > 0}
                                   fallback={
-                                    <div class="text-[11.5px] font-medium text-red-600 dark:text-red-400">
+                                    <div class="mt-0.5 text-[11.5px] font-medium text-red-600 dark:text-red-400">
                                       Belum dibayar
                                     </div>
                                   }
                                 >
-                                  <div class="text-[11.5px] font-medium text-amber-600 dark:text-amber-400 tabular-nums">
+                                  <div class="mt-0.5 text-[11.5px] font-medium text-amber-600 dark:text-amber-400 tabular-nums">
                                     Sisa {formatCurrencyId(remaining())}
                                   </div>
                                 </Show>
                               </Show>
                             </Show>
-                          </div>
+                          </td>
 
-                          <div class="flex items-center gap-2 lg:gap-3 shrink-0">
-                            <div class="lg:w-[124px] flex lg:justify-end">
-                              <SelectDropdown<OrderProjectStatus>
-                                variant="pill"
-                                ariaLabel={`Status proyek ${order.invoiceNumber}`}
-                                value={order.projectStatus}
-                                options={PROJECT_STATUS_OPTIONS}
-                                onChange={(next) =>
-                                  void props.store.updateOrder(order.id, { projectStatus: next })
-                                }
-                              />
-                            </div>
-                            <div class="lg:w-[124px] flex lg:justify-end">
-                              <SelectDropdown<OrderPaymentStatus>
-                                variant="pill"
-                                ariaLabel={`Status pembayaran ${order.invoiceNumber}`}
-                                value={order.paymentStatus}
-                                options={PAYMENT_STATUS_OPTIONS}
-                                onChange={(next) =>
-                                  void props.store.updateOrder(order.id, { paymentStatus: next })
-                                }
-                              />
-                            </div>
+                          {/* Kolom 5: Status Proyek */}
+                          <td class="px-4 py-3.5 align-middle whitespace-nowrap">
+                            <SelectDropdown<OrderProjectStatus>
+                              variant="pill"
+                              ariaLabel={`Status proyek ${order.invoiceNumber}`}
+                              value={order.projectStatus}
+                              options={PROJECT_STATUS_OPTIONS}
+                              onChange={(next) =>
+                                void props.store.updateOrder(order.id, { projectStatus: next })
+                              }
+                            />
+                          </td>
+
+                          {/* Kolom 6: Status Pembayaran */}
+                          <td class="px-4 py-3.5 align-middle whitespace-nowrap">
+                            <SelectDropdown<OrderPaymentStatus>
+                              variant="pill"
+                              ariaLabel={`Status pembayaran ${order.invoiceNumber}`}
+                              value={order.paymentStatus}
+                              options={PAYMENT_STATUS_OPTIONS}
+                              onChange={(next) =>
+                                void props.store.updateOrder(order.id, { paymentStatus: next })
+                              }
+                            />
+                          </td>
+
+                          {/* Kolom 7: Menu Aksi */}
+                          <td class="px-4 py-3.5 align-middle text-right">
                             <ActionMenu
                               ariaLabel={`Opsi aksi pesanan ${order.invoiceNumber}`}
-                              items={[
-                                {
-                                  label: 'Pratinjau & Cetak Invoice',
-                                  icon: () => <PrinterIcon size={15} />,
-                                  onClick: () => setInvoiceOrder(order),
-                                },
-                                {
-                                  label: 'Edit pesanan',
-                                  icon: () => <EditIcon size={15} />,
-                                  onClick: () => props.onEditOrder(order),
-                                },
-                                ...(order.revisionUsed < order.revisionLimit &&
-                                order.projectStatus !== 'Completed' &&
-                                order.projectStatus !== 'Cancelled'
-                                  ? [
-                                      {
-                                        label: `Catat revisi (${order.revisionUsed + 1}/${order.revisionLimit})`,
-                                        icon: () => <PlusIcon size={15} />,
-                                        onClick: () =>
-                                          void props.store.updateOrder(order.id, {
-                                            revisionUsed: order.revisionUsed + 1,
-                                            projectStatus: 'Revision',
-                                          }),
-                                      },
-                                    ]
-                                  : []),
-                                ...(waUrl()
-                                  ? [
-                                      {
-                                        label: 'Hubungi via WhatsApp',
-                                        icon: () => <MessageCircleIcon size={15} />,
-                                        onClick: () =>
-                                          window.open(waUrl(), '_blank', 'noopener,noreferrer'),
-                                      },
-                                    ]
-                                  : []),
-                                {
-                                  label: 'Pindahkan ke sampah',
-                                  icon: () => <TrashIcon size={15} />,
-                                  danger: true,
-                                  dividerBefore: true,
-                                  onClick: () => setPendingTrashOrder(order),
-                                },
-                              ]}
+                              items={buildOrderActions(order)}
                             />
+                          </td>
+                        </tr>
+                      );
+                    }}
+                  </For>
+                </tbody>
+              </table>
+            </div>
+
+            {/* Tampilan Daftar Ringkas untuk Layar Ponsel */}
+            <div class="md:hidden rounded-[var(--radius-panel)] border border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)] overflow-hidden">
+              <For each={paginatedOrders()}>
+                {(order) => {
+                  const remaining = () => Math.max(0, order.totalAmount - order.paidAmount);
+
+                  return (
+                    <article class="p-4 space-y-3 bg-[var(--surface-card)]">
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0 space-y-0.5">
+                          <h3 class="text-[14px] font-semibold text-[var(--text-primary)] leading-snug">
+                            {order.serviceName}
+                          </h3>
+                          <div class="flex flex-wrap items-center gap-1.5 text-[11.5px] text-[var(--text-muted)]">
+                            <button
+                              type="button"
+                              class="font-mono font-medium text-[var(--text-secondary)] hover:text-[var(--brand-primary)] underline-offset-2 hover:underline cursor-pointer"
+                              onClick={() => setInvoiceOrder(order)}
+                            >
+                              {order.invoiceNumber}
+                            </button>
+                            <Show when={order.poNumber}>
+                              <span>·</span>
+                              <span class="font-mono text-[var(--brand-primary)] dark:text-violet-300">
+                                PO {order.poNumber}
+                              </span>
+                            </Show>
                           </div>
                         </div>
-                      </article>
-                    );
-                  }}
-                </For>
-              </div>
+
+                        <ActionMenu
+                          ariaLabel={`Opsi aksi pesanan ${order.invoiceNumber}`}
+                          items={buildOrderActions(order)}
+                        />
+                      </div>
+
+                      <div class="flex items-center justify-between gap-3 text-[12.5px]">
+                        <div class="min-w-0">
+                          <div class="font-medium text-[var(--text-primary)] truncate">
+                            {order.clientName}
+                          </div>
+                          <div class="text-[11.5px] text-[var(--text-muted)] truncate">
+                            {order.clientCompany || `Tenggat ${formatDeadline(order.deadline)}`}
+                          </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                          <div class="font-bold text-[var(--text-primary)] tabular-nums">
+                            {formatCurrencyId(order.totalAmount)}
+                          </div>
+                          <div class="text-[11px] text-[var(--text-muted)] tabular-nums">
+                            {order.projectStatus === 'Cancelled'
+                              ? 'Dibatalkan'
+                              : remaining() === 0
+                                ? 'Terbayar penuh'
+                                : order.paidAmount > 0
+                                  ? `Sisa ${formatCurrencyId(remaining())}`
+                                  : 'Belum dibayar'}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
+                        <SelectDropdown<OrderProjectStatus>
+                          variant="pill"
+                          ariaLabel={`Status proyek ${order.invoiceNumber}`}
+                          value={order.projectStatus}
+                          options={PROJECT_STATUS_OPTIONS}
+                          onChange={(next) =>
+                            void props.store.updateOrder(order.id, { projectStatus: next })
+                          }
+                        />
+                        <SelectDropdown<OrderPaymentStatus>
+                          variant="pill"
+                          ariaLabel={`Status pembayaran ${order.invoiceNumber}`}
+                          value={order.paymentStatus}
+                          options={PAYMENT_STATUS_OPTIONS}
+                          onChange={(next) =>
+                            void props.store.updateOrder(order.id, { paymentStatus: next })
+                          }
+                        />
+                      </div>
+                    </article>
+                  );
+                }}
+              </For>
             </div>
 
             <Pagination
