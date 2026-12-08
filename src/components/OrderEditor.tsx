@@ -548,10 +548,10 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                 <button
                   id="editor-order-add-line-btn"
                   type="button"
-                  class="subview-back-btn !h-8 !px-3 !text-[12.5px]"
+                  class="subview-back-btn"
                   onClick={handleAddLine}
                 >
-                  <PlusIcon size={14} />
+                  <PlusIcon size={16} />
                   <span>Tambah Produk / Jasa</span>
                 </button>
               </div>

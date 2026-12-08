@@ -847,12 +847,12 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
               }
             }}
           />
-          <button type="button" class="btn-primary !h-9" onClick={handleApplyLink}>
+          <button type="button" class="btn-primary" onClick={handleApplyLink}>
             Terapkan
           </button>
             <button
               type="button"
-              class="subview-back-btn !h-9"
+              class="subview-back-btn"
               onClick={() => setLinkPopoverOpen(false)}
             >
               Tutup

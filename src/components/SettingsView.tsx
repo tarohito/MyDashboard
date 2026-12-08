@@ -1103,7 +1103,7 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
                   </div>
                   <button
                     type="button"
-                    class="subview-back-btn w-full justify-center !h-9"
+                    class="subview-back-btn w-full justify-center"
                     disabled={exportingFormat() !== null}
                     onClick={() => void handleExportDatabase('sql')}
                   >
@@ -1134,7 +1134,7 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
                   />
                   <button
                     type="button"
-                    class="subview-back-btn w-full justify-center !h-9"
+                    class="subview-back-btn w-full justify-center"
                     disabled={restoring()}
                     onClick={() => restoreInputRef?.click()}
                   >

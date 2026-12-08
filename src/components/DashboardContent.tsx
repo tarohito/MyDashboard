@@ -1110,7 +1110,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
             {/* Preview Browser Toolbar */}
             <div class="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
               {/* URL Pill */}
-              <div class="flex items-center gap-2 min-w-0 flex-1 max-w-xl h-9 px-3 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]">
+              <div class="flex items-center gap-2 min-w-0 flex-1 max-w-xl h-[var(--control-h)] px-3 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]">
                 <span
                   class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"
                   aria-hidden="true"
@@ -1124,7 +1124,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               {/* Viewport & Actions */}
               <div class="flex items-center gap-2 shrink-0">
                 <div
-                  class="hidden sm:inline-flex items-center gap-0.5 h-9 p-0.5 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]"
+                  class="hidden sm:inline-flex items-center gap-0.5 h-[var(--control-h)] p-0.5 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]"
                   role="group"
                   aria-label="Ukuran layar pratinjau"
                 >

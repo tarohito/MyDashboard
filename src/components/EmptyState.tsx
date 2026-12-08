@@ -113,7 +113,7 @@ export const EmptyState: Component<EmptyStateProps> = (props) => {
 
       <Show when={props.actionLabel && props.onAction}>
         <div class="pt-2">
-          <button type="button" class="btn-primary !px-5" onClick={props.onAction}>
+          <button type="button" class="btn-primary" onClick={props.onAction}>
             {props.actionLabel}
           </button>
         </div>

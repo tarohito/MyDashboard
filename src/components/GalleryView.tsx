@@ -324,12 +324,12 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
                       <div class="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
-                          class="subview-back-btn !h-8 !px-3 !text-[12px]"
+                          class="subview-back-btn"
                           onClick={() => handleCopyUrl(asset)}
                         >
                           {copiedId() === asset.id ? (
                             <>
-                              <CheckIcon size={13} />
+                              <CheckIcon size={15} />
                               <span>Disalin</span>
                             </>
                           ) : (

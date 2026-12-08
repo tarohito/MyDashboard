@@ -466,7 +466,7 @@ export const TrashView: Component<TrashViewProps> = (props) => {
                     <div class="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
-                        class="subview-back-btn !h-8 !px-3 !text-[12.5px] disabled:opacity-50"
+                        class="subview-back-btn"
                         disabled={busyId() === entry.id}
                         onClick={() => void handleRestore(entry)}
                       >
@@ -474,7 +474,7 @@ export const TrashView: Component<TrashViewProps> = (props) => {
                       </button>
                       <button
                         type="button"
-                        class="btn-danger-soft !h-8 !px-3 !text-[12.5px]"
+                        class="btn-danger-soft"
                         disabled={busyId() === entry.id}
                         onClick={() => setPendingPermanent(entry)}
                       >

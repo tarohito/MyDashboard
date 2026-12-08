@@ -420,7 +420,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
               <Show when={hasActiveFilter()}>
                 <button
                   type="button"
-                  class="subview-back-btn !h-[var(--control-h)] !px-3 !text-[12.5px] !font-medium"
+                  class="subview-back-btn"
                   onClick={resetAllFilters}
                 >
                   Reset
