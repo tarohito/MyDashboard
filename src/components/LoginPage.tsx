@@ -341,7 +341,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                     aria-label={showPassword() ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
                     onClick={() => setShowPassword((v) => !v)}
                   >
-                    {showPassword() ? <EyeOffIcon size={17} /> : <EyeIcon size={17} />}
+                    {showPassword() ? <EyeOffIcon size={15} /> : <EyeIcon size={15} />}
                   </button>
                 </div>
                 <FieldError id="login-password-error" message={passwordError()} />
@@ -355,22 +355,24 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                 )}
               </Show>
 
-              <button
-                type="submit"
-                class="btn-primary login-submit-btn"
-                disabled={submitting()}
-              >
-                <span>{submitting() ? 'Memproses...' : 'Masuk'}</span>
-              </button>
+              <div class="login-actions">
+                <button
+                  type="submit"
+                  class="btn-primary login-submit-btn"
+                  disabled={submitting()}
+                >
+                  <span>{submitting() ? 'Memproses...' : 'Masuk'}</span>
+                </button>
 
-              <button
-                type="button"
-                class="subview-back-btn login-demo-btn"
-                disabled={submitting()}
-                onClick={handleDemoLogin}
-              >
-                Masuk dengan Akun Demo
-              </button>
+                <button
+                  type="button"
+                  class="subview-back-btn login-demo-btn"
+                  disabled={submitting()}
+                  onClick={handleDemoLogin}
+                >
+                  Masuk dengan Akun Demo
+                </button>
+              </div>
             </form>
 
             <p class="login-legal">
@@ -481,7 +483,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                     aria-label={showPassword() ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
                     onClick={() => setShowPassword((v) => !v)}
                   >
-                    {showPassword() ? <EyeOffIcon size={17} /> : <EyeIcon size={17} />}
+                    {showPassword() ? <EyeOffIcon size={15} /> : <EyeIcon size={15} />}
                   </button>
                 </div>
                 <span id="register-password-hint" class="login-helper-text">
@@ -498,13 +500,15 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                 )}
               </Show>
 
-              <button
-                type="submit"
-                class="btn-primary login-submit-btn"
-                disabled={submitting()}
-              >
-                <span>{submitting() ? 'Memproses...' : 'Daftar'}</span>
-              </button>
+              <div class="login-actions">
+                <button
+                  type="submit"
+                  class="btn-primary login-submit-btn"
+                  disabled={submitting()}
+                >
+                  <span>{submitting() ? 'Memproses...' : 'Daftar'}</span>
+                </button>
+              </div>
             </form>
 
             <p class="login-legal">
@@ -524,7 +528,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
 
           <Match when={mode() === '2fa'}>
             <div style={{ display: 'flex', 'align-items': 'center', gap: '8px', 'margin-bottom': '8px' }}>
-              <ShieldLockIcon size={22} />
+              <ShieldLockIcon size={20} />
               <h1 class="login-heading" style={{ margin: 0 }}>
                 Verifikasi dua langkah
               </h1>
@@ -574,24 +578,26 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                 )}
               </Show>
 
-              <button
-                type="submit"
-                class="btn-primary login-submit-btn"
-                disabled={submitting()}
-              >
-                <span>{submitting() ? 'Memproses...' : 'Konfirmasi'}</span>
-              </button>
+              <div class="login-actions">
+                <button
+                  type="submit"
+                  class="btn-primary login-submit-btn"
+                  disabled={submitting()}
+                >
+                  <span>{submitting() ? 'Memproses...' : 'Konfirmasi'}</span>
+                </button>
 
-              <button
-                type="button"
-                class="subview-back-btn login-demo-btn"
-                onClick={() => {
-                  clearAllErrors();
-                  setMode('login');
-                }}
-              >
-                Kembali
-              </button>
+                <button
+                  type="button"
+                  class="subview-back-btn login-demo-btn"
+                  onClick={() => {
+                    clearAllErrors();
+                    setMode('login');
+                  }}
+                >
+                  Kembali
+                </button>
+              </div>
             </form>
           </Match>
         </Switch>
