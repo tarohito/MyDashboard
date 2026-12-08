@@ -1141,7 +1141,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
             aria-label="Pratinjau Situs Publik"
           >
             {/* Preview Browser Toolbar */}
-            <div class="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
+            <div class="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--surface-card)]">
               {/* URL Pill */}
               <div class="flex items-center gap-2 min-w-0 flex-1 max-w-xl h-[var(--control-h)] px-3 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]">
                 <span
