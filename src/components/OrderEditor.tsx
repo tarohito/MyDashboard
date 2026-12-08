@@ -24,7 +24,7 @@ import {
 import { focusFirstInvalidField, validateRequiredText } from '../utils/formValidation';
 import { ConfirmModal } from './ConfirmModal';
 import { FieldError } from './FieldError';
-import { DockPanelIcon, PlusIcon, TrashIcon } from './Icons';
+import { DockPanelIcon, PlusIcon, ServicesIcon, TrashIcon } from './Icons';
 import { SelectDropdown } from './SelectDropdown';
 
 export type OrderEditorPayload = Omit<
@@ -543,40 +543,30 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                   </span>
                 </div>
 
-                <Show when={lines.length > 0}>
-                  <button
-                    id="editor-order-add-line-btn"
-                    type="button"
-                    class="subview-back-btn !h-8 !px-3 !text-[12.5px]"
-                    onClick={handleAddLine}
-                  >
-                    <PlusIcon size={14} />
-                    <span>Tambah Produk / Jasa</span>
-                  </button>
-                </Show>
+                <button
+                  id="editor-order-add-line-btn"
+                  type="button"
+                  class="subview-back-btn !h-8 !px-3 !text-[12.5px]"
+                  onClick={handleAddLine}
+                >
+                  <PlusIcon size={14} />
+                  <span>Tambah Produk / Jasa</span>
+                </button>
               </div>
 
               <Show
                 when={lines.length > 0}
                 fallback={
-                  <div class="rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] px-5 py-8 text-center flex flex-col items-center gap-3">
-                    <div class="space-y-1">
+                  <div class="py-10 px-4 text-center flex flex-col items-center justify-center gap-3">
+                    <ServicesIcon size={44} class="text-[var(--text-muted)] opacity-50" />
+                    <div class="space-y-1 max-w-sm">
                       <p class="text-[13.5px] font-semibold text-[var(--text-primary)] m-0">
                         Belum ada produk / jasa
                       </p>
-                      <p class="text-[12.5px] text-[var(--text-muted)] m-0">
-                        Tambahkan satu atau beberapa produk / jasa dari katalog maupun isi manual.
+                      <p class="text-[12.5px] text-[var(--text-muted)] leading-relaxed m-0">
+                        Klik tombol Tambah Produk / Jasa di pojok kanan atas untuk memilih dari katalog atau mengisi manual.
                       </p>
                     </div>
-                    <button
-                      id="editor-order-add-line-btn"
-                      type="button"
-                      class="subview-back-btn !h-8 !px-3.5 !text-[12.5px]"
-                      onClick={handleAddLine}
-                    >
-                      <PlusIcon size={14} />
-                      <span>Tambah Produk / Jasa</span>
-                    </button>
                   </div>
                 }
               >
