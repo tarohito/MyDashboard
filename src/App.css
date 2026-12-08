@@ -906,6 +906,10 @@ html.is-dragging-nav * {
   max-width: 680px;
 }
 
+.modal-card-invoice {
+  max-width: 820px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .modal-backdrop,
   .modal-card {
@@ -2381,6 +2385,16 @@ td .select-dropdown-wrap {
 }
 
 @media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   body * {
     visibility: hidden;
   }
@@ -2408,13 +2422,14 @@ td .select-dropdown-wrap {
     box-shadow: none !important;
     padding: 0 !important;
     background: #ffffff !important;
-    color: #111827 !important;
+    overflow: visible !important;
   }
 
   .invoice-paper {
     border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
     background: #ffffff !important;
-    color: #111827 !important;
   }
 
   .no-print {

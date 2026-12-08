@@ -6,7 +6,6 @@ import {
   createSignal,
   type Component,
 } from 'solid-js';
-import { Portal } from 'solid-js/web';
 import {
   formatCurrencyId,
   type DashboardStore,
@@ -19,7 +18,6 @@ import { ConfirmModal } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
 import {
   BillingCardIcon,
-  CloseIcon,
   CoinIcon,
   EditIcon,
   MessageCircleIcon,
@@ -29,6 +27,7 @@ import {
   SearchIcon,
   TrashIcon,
 } from './Icons';
+import { InvoiceModal } from './InvoiceModal';
 import { Pagination } from './Pagination';
 import { SelectDropdown } from './SelectDropdown';
 
@@ -62,12 +61,6 @@ const PAYMENT_STATUS_OPTIONS: {
   { value: 'DP', label: 'DP Masuk', tone: 'warn' },
   { value: 'Paid', label: 'Lunas', tone: 'success' },
 ];
-
-function paymentStatusLabel(status: OrderPaymentStatus): string {
-  if (status === 'Paid') return 'Lunas';
-  if (status === 'DP') return 'DP Masuk';
-  return 'Belum Bayar';
-}
 
 function projectStatusLabel(status: OrderProjectStatus): string {
   if (status === 'InProgress') return 'Dikerjakan';
@@ -609,192 +602,16 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
         </section>
       </div>
 
-      {/* MODAL: PRATINJAU & CETAK INVOICE PDF */}
-      <Show when={invoiceOrder()}>
-        {(orderAccessor) => {
-          const ord = () => orderAccessor();
-          const balance = () => Math.max(0, ord().totalAmount - ord().paidAmount);
-          return (
-            <Portal>
-              <div
-                class="modal-backdrop invoice-print-backdrop"
-                onClick={() => setInvoiceOrder(null)}
-              >
-                <div
-                  class="modal-card modal-card-wide max-h-[92vh] overflow-y-auto invoice-print-sheet"
-                  role="dialog"
-                  aria-modal="true"
-                  aria-labelledby="invoice-modal-heading"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div class="modal-header no-print">
-                    <h2 id="invoice-modal-heading" class="modal-title">
-                      Pratinjau Invoice · {ord().invoiceNumber}
-                    </h2>
-                    <button
-                      type="button"
-                      class="modal-close"
-                      aria-label="Tutup pratinjau invoice"
-                      onClick={() => setInvoiceOrder(null)}
-                    >
-                      <CloseIcon size={17} />
-                    </button>
-                  </div>
-
-                  {/* Lembar Invoice Siap Cetak */}
-                  <div class="rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-6 space-y-6 invoice-paper">
-                    <div class="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-[var(--border-subtle)]">
-                      <div>
-                        <div class="text-[18px] font-bold tracking-tight text-[var(--text-primary)]">
-                          Rolab Creative Studio
-                        </div>
-                        <p class="text-[12px] text-[var(--text-muted)] mt-0.5">
-                          Jasa Pengembangan Website, UI/UX & Identitas Digital
-                        </p>
-                      </div>
-                      <div class="text-left sm:text-right">
-                        <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                          INVOICE TAGIHAN
-                        </div>
-                        <div class="font-mono text-[16px] font-bold text-[var(--text-primary)]">
-                          {ord().invoiceNumber}
-                        </div>
-                        <Show when={ord().poNumber}>
-                          <div class="font-mono text-[12px] text-[var(--text-secondary)] mt-0.5">
-                            No. PO Klien: <strong>{ord().poNumber}</strong>
-                          </div>
-                        </Show>
-                      </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-[13px]">
-                      <div class="space-y-1">
-                        <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                          Ditagihkan Kepada
-                        </div>
-                        <div class="font-semibold text-[var(--text-primary)]">
-                          {ord().clientName}
-                        </div>
-                        <Show when={ord().clientCompany}>
-                          <div class="text-[var(--text-secondary)]">{ord().clientCompany}</div>
-                        </Show>
-                        <Show when={ord().clientEmail}>
-                          <div class="text-[12px] text-[var(--text-muted)]">{ord().clientEmail}</div>
-                        </Show>
-                      </div>
-                      <div class="space-y-1 sm:text-right">
-                        <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                          Detail Transaksi
-                        </div>
-                        <div class="text-[var(--text-secondary)]">
-                          Tanggal terbit: <strong class="text-[var(--text-primary)]">{ord().createdAt}</strong>
-                        </div>
-                        <div class="text-[var(--text-secondary)]">
-                          Target tenggat:{' '}
-                          <strong class="text-[var(--text-primary)]">{formatDeadline(ord().deadline)}</strong>
-                        </div>
-                        <div class="text-[var(--text-secondary)]">
-                          Skema: <strong class="text-[var(--text-primary)]">{ord().paymentTerms}</strong> ·{' '}
-                          {ord().paymentMethod}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="overflow-x-auto">
-                      <table class="w-full text-left border-collapse text-[13px]">
-                        <thead>
-                          <tr class="border-y border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                            <th class="py-2.5 pr-4">Deskripsi Layanan</th>
-                            <th class="py-2.5 px-3 text-center">Revisi</th>
-                            <th class="py-2.5 pl-4 text-right">Nominal</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr class="border-b border-[var(--border-subtle)]">
-                            <td class="py-3.5 pr-4 align-top">
-                              <div class="font-semibold text-[var(--text-primary)]">
-                                {ord().serviceName}
-                              </div>
-                              <Show when={ord().brief}>
-                                <p class="text-[12px] text-[var(--text-secondary)] mt-1 leading-relaxed">
-                                  {ord().brief}
-                                </p>
-                              </Show>
-                            </td>
-                            <td class="py-3.5 px-3 text-center align-top text-[var(--text-secondary)] whitespace-nowrap">
-                              Maks. {ord().revisionLimit}x
-                            </td>
-                            <td class="py-3.5 pl-4 text-right align-top font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
-                              {formatCurrencyId(ord().totalAmount)}
-                            </td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                      <div class="space-y-1">
-                        <span
-                          class={`inline-flex items-center px-2.5 py-1 rounded-full text-[12px] font-semibold ${
-                            ord().paymentStatus === 'Paid'
-                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                              : ord().paymentStatus === 'DP'
-                                ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
-                                : 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300'
-                          }`}
-                        >
-                          Status: {paymentStatusLabel(ord().paymentStatus)}
-                        </span>
-                        <p class="text-[11.5px] text-[var(--text-muted)]">
-                          Harap cantumkan nomor invoice <strong>{ord().invoiceNumber}</strong> pada
-                          berita transfer.
-                        </p>
-                      </div>
-
-                      <div class="w-full sm:w-64 space-y-1.5 text-[13px]">
-                        <div class="flex justify-between text-[var(--text-secondary)]">
-                          <span>Total Tagihan</span>
-                          <span class="tabular-nums font-medium">
-                            {formatCurrencyId(ord().totalAmount)}
-                          </span>
-                        </div>
-                        <div class="flex justify-between text-[var(--text-secondary)]">
-                          <span>Sudah Dibayar (DP / Cicilan)</span>
-                          <span class="tabular-nums font-medium text-emerald-600 dark:text-emerald-400">
-                            - {formatCurrencyId(ord().paidAmount)}
-                          </span>
-                        </div>
-                        <div class="flex justify-between pt-2 border-t border-[var(--border-subtle)] text-[14.5px] font-bold text-[var(--text-primary)]">
-                          <span>Sisa Tagihan</span>
-                          <span class="tabular-nums">{formatCurrencyId(balance())}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="modal-actions no-print">
-                    <button
-                      type="button"
-                      class="subview-back-btn"
-                      onClick={() => setInvoiceOrder(null)}
-                    >
-                      Tutup
-                    </button>
-                    <button
-                      type="button"
-                      class="btn-primary"
-                      onClick={() => window.print()}
-                    >
-                      <PrinterIcon size={15} />
-                      <span>Cetak / Simpan PDF</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </Portal>
-          );
-        }}
-      </Show>
+      {/* MODAL: PRATINJAU & CETAK INVOICE AGENSI KREATIF */}
+      <InvoiceModal
+        order={invoiceOrder()}
+        service={
+          invoiceOrder()?.serviceId
+            ? props.store.services().find((s) => s.id === invoiceOrder()?.serviceId) ?? null
+            : null
+        }
+        onClose={() => setInvoiceOrder(null)}
+      />
 
       {/* KONFIRMASI PINDAH KE SAMPAH */}
       <ConfirmModal
