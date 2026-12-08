@@ -1,9 +1,11 @@
 export type ApiErrorCode =
+  | 'ABORTED'
   | 'NETWORK_ERROR'
   | 'TIMEOUT'
   | 'UNAUTHORIZED'
   | 'FORBIDDEN'
   | 'NOT_FOUND'
+  | 'CONFLICT'
   | 'PAYLOAD_TOO_LARGE'
   | 'RATE_LIMITED'
   | 'VALIDATION_ERROR'
@@ -15,6 +17,7 @@ export class ApiError extends Error {
   readonly code: ApiErrorCode;
   readonly isNetworkError: boolean;
   readonly isTimeout: boolean;
+  readonly isAborted: boolean;
   readonly isUnauthorized: boolean;
 
   constructor(
@@ -24,6 +27,7 @@ export class ApiError extends Error {
       code?: ApiErrorCode;
       isNetworkError?: boolean;
       isTimeout?: boolean;
+      isAborted?: boolean;
       cause?: unknown;
     } = {},
   ) {
@@ -33,6 +37,7 @@ export class ApiError extends Error {
     this.code = options.code ?? statusToErrorCode(this.status);
     this.isNetworkError = Boolean(options.isNetworkError);
     this.isTimeout = Boolean(options.isTimeout);
+    this.isAborted = Boolean(options.isAborted);
     this.isUnauthorized = this.status === 401;
     if (options.cause !== undefined) {
       (this as Error & { cause?: unknown }).cause = options.cause;
@@ -44,6 +49,7 @@ export function statusToErrorCode(status: number): ApiErrorCode {
   if (status === 401) return 'UNAUTHORIZED';
   if (status === 403) return 'FORBIDDEN';
   if (status === 404) return 'NOT_FOUND';
+  if (status === 409) return 'CONFLICT';
   if (status === 413) return 'PAYLOAD_TOO_LARGE';
   if (status === 429) return 'RATE_LIMITED';
   if (status === 400 || status === 415 || status === 422) return 'VALIDATION_ERROR';
@@ -56,9 +62,13 @@ export function defaultStatusMessage(status: number): string {
   if (status === 401) return 'Sesi Anda telah berakhir. Silakan masuk kembali.';
   if (status === 403) return 'Anda tidak memiliki izin untuk melakukan tindakan ini.';
   if (status === 404) return 'Data atau endpoint yang diminta tidak ditemukan.';
+  if (status === 409) return 'Data sudah ada atau terjadi konflik dengan data lain.';
   if (status === 413) return 'Ukuran data atau file terlalu besar.';
   if (status === 415) return 'Format data yang dikirim tidak didukung.';
   if (status === 429) return 'Terlalu banyak permintaan. Silakan tunggu beberapa saat.';
+  if (status === 502 || status === 503 || status === 504) {
+    return 'Server sementara tidak tersedia. Silakan coba beberapa saat lagi.';
+  }
   if (status >= 500) return 'Terjadi kesalahan pada server. Silakan coba beberapa saat lagi.';
   return `Permintaan gagal (${status}).`;
 }
@@ -81,7 +91,7 @@ export function getErrorMessage(
       return 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
     }
     if (err.name === 'AbortError') {
-      return 'Permintaan melebihi batas waktu. Silakan coba lagi.';
+      return 'Permintaan dibatalkan atau melebihi batas waktu.';
     }
     return msg;
   }
@@ -99,6 +109,10 @@ export function setUnauthorizedHandler(listener: UnauthorizedListener | null) {
   unauthorizedListener = listener;
 }
 
+export function notifyUnauthorizedError(error: ApiError) {
+  unauthorizedListener?.(error);
+}
+
 export interface ApiFetchOptions extends RequestInit {
   timeoutMs?: number;
   /** Skip triggering global unauthorized session-expired handler (e.g. login / initial /me check) */
@@ -113,6 +127,7 @@ export async function apiFetchJson<T>(
 
   const controller = new AbortController();
   let timedOut = false;
+  let externallyAborted = false;
 
   const timer =
     timeoutMs > 0
@@ -122,9 +137,13 @@ export async function apiFetchJson<T>(
         }, timeoutMs)
       : undefined;
 
-  const onExternalAbort = () => controller.abort();
+  const onExternalAbort = () => {
+    externallyAborted = true;
+    controller.abort();
+  };
   if (signal) {
     if (signal.aborted) {
+      externallyAborted = true;
       controller.abort();
     } else {
       signal.addEventListener('abort', onExternalAbort, { once: true });
@@ -138,6 +157,14 @@ export async function apiFetchJson<T>(
       signal: controller.signal,
     });
   } catch (err) {
+    if (externallyAborted) {
+      throw new ApiError('Permintaan dibatalkan.', {
+        status: 0,
+        code: 'ABORTED',
+        isAborted: true,
+        cause: err,
+      });
+    }
     if (timedOut) {
       throw new ApiError('Permintaan melebihi batas waktu. Silakan coba lagi.', {
         status: 0,
@@ -164,7 +191,23 @@ export async function apiFetchJson<T>(
     if (signal) signal.removeEventListener('abort', onExternalAbort);
   }
 
-  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (res.status === 204) {
+    return {} as T;
+  }
+
+  const rawText = await res.text().catch(() => '');
+  let data: Record<string, unknown> = {};
+  if (rawText.trim()) {
+    try {
+      const parsed = JSON.parse(rawText);
+      if (parsed && typeof parsed === 'object') {
+        data = parsed as Record<string, unknown>;
+      }
+    } catch {
+      data = {};
+    }
+  }
+
   if (!res.ok) {
     const serverMessage =
       typeof data?.error === 'string' && data.error.trim()

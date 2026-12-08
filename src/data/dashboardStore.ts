@@ -203,12 +203,18 @@ export function createDashboardStore() {
   };
 
   const addPost = async (
-    input: Omit<PostItem, 'id' | 'views' | 'updatedAt' | 'author'> & { author?: string },
+    input: Omit<PostItem, 'id' | 'views' | 'updatedAt' | 'author' | 'featuredImage' | 'featuredImageAlt'> & {
+      author?: string;
+      featuredImage?: string | null;
+      featuredImageAlt?: string | null;
+    },
     options: { silent?: boolean } = {},
   ): Promise<PostItem> => {
     const tempId = `post-${Date.now()}`;
     const optimistic: PostItem = {
       ...input,
+      featuredImage: input.featuredImage ?? undefined,
+      featuredImageAlt: input.featuredImageAlt ?? undefined,
       id: tempId,
       author: input.author?.trim() || 'Admin',
       views: 0,
@@ -236,7 +242,10 @@ export function createDashboardStore() {
 
   const updatePost = async (
     id: string,
-    patch: Partial<PostItem>,
+    patch: Partial<Omit<PostItem, 'featuredImage' | 'featuredImageAlt'>> & {
+      featuredImage?: string | null;
+      featuredImageAlt?: string | null;
+    },
     options: { silent?: boolean } = {},
   ): Promise<PostItem | null> => {
     const previousSnapshot = posts();
@@ -244,7 +253,27 @@ export function createDashboardStore() {
     if (!existing) return null;
 
     setPosts((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: 'Baru saja' } : p)),
+      prev.map((p) =>
+        p.id === id
+          ? {
+              ...p,
+              ...patch,
+              featuredImage:
+                patch.featuredImage === null
+                  ? undefined
+                  : patch.featuredImage !== undefined
+                    ? patch.featuredImage
+                    : p.featuredImage,
+              featuredImageAlt:
+                patch.featuredImageAlt === null
+                  ? undefined
+                  : patch.featuredImageAlt !== undefined
+                    ? patch.featuredImageAlt
+                    : p.featuredImageAlt,
+              updatedAt: 'Baru saja',
+            }
+          : p,
+      ),
     );
 
     try {
@@ -265,25 +294,26 @@ export function createDashboardStore() {
     }
   };
 
-  const deletePost = (id: string) => {
+  const deletePost = async (id: string): Promise<boolean> => {
     const previousSnapshot = posts();
     const target = previousSnapshot.find((p) => p.id === id);
     setPosts((prev) => prev.filter((p) => p.id !== id));
-    void deletePostApi(id)
-      .then(() => {
-        notifySuccess(
-          target
-            ? `Postingan "${target.title}" dipindahkan ke Tempat Sampah.`
-            : 'Postingan dipindahkan ke Tempat Sampah.',
-          { title: 'Dipindahkan ke Sampah' },
-        );
-      })
-      .catch((err) => {
-        setPosts(previousSnapshot);
-        if (!(err instanceof ApiError && err.isUnauthorized)) {
-          notifyError(err, { title: 'Gagal Memindahkan Postingan' });
-        }
-      });
+    try {
+      await deletePostApi(id);
+      notifySuccess(
+        target
+          ? `Postingan "${target.title}" dipindahkan ke Tempat Sampah.`
+          : 'Postingan dipindahkan ke Tempat Sampah.',
+        { title: 'Dipindahkan ke Sampah' },
+      );
+      return true;
+    } catch (err) {
+      setPosts(previousSnapshot);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Memindahkan Postingan' });
+      }
+      return false;
+    }
   };
 
   // --- Services Catalog Store ---
@@ -352,25 +382,26 @@ export function createDashboardStore() {
     }
   };
 
-  const deleteService = (id: string) => {
+  const deleteService = async (id: string): Promise<boolean> => {
     const prevSnapshot = services();
     const existing = prevSnapshot.find((s) => s.id === id);
-    if (!existing) return;
+    if (!existing) return false;
 
     setServices((prev) => prev.filter((s) => s.id !== id));
 
-    void deleteServiceApi(id)
-      .then(() => {
-        notifySuccess(`Produk / jasa "${existing.name}" dipindahkan ke Tempat Sampah.`, {
-          title: 'Dipindahkan ke Sampah',
-        });
-      })
-      .catch((err) => {
-        setServices(prevSnapshot);
-        if (!(err instanceof ApiError && err.isUnauthorized)) {
-          notifyError(err, { title: 'Gagal Memindahkan Produk / Jasa' });
-        }
+    try {
+      await deleteServiceApi(id);
+      notifySuccess(`Produk / jasa "${existing.name}" dipindahkan ke Tempat Sampah.`, {
+        title: 'Dipindahkan ke Sampah',
       });
+      return true;
+    } catch (err) {
+      setServices(prevSnapshot);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Memindahkan Produk / Jasa' });
+      }
+      return false;
+    }
   };
 
   // --- Client Orders & Transactions Store ---
@@ -445,26 +476,27 @@ export function createDashboardStore() {
     }
   };
 
-  const deleteOrder = (id: string) => {
+  const deleteOrder = async (id: string): Promise<boolean> => {
     const prevSnapshot = orders();
     const existing = prevSnapshot.find((o) => o.id === id);
-    if (!existing) return;
+    if (!existing) return false;
 
     setOrders((prev) => prev.filter((o) => o.id !== id));
 
-    void deleteOrderApi(id)
-      .then(() => {
-        notifySuccess(
-          `Pesanan ${existing.invoiceNumber} (${existing.clientName}) dipindahkan ke Tempat Sampah.`,
-          { title: 'Dipindahkan ke Sampah' },
-        );
-      })
-      .catch((err) => {
-        setOrders(prevSnapshot);
-        if (!(err instanceof ApiError && err.isUnauthorized)) {
-          notifyError(err, { title: 'Gagal Memindahkan Pesanan' });
-        }
-      });
+    try {
+      await deleteOrderApi(id);
+      notifySuccess(
+        `Pesanan ${existing.invoiceNumber} (${existing.clientName}) dipindahkan ke Tempat Sampah.`,
+        { title: 'Dipindahkan ke Sampah' },
+      );
+      return true;
+    } catch (err) {
+      setOrders(prevSnapshot);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Memindahkan Pesanan' });
+      }
+      return false;
+    }
   };
 
   const syncTagsFromServer = async () => {
@@ -544,7 +576,7 @@ export function createDashboardStore() {
     }
   };
 
-  const deleteTag = (id: string) => {
+  const deleteTag = async (id: string): Promise<boolean> => {
     const prevTags = tags();
     const prevPosts = posts();
     const existing = prevTags.find((t) => t.id === id);
@@ -562,40 +594,41 @@ export function createDashboardStore() {
       );
     }
 
-    void deleteTagApi(id)
-      .then((res) => {
-        if (existing && res.fallbackTag && res.fallbackTag !== localFallback) {
-          setPosts((prev) =>
-            prev.map((p) =>
-              p.tag.toLowerCase() === localFallback.toLowerCase() &&
-              prevPosts.some(
-                (orig) =>
-                  orig.id === p.id &&
-                  orig.tag.toLowerCase() === existing.name.toLowerCase(),
-              )
-                ? { ...p, tag: res.fallbackTag }
-                : p,
-            ),
-          );
-        }
-        const detail =
-          res.reassignedPostsCount > 0
-            ? ` ${res.reassignedPostsCount} postingan dipindahkan ke "${res.fallbackTag}".`
-            : '';
-        notifySuccess(
-          existing
-            ? `Kategori "${existing.name}" dipindahkan ke Tempat Sampah.${detail}`
-            : `Kategori dipindahkan ke Tempat Sampah.${detail}`,
-          { title: 'Dipindahkan ke Sampah' },
+    try {
+      const res = await deleteTagApi(id);
+      if (existing && res.fallbackTag && res.fallbackTag !== localFallback) {
+        setPosts((prev) =>
+          prev.map((p) =>
+            p.tag.toLowerCase() === localFallback.toLowerCase() &&
+            prevPosts.some(
+              (orig) =>
+                orig.id === p.id &&
+                orig.tag.toLowerCase() === existing.name.toLowerCase(),
+            )
+              ? { ...p, tag: res.fallbackTag }
+              : p,
+          ),
         );
-      })
-      .catch((err) => {
-        setTags(prevTags);
-        setPosts(prevPosts);
-        if (!(err instanceof ApiError && err.isUnauthorized)) {
-          notifyError(err, { title: 'Gagal Memindahkan Kategori' });
-        }
-      });
+      }
+      const detail =
+        res.reassignedPostsCount > 0
+          ? ` ${res.reassignedPostsCount} postingan dipindahkan ke "${res.fallbackTag}".`
+          : '';
+      notifySuccess(
+        existing
+          ? `Kategori "${existing.name}" dipindahkan ke Tempat Sampah.${detail}`
+          : `Kategori dipindahkan ke Tempat Sampah.${detail}`,
+        { title: 'Dipindahkan ke Sampah' },
+      );
+      return true;
+    } catch (err) {
+      setTags(prevTags);
+      setPosts(prevPosts);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Memindahkan Kategori' });
+      }
+      return false;
+    }
   };
 
   return {

@@ -35,8 +35,8 @@ export interface PostEditorPayload {
   title: string;
   slug: string;
   content: string;
-  featuredImage?: string;
-  featuredImageAlt?: string;
+  featuredImage?: string | null;
+  featuredImageAlt?: string | null;
   excerpt: string;
   tag: string;
   status: PostStatus;
@@ -47,6 +47,9 @@ export interface PostEditorPayload {
 
 interface PostEditorProps {
   initialPost?: PostItem | null;
+  loadingContent?: boolean;
+  contentLoadError?: string | null;
+  onRetryLoadContent?: () => void;
   defaultStatus?: PostStatus;
   defaultAuthor?: string;
   tags: TagItem[];
@@ -138,9 +141,17 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
   const [lastSavedTime, setLastSavedTime] = createSignal('');
   const [leaveConfirmOpen, setLeaveConfirmOpen] = createSignal(false);
 
-  let tiptapControls: { focusHeading: (pos: number) => void } | undefined;
+  let tiptapControls:
+    | {
+        focusHeading: (pos: number) => void;
+        setContent: (html: string) => void;
+        getPlainText: () => string;
+      }
+    | undefined;
   let autosaveTimer: number | undefined;
   let pendingExitAction: (() => void) | null = null;
+  let contentHydrated = initial?.content !== undefined;
+  let userEditedContent = false;
 
   const backupKey = () => `rolab_cms_draft_backup_${savedPostId() ?? 'new'}`;
 
@@ -157,8 +168,8 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
       title: finalTitle,
       slug: slug().trim() || slugify(finalTitle) || `post-${Date.now()}`,
       content: content(),
-      featuredImage: featuredImage(),
-      featuredImageAlt: featuredImageAlt().trim() || undefined,
+      featuredImage: featuredImage() ?? null,
+      featuredImageAlt: featuredImageAlt().trim() || null,
       excerpt: finalExcerpt,
       tag: tag(),
       status: status(),
@@ -189,6 +200,20 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
 
   const [lastSavedFingerprint, setLastSavedFingerprint] = createSignal(draftFingerprint());
 
+  // Hydrate full post content when fetched asynchronously after opening an existing post
+  createEffect(() => {
+    const post = props.initialPost;
+    if (!post || post.content === undefined || contentHydrated || userEditedContent) return;
+    contentHydrated = true;
+    setContent(post.content);
+    if (tiptapControls) {
+      tiptapControls.setContent(post.content);
+      setContentPlainText(tiptapControls.getPlainText());
+    }
+    setLastSavedFingerprint(draftFingerprint());
+    setSaveState('idle');
+  });
+
   const hasUnsavedChanges = createMemo(() => draftFingerprint() !== lastSavedFingerprint());
 
   const hasMeaningfulContent = createMemo(
@@ -200,7 +225,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
   );
 
   const runAutosaveNow = async (forceSave = false) => {
-    if (!hasMeaningfulContent()) return;
+    if (!hasMeaningfulContent() || props.loadingContent || props.contentLoadError) return;
 
     const currentFp = draftFingerprint();
     const payload = buildPayload();
@@ -362,7 +387,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
 
   const handleSubmit = async (e?: Event) => {
     e?.preventDefault();
-    if (submitting()) return;
+    if (submitting() || props.loadingContent || props.contentLoadError) return;
 
     const tErr = validateRequiredText(title(), 'Judul artikel', {
       minLength: 2,
@@ -413,6 +438,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
   };
 
   const saveLabel = () => {
+    if (props.loadingContent) return 'Memuat isi...';
     if (submitting()) return 'Menyimpan...';
     if (initial) return 'Simpan perubahan';
     if (status() === 'Published') return 'Terbitkan';
@@ -498,7 +524,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
           <button
             type="button"
             class="btn-primary"
-            disabled={submitting()}
+            disabled={submitting() || Boolean(props.loadingContent) || Boolean(props.contentLoadError)}
             onClick={() => void handleSubmit()}
           >
             <svg
@@ -533,6 +559,26 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
           </button>
         </div>
       </header>
+
+      <Show when={props.contentLoadError}>
+        {(errMsg) => (
+          <div
+            role="alert"
+            class="shrink-0 px-4 sm:px-6 py-2.5 bg-amber-50 dark:bg-amber-500/10 border-b border-amber-200 dark:border-amber-500/30 flex flex-wrap items-center justify-between gap-3 text-[13px] text-amber-800 dark:text-amber-200"
+          >
+            <span>Isi artikel gagal dimuat: {errMsg()}</span>
+            <Show when={props.onRetryLoadContent}>
+              <button
+                type="button"
+                class="shrink-0 px-2.5 py-1 rounded-[var(--radius-compact)] border border-amber-300 dark:border-amber-500/40 bg-white/80 dark:bg-transparent text-xs font-semibold hover:bg-amber-100/80 dark:hover:bg-amber-500/20 cursor-pointer"
+                onClick={() => props.onRetryLoadContent?.()}
+              >
+                Muat ulang isi
+              </button>
+            </Show>
+          </div>
+        )}
+      </Show>
 
       <Show when={saveError()}>
         {(errMsg) => (
@@ -710,14 +756,26 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                 Isi Artikel
               </span>
               <TiptapEditor
-                initialContent={initial?.content ?? ''}
+                initialContent={content()}
                 onChange={(html, plainText) => {
+                  userEditedContent = true;
                   setContent(html);
                   setContentPlainText(plainText);
                 }}
                 onHeadingsChange={setOutlineHeadings}
                 onReady={(controls) => {
                   tiptapControls = controls;
+                  const latest = props.initialPost?.content;
+                  if (latest !== undefined && !userEditedContent && latest !== content()) {
+                    contentHydrated = true;
+                    setContent(latest);
+                    controls.setContent(latest);
+                    setContentPlainText(controls.getPlainText());
+                    setLastSavedFingerprint(draftFingerprint());
+                    setSaveState('idle');
+                  } else {
+                    setContentPlainText(controls.getPlainText());
+                  }
                 }}
               />
             </div>

@@ -4,6 +4,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  onCleanup,
   onMount,
   type Component,
 } from 'solid-js';
@@ -12,9 +13,11 @@ import {
   clearMediaError,
   deleteMediaAsset,
   getOptimizedImageUrl,
+  isSupportedImageFile,
   mediaAssets,
   mediaError,
   mediaUploading,
+  renameMediaAsset,
   syncMediaLibrary,
   uploadMediaFile,
   type MediaAsset,
@@ -22,10 +25,12 @@ import {
 } from '../data/mediaLibrary';
 import { notifyWarning } from '../data/errorStore';
 import type { UserRole } from '../services/authClient';
+import { focusFirstInvalidField, validateRequiredText } from '../utils/formValidation';
 import { ActionMenu } from './ActionMenu';
 import { ConfirmModal } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
-import { CheckIcon, CloseIcon, SearchIcon, TrashIcon } from './Icons';
+import { FieldError } from './FieldError';
+import { CheckIcon, CloseIcon, EditIcon, SearchIcon, TrashIcon } from './Icons';
 import { Pagination } from './Pagination';
 import { SelectDropdown, type SelectOption } from './SelectDropdown';
 
@@ -59,13 +64,68 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
   const [pendingDelete, setPendingDelete] = createSignal<MediaAsset | null>(null);
   const [deleting, setDeleting] = createSignal(false);
 
-  const canDeleteMedia = () =>
+  // Rename media modal state
+  const [renamingAsset, setRenamingAsset] = createSignal<MediaAsset | null>(null);
+  const [renameValue, setRenameValue] = createSignal('');
+  const [renameError, setRenameError] = createSignal<string | null>(null);
+  const [renaming, setRenaming] = createSignal(false);
+
+  const canManageMedia = () =>
     props.userRole === 'Owner' || props.userRole === 'Admin' || props.userRole === 'Editor';
 
   onMount(() => {
     clearMediaError();
     void syncMediaLibrary();
   });
+
+  let lastUploadTrigger = props.uploadTrigger ?? 0;
+  createEffect(() => {
+    const t = props.uploadTrigger ?? 0;
+    if (t > lastUploadTrigger) {
+      lastUploadTrigger = t;
+      fileInputRef?.click();
+    }
+  });
+
+  createEffect(() => {
+    if (!renamingAsset()) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !renaming()) {
+        setRenamingAsset(null);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    onCleanup(() => document.removeEventListener('keydown', onKeyDown));
+  });
+
+  const openRenameModal = (asset: MediaAsset) => {
+    setRenamingAsset(asset);
+    setRenameValue(asset.name);
+    setRenameError(null);
+  };
+
+  const handleRenameSubmit = async (e: Event) => {
+    e.preventDefault();
+    const target = renamingAsset();
+    if (!target || renaming()) return;
+    const err = validateRequiredText(renameValue(), 'Nama file', { minLength: 2, maxLength: 120 });
+    setRenameError(err);
+    if (focusFirstInvalidField([['gallery-rename-input', err]])) {
+      return;
+    }
+
+    setRenaming(true);
+    const updated = await renameMediaAsset(target.id, renameValue().trim());
+    setRenaming(false);
+    if (updated) {
+      if (previewAsset()?.id === updated.id) {
+        setPreviewAsset(updated);
+      }
+      setRenamingAsset(null);
+    } else {
+      setRenameError(mediaError() || 'Gagal mengubah nama file media.');
+    }
+  };
 
   const filteredAssets = createMemo(() => {
     const q = searchQuery().trim().toLowerCase();
@@ -95,7 +155,7 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
   const handleUploadFiles = async (files: FileList | null | undefined) => {
     if (!files || files.length === 0) return;
     const allFiles = Array.from(files);
-    const imageFiles = allFiles.filter((f) => f.type.startsWith('image/'));
+    const imageFiles = allFiles.filter(isSupportedImageFile);
     const skippedCount = allFiles.length - imageFiles.length;
     if (skippedCount > 0) {
       notifyWarning(
@@ -134,7 +194,7 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
 
   const handleConfirmDelete = async () => {
     const target = pendingDelete();
-    if (!target) return;
+    if (!target || deleting()) return;
     setDeleting(true);
     const ok = await deleteMediaAsset(target.id);
     setDeleting(false);
@@ -255,8 +315,27 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
 
         <Show when={mediaError()}>
           {(err) => (
-            <div class="px-3.5 py-2.5 rounded-[var(--radius-control)] bg-red-50 dark:bg-red-500/15 text-[13px] text-red-700 dark:text-red-300">
-              {err()}
+            <div
+              role="alert"
+              class="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/35 bg-red-50/90 dark:bg-red-500/15 text-[13px] text-red-700 dark:text-red-300"
+            >
+              <span>{err()}</span>
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  class="px-2.5 py-1 rounded-[var(--radius-compact)] border border-red-300 dark:border-red-500/40 bg-white/80 dark:bg-transparent text-xs font-semibold hover:bg-red-100/80 dark:hover:bg-red-500/20 transition-colors cursor-pointer"
+                  onClick={() => void syncMediaLibrary()}
+                >
+                  Coba lagi
+                </button>
+                <button
+                  type="button"
+                  class="text-xs font-semibold underline hover:opacity-80 cursor-pointer"
+                  onClick={clearMediaError}
+                >
+                  Tutup
+                </button>
+              </div>
             </div>
           )}
         </Show>
@@ -348,8 +427,13 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
                               label: 'Salin URL',
                               onClick: () => handleCopyUrl(asset),
                             },
-                            ...(canDeleteMedia()
+                            ...(canManageMedia()
                               ? [
+                                  {
+                                    label: 'Ubah nama',
+                                    icon: () => <EditIcon size={15} />,
+                                    onClick: () => openRenameModal(asset),
+                                  },
                                   {
                                     label: 'Pindahkan ke sampah',
                                     icon: () => <TrashIcon size={15} />,
@@ -412,8 +496,13 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
                             label: copiedId() === asset.id ? 'URL disalin!' : 'Salin URL',
                             onClick: () => handleCopyUrl(asset),
                           },
-                          ...(canDeleteMedia()
+                          ...(canManageMedia()
                             ? [
+                                {
+                                  label: 'Ubah nama',
+                                  icon: () => <EditIcon size={15} />,
+                                  onClick: () => openRenameModal(asset),
+                                },
                                 {
                                   label: 'Pindahkan ke sampah',
                                   icon: () => <TrashIcon size={15} />,
@@ -495,7 +584,7 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
                 </div>
 
                 <div class="modal-actions">
-                  <Show when={canDeleteMedia()}>
+                  <Show when={canManageMedia()}>
                     <button
                       type="button"
                       class="btn-danger-soft"
@@ -503,6 +592,14 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
                     >
                       <TrashIcon size={15} />
                       <span>Pindahkan ke sampah</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="subview-back-btn"
+                      onClick={() => openRenameModal(asset())}
+                    >
+                      <EditIcon size={15} />
+                      <span>Ubah nama</span>
                     </button>
                   </Show>
                   <button
@@ -520,6 +617,81 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
                     Tutup
                   </button>
                 </div>
+              </div>
+            </div>
+          </Portal>
+        )}
+      </Show>
+
+      {/* Rename Media Modal */}
+      <Show when={renamingAsset()}>
+        {(asset) => (
+          <Portal>
+            <div
+              class="modal-backdrop !z-[125]"
+              onClick={() => {
+                if (!renaming()) setRenamingAsset(null);
+              }}
+            >
+              <div
+                class="modal-card !max-w-[440px]"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="gallery-rename-title"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div class="modal-header">
+                  <h2 id="gallery-rename-title" class="modal-title">
+                    Ubah Nama Media
+                  </h2>
+                  <button
+                    type="button"
+                    class="modal-close"
+                    aria-label="Tutup modal ubah nama"
+                    disabled={renaming()}
+                    onClick={() => setRenamingAsset(null)}
+                  >
+                    <CloseIcon size={17} />
+                  </button>
+                </div>
+
+                <form class="space-y-4" onSubmit={(e) => void handleRenameSubmit(e)} novalidate>
+                  <div class="form-field">
+                    <label for="gallery-rename-input">
+                      Nama File <span aria-hidden="true" class="text-red-500">*</span>
+                    </label>
+                    <input
+                      id="gallery-rename-input"
+                      type="text"
+                      class="domain-input"
+                      required
+                      placeholder={asset().name}
+                      value={renameValue()}
+                      aria-invalid={renameError() ? 'true' : 'false'}
+                      aria-describedby={renameError() ? 'gallery-rename-error' : undefined}
+                      onInput={(e) => {
+                        setRenameValue(e.currentTarget.value);
+                        if (renameError()) setRenameError(null);
+                      }}
+                      autofocus
+                    />
+                    <FieldError id="gallery-rename-error" message={renameError()} />
+                  </div>
+
+                  <div class="modal-actions">
+                    <button
+                      type="button"
+                      class="subview-back-btn"
+                      disabled={renaming()}
+                      onClick={() => setRenamingAsset(null)}
+                    >
+                      Batal
+                    </button>
+                    <button type="submit" class="btn-primary" disabled={renaming()}>
+                      {renaming() ? 'Menyimpan...' : 'Simpan Nama'}
+                    </button>
+                  </div>
+                </form>
               </div>
             </div>
           </Portal>

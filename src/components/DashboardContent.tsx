@@ -55,6 +55,8 @@ import { SettingsView } from './SettingsView';
 import type { NavSectionId, PostsSubId } from './Sidebar';
 import { TrashView } from './TrashView';
 import { UsersView } from './UsersView';
+import { Portal } from 'solid-js/web';
+import { ApiError, getErrorMessage } from '../services/apiError';
 import {
   canManageAllPosts,
   canManageOrders,
@@ -164,6 +166,8 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
   // Full-page Post Editor state
   const [postEditorOpen, setPostEditorOpen] = createSignal(false);
   const [editingPost, setEditingPost] = createSignal<PostItem | null>(null);
+  const [loadingPostDetail, setLoadingPostDetail] = createSignal(false);
+  const [postDetailError, setPostDetailError] = createSignal<string | null>(null);
 
   // Full-page Order Editor & Services trigger state
   const [orderEditorOpen, setOrderEditorOpen] = createSignal(false);
@@ -181,6 +185,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
   const [tagNameError, setTagNameError] = createSignal<string | null>(null);
   const [tagSlugError, setTagSlugError] = createSignal<string | null>(null);
   const [tagDescError, setTagDescError] = createSignal<string | null>(null);
+  const [tagFormError, setTagFormError] = createSignal<string | null>(null);
   const [savingTag, setSavingTag] = createSignal(false);
 
   // Move-to-Trash Confirmation Modal state
@@ -189,10 +194,14 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     description: () => JSX.Element | string;
     confirmLabel?: string;
     warningText?: string;
-    onConfirm: () => void;
+    onConfirm: () => Promise<boolean> | boolean | void;
   } | null>(null);
+  const [deletingItem, setDeletingItem] = createSignal(false);
 
   const openNewPostModal = () => {
+    postDetailAbort?.abort();
+    setLoadingPostDetail(false);
+    setPostDetailError(null);
     setEditingPost(null);
     setPostEditorOpen(true);
   };
@@ -214,19 +223,15 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     existingId?: string | null,
   ): Promise<boolean> => {
     const targetId = existingId || editingOrder()?.id || null;
-    try {
-      if (targetId) {
-        await props.store.updateOrder(targetId, payload);
-      } else {
-        await props.store.addOrder(payload);
-      }
-      setOrderEditorOpen(false);
-      setEditingOrder(null);
-      setPreselectedServiceId(null);
-      return true;
-    } catch {
-      return false;
+    if (targetId) {
+      await props.store.updateOrder(targetId, payload);
+    } else {
+      await props.store.addOrder(payload);
     }
+    setOrderEditorOpen(false);
+    setEditingOrder(null);
+    setPreselectedServiceId(null);
+    return true;
   };
 
   let postDetailAbort: AbortController | null = null;
@@ -242,24 +247,40 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     postDetailAbort?.abort();
   });
 
+  const loadFullPostContent = (postId: string) => {
+    postDetailAbort?.abort();
+    const controller = new AbortController();
+    postDetailAbort = controller;
+    setLoadingPostDetail(true);
+    setPostDetailError(null);
+    void fetchPostByIdApi(postId, controller.signal)
+      .then((fullPost) => {
+        if (controller.signal.aborted) return;
+        if (editingPost()?.id === fullPost.id) {
+          setEditingPost(fullPost);
+        }
+      })
+      .catch((err) => {
+        if (controller.signal.aborted || (err instanceof ApiError && err.isAborted)) return;
+        setPostDetailError(getErrorMessage(err, 'Gagal memuat isi lengkap artikel dari server.'));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoadingPostDetail(false);
+        }
+      });
+  };
+
   const openEditPostModal = (post: PostItem) => {
     postDetailAbort?.abort();
+    setPostDetailError(null);
     setEditingPost(post);
     setPostEditorOpen(true);
 
     if (post.content === undefined) {
-      const controller = new AbortController();
-      postDetailAbort = controller;
-      void fetchPostByIdApi(post.id, controller.signal)
-        .then((fullPost) => {
-          if (controller.signal.aborted) return;
-          if (editingPost()?.id === fullPost.id) {
-            setEditingPost(fullPost);
-          }
-        })
-        .catch(() => {
-          // ignore abort or transient detail fetch error; editor keeps summary fields
-        });
+      loadFullPostContent(post.id);
+    } else {
+      setLoadingPostDetail(false);
     }
   };
 
@@ -281,6 +302,8 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
       lastNav = nav;
       lastSub = sub;
       setPostEditorOpen(false);
+      setLoadingPostDetail(false);
+      setPostDetailError(null);
       if (keepOrderEditorOnNextNav && nav === 'orders') {
         keepOrderEditorOnNextNav = false;
       } else {
@@ -336,23 +359,20 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     existingId?: string | null,
   ): Promise<boolean> => {
     const targetId = existingId || editingPost()?.id || null;
-    try {
-      if (targetId) {
-        await props.store.updatePost(targetId, payload);
-      } else {
-        await props.store.addPost({
-          ...payload,
-          authorId: props.currentUser.id,
-        });
-      }
-      setPostEditorOpen(false);
-      setEditingPost(null);
-      props.onSelectPostsSub('all');
-      return true;
-    } catch {
-      // Store already rolled back and notified the user; keep editor open
-      return false;
+    if (targetId) {
+      await props.store.updatePost(targetId, payload);
+    } else {
+      await props.store.addPost({
+        ...payload,
+        authorId: props.currentUser.id,
+      });
     }
+    setPostEditorOpen(false);
+    setEditingPost(null);
+    setLoadingPostDetail(false);
+    setPostDetailError(null);
+    props.onSelectPostsSub('all');
+    return true;
   };
 
   const TAG_COLOR_PRESETS = [
@@ -396,6 +416,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     setTagNameError(null);
     setTagSlugError(null);
     setTagDescError(null);
+    setTagFormError(null);
     setTagModalOpen(true);
   };
 
@@ -409,12 +430,14 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
     setTagNameError(null);
     setTagSlugError(null);
     setTagDescError(null);
+    setTagFormError(null);
     setTagModalOpen(true);
   };
 
   const handleSaveTag = async (e: Event) => {
     e.preventDefault();
     if (savingTag()) return;
+    setTagFormError(null);
 
     const editId = editingTagId();
     let nameErr = validateRequiredText(tagName(), 'Nama kategori', {
@@ -499,9 +522,10 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
       setTagNameError(null);
       setTagSlugError(null);
       setTagDescError(null);
+      setTagFormError(null);
       setTagModalOpen(false);
-    } catch {
-      // Store already rolled back and notified user; keep modal open
+    } catch (err) {
+      setTagFormError(getErrorMessage(err, 'Gagal menyimpan kategori.'));
     } finally {
       setSavingTag(false);
     }
@@ -627,6 +651,12 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
       fallback={
         <PostEditor
           initialPost={editingPost()}
+          loadingContent={loadingPostDetail()}
+          contentLoadError={postDetailError()}
+          onRetryLoadContent={() => {
+            const current = editingPost();
+            if (current) loadFullPostContent(current.id);
+          }}
           defaultStatus={
             props.activePostsSub === 'scheduled'
               ? 'Scheduled'
@@ -640,8 +670,11 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           onRegisterLeaveGuard={props.onRegisterLeaveGuard}
           onSave={handleSavePostEditor}
           onCancel={() => {
+            postDetailAbort?.abort();
             setPostEditorOpen(false);
             setEditingPost(null);
+            setLoadingPostDetail(false);
+            setPostDetailError(null);
           }}
         />
       }
@@ -1801,242 +1834,257 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
 
       {/* MODAL: TAMBAH / EDIT KATEGORI */}
       <Show when={tagModalOpen()}>
-        <div
-          class="modal-backdrop"
-          onClick={() => {
-            if (!savingTag()) setTagModalOpen(false);
-          }}
-        >
+        <Portal>
           <div
-            class="modal-card modal-card-wide"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="tag-modal-heading"
-            onClick={(e) => e.stopPropagation()}
+            class="modal-backdrop"
+            onClick={() => {
+              if (!savingTag()) setTagModalOpen(false);
+            }}
           >
-            <div class="modal-header">
-              <h2 id="tag-modal-heading" class="modal-title">
-                {editingTagId() ? 'Edit Kategori' : 'Tambah Kategori Baru'}
-              </h2>
-              <button
-                type="button"
-                class="modal-close"
-                aria-label="Tutup modal kategori"
-                disabled={savingTag()}
-                onClick={() => setTagModalOpen(false)}
-              >
-                <CloseIcon size={17} />
-              </button>
-            </div>
-
-            <form
-              class="flex flex-col gap-4"
-              onSubmit={(e) => void handleSaveTag(e)}
-              novalidate
+            <div
+              class="modal-card modal-card-wide"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="tag-modal-heading"
+              onClick={(e) => e.stopPropagation()}
             >
-              {/* Pratinjau Kategori */}
-              <div class="rounded-[var(--radius-control)] bg-[var(--surface-subtle)] px-3.5 py-2.5 flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span
-                    class="w-2.5 h-2.5 rounded-full shrink-0 transition-colors"
-                    style={{ background: tagColor() }}
-                    aria-hidden="true"
-                  />
-                  <span class="text-[13px] font-semibold text-[var(--text-primary)] truncate">
-                    {tagName().trim() || 'Pratinjau Kategori'}
-                  </span>
-                </div>
-                <span class={`${tagPillClass} shrink-0 font-mono text-[11.5px]`}>
-                  /{tagSlug().trim() || slugifyTag(tagName()) || 'slug-kategori'}
-                </span>
+              <div class="modal-header">
+                <h2 id="tag-modal-heading" class="modal-title">
+                  {editingTagId() ? 'Edit Kategori' : 'Tambah Kategori Baru'}
+                </h2>
+                <button
+                  type="button"
+                  class="modal-close"
+                  aria-label="Tutup modal kategori"
+                  disabled={savingTag()}
+                  onClick={() => setTagModalOpen(false)}
+                >
+                  <CloseIcon size={17} />
+                </button>
               </div>
 
-              {/* Nama & Alamat URL */}
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
-                <div class="form-field">
-                  <label for="tag-modal-name">
-                    Nama Kategori <span aria-hidden="true" class="text-red-500">*</span>
-                  </label>
-                  <input
-                    id="tag-modal-name"
-                    name="tagName"
-                    type="text"
-                    class="domain-input"
-                    required
-                    placeholder="Contoh: Studi Kasus"
-                    value={tagName()}
-                    aria-invalid={tagNameError() ? 'true' : 'false'}
-                    aria-describedby={tagNameError() ? 'tag-modal-name-error' : undefined}
-                    onInput={(e) => {
-                      const val = e.currentTarget.value;
-                      setTagName(val);
-                      if (!tagSlugTouched()) {
-                        setTagSlug(slugifyTag(val));
-                        if (tagSlugError()) setTagSlugError(null);
-                      }
-                      if (tagNameError()) setTagNameError(null);
-                    }}
-                    onBlur={() => {
-                      if (tagName().trim()) {
-                        setTagNameError(
-                          validateRequiredText(tagName(), 'Nama kategori', {
-                            minLength: 2,
-                            maxLength: 60,
-                          }),
-                        );
-                      }
-                    }}
-                  />
-                  <FieldError id="tag-modal-name-error" message={tagNameError()} />
+              <form
+                class="flex flex-col gap-4"
+                onSubmit={(e) => void handleSaveTag(e)}
+                novalidate
+              >
+                <Show when={tagFormError()}>
+                  {(errMsg) => (
+                    <div
+                      role="alert"
+                      class="px-3.5 py-2.5 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/35 bg-red-50/90 dark:bg-red-500/10 text-xs font-medium text-red-700 dark:text-red-300"
+                    >
+                      {errMsg()}
+                    </div>
+                  )}
+                </Show>
+
+                {/* Pratinjau Kategori */}
+                <div class="rounded-[var(--radius-control)] bg-[var(--surface-subtle)] px-3.5 py-2.5 flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span
+                      class="w-2.5 h-2.5 rounded-full shrink-0 transition-colors"
+                      style={{ background: tagColor() }}
+                      aria-hidden="true"
+                    />
+                    <span class="text-[13px] font-semibold text-[var(--text-primary)] truncate">
+                      {tagName().trim() || 'Pratinjau Kategori'}
+                    </span>
+                  </div>
+                  <span class={`${tagPillClass} shrink-0 font-mono text-[11.5px]`}>
+                    /{tagSlug().trim() || slugifyTag(tagName()) || 'slug-kategori'}
+                  </span>
                 </div>
 
-                <div class="form-field">
-                  <label for="tag-modal-slug">Alamat URL</label>
-                  <div class="relative flex items-center">
-                    <span
-                      class="pointer-events-none absolute left-3 text-[13px] font-mono text-[var(--text-muted)] select-none"
-                      aria-hidden="true"
-                    >
-                      /
-                    </span>
+                {/* Nama & Alamat URL */}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+                  <div class="form-field">
+                    <label for="tag-modal-name">
+                      Nama Kategori <span aria-hidden="true" class="text-red-500">*</span>
+                    </label>
                     <input
-                      id="tag-modal-slug"
-                      name="tagSlug"
+                      id="tag-modal-name"
+                      name="tagName"
                       type="text"
-                      class="domain-input !pl-6 font-mono text-[12.5px]"
-                      autocapitalize="none"
-                      autocorrect="off"
-                      spellcheck={false}
-                      placeholder="studi-kasus"
-                      value={tagSlug()}
-                      aria-invalid={tagSlugError() ? 'true' : 'false'}
-                      aria-describedby={tagSlugError() ? 'tag-modal-slug-error' : undefined}
+                      class="domain-input"
+                      required
+                      placeholder="Contoh: Studi Kasus"
+                      value={tagName()}
+                      aria-invalid={tagNameError() ? 'true' : 'false'}
+                      aria-describedby={tagNameError() ? 'tag-modal-name-error' : undefined}
                       onInput={(e) => {
-                        setTagSlugTouched(true);
-                        setTagSlug(e.currentTarget.value);
-                        if (tagSlugError()) setTagSlugError(null);
+                        const val = e.currentTarget.value;
+                        setTagName(val);
+                        if (!tagSlugTouched()) {
+                          setTagSlug(slugifyTag(val));
+                          if (tagSlugError()) setTagSlugError(null);
+                        }
+                        if (tagNameError()) setTagNameError(null);
+                        if (tagFormError()) setTagFormError(null);
                       }}
                       onBlur={() => {
-                        if (tagSlug().trim()) {
-                          setTagSlugError(
-                            validateSlug(tagSlug().toLowerCase(), {
-                              allowLeadingSlash: false,
-                              label: 'Alamat URL',
+                        if (tagName().trim()) {
+                          setTagNameError(
+                            validateRequiredText(tagName(), 'Nama kategori', {
+                              minLength: 2,
+                              maxLength: 60,
                             }),
                           );
                         }
                       }}
                     />
-                  </div>
-                  <FieldError id="tag-modal-slug-error" message={tagSlugError()} />
-                </div>
-              </div>
-
-              {/* Deskripsi */}
-              <div class="form-field">
-                <div class="flex items-center justify-between gap-2">
-                  <label for="tag-modal-desc">Deskripsi</label>
-                  <span
-                    class={`text-[11px] font-medium tabular-nums ${
-                      tagDescription().trim().length > 240
-                        ? 'text-red-600 dark:text-red-400'
-                        : 'text-[var(--text-muted)]'
-                    }`}
-                  >
-                    {tagDescription().trim().length}/240
-                  </span>
-                </div>
-                <textarea
-                  id="tag-modal-desc"
-                  name="tagDescription"
-                  rows={3}
-                  class="feedback-textarea !min-h-[80px]"
-                  placeholder="Jelaskan topik artikel yang termasuk dalam kategori ini..."
-                  value={tagDescription()}
-                  aria-invalid={tagDescError() ? 'true' : 'false'}
-                  aria-describedby={tagDescError() ? 'tag-modal-desc-error' : undefined}
-                  onInput={(e) => {
-                    setTagDescription(e.currentTarget.value);
-                    if (tagDescError()) setTagDescError(null);
-                  }}
-                />
-                <FieldError id="tag-modal-desc-error" message={tagDescError()} />
-              </div>
-
-              {/* Warna Aksen */}
-              <div class="form-field">
-                <span>Warna Aksen</span>
-                <div class="flex flex-wrap items-center justify-between gap-3 pt-0.5">
-                  <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Pilihan warna kategori">
-                    <For each={TAG_COLOR_PRESETS}>
-                      {(preset) => {
-                        const isSelected = () =>
-                          tagColor().toLowerCase() === preset.hex.toLowerCase();
-                        return (
-                          <button
-                            type="button"
-                            class={`w-7 h-7 rounded-full inline-flex items-center justify-center transition-transform cursor-pointer hover:scale-110 ${
-                              isSelected()
-                                ? 'ring-2 ring-offset-2 ring-[var(--text-primary)] ring-offset-[var(--surface-elevated)] scale-105'
-                                : 'ring-1 ring-black/10 dark:ring-white/15'
-                            }`}
-                            style={{ background: preset.hex }}
-                            aria-label={`Pilih warna ${preset.label}`}
-                            aria-pressed={isSelected()}
-                            onClick={() => setTagColor(preset.hex)}
-                          >
-                            <Show when={isSelected()}>
-                              <CheckIcon size={13} class="text-white drop-shadow-xs" />
-                            </Show>
-                          </button>
-                        );
-                      }}
-                    </For>
+                    <FieldError id="tag-modal-name-error" message={tagNameError()} />
                   </div>
 
-                  <label
-                    for="tag-modal-color"
-                    class="inline-flex items-center gap-2 h-8 px-2.5 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-input)] text-xs font-mono text-[var(--text-secondary)] cursor-pointer hover:border-[var(--border-strong)] focus-within:ring-2 focus-within:ring-[var(--brand-primary)]/40 transition-colors"
-                  >
+                  <div class="form-field">
+                    <label for="tag-modal-slug">Alamat URL</label>
+                    <div class="relative flex items-center">
+                      <span
+                        class="pointer-events-none absolute left-3 text-[13px] font-mono text-[var(--text-muted)] select-none"
+                        aria-hidden="true"
+                      >
+                        /
+                      </span>
+                      <input
+                        id="tag-modal-slug"
+                        name="tagSlug"
+                        type="text"
+                        class="domain-input !pl-6 font-mono text-[12.5px]"
+                        autocapitalize="none"
+                        autocorrect="off"
+                        spellcheck={false}
+                        placeholder="studi-kasus"
+                        value={tagSlug()}
+                        aria-invalid={tagSlugError() ? 'true' : 'false'}
+                        aria-describedby={tagSlugError() ? 'tag-modal-slug-error' : undefined}
+                        onInput={(e) => {
+                          setTagSlugTouched(true);
+                          setTagSlug(e.currentTarget.value);
+                          if (tagSlugError()) setTagSlugError(null);
+                          if (tagFormError()) setTagFormError(null);
+                        }}
+                        onBlur={() => {
+                          if (tagSlug().trim()) {
+                            setTagSlugError(
+                              validateSlug(tagSlug().toLowerCase(), {
+                                allowLeadingSlash: false,
+                                label: 'Alamat URL',
+                              }),
+                            );
+                          }
+                        }}
+                      />
+                    </div>
+                    <FieldError id="tag-modal-slug-error" message={tagSlugError()} />
+                  </div>
+                </div>
+
+                {/* Deskripsi */}
+                <div class="form-field">
+                  <div class="flex items-center justify-between gap-2">
+                    <label for="tag-modal-desc">Deskripsi</label>
                     <span
-                      class="w-3.5 h-3.5 rounded-full border border-black/10 dark:border-white/15 shrink-0"
-                      style={{ background: tagColor() }}
-                      aria-hidden="true"
-                    />
-                    <span>{tagColor().toUpperCase()}</span>
-                    <span class="visually-hidden">Pilih warna aksen kustom</span>
-                    <input
-                      id="tag-modal-color"
-                      name="tagColor"
-                      type="color"
-                      value={tagColor()}
-                      onInput={(e) => setTagColor(e.currentTarget.value)}
-                      class="sr-only"
-                    />
-                  </label>
+                      class={`text-[11px] font-medium tabular-nums ${
+                        tagDescription().trim().length > 240
+                          ? 'text-red-600 dark:text-red-400'
+                          : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {tagDescription().trim().length}/240
+                    </span>
+                  </div>
+                  <textarea
+                    id="tag-modal-desc"
+                    name="tagDescription"
+                    rows={3}
+                    class="feedback-textarea !min-h-[80px]"
+                    placeholder="Jelaskan topik artikel yang termasuk dalam kategori ini..."
+                    value={tagDescription()}
+                    aria-invalid={tagDescError() ? 'true' : 'false'}
+                    aria-describedby={tagDescError() ? 'tag-modal-desc-error' : undefined}
+                    onInput={(e) => {
+                      setTagDescription(e.currentTarget.value);
+                      if (tagDescError()) setTagDescError(null);
+                    }}
+                  />
+                  <FieldError id="tag-modal-desc-error" message={tagDescError()} />
                 </div>
-              </div>
 
-              <div class="modal-actions">
-                <button
-                  type="button"
-                  class="subview-back-btn"
-                  disabled={savingTag()}
-                  onClick={() => setTagModalOpen(false)}
-                >
-                  Batal
-                </button>
-                <button type="submit" class="btn-primary" disabled={savingTag()}>
-                  {savingTag()
-                    ? 'Menyimpan...'
-                    : editingTagId()
-                      ? 'Simpan Perubahan'
-                      : 'Simpan Kategori'}
-                </button>
-              </div>
-            </form>
+                {/* Warna Aksen */}
+                <div class="form-field">
+                  <span>Warna Aksen</span>
+                  <div class="flex flex-wrap items-center justify-between gap-3 pt-0.5">
+                    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Pilihan warna kategori">
+                      <For each={TAG_COLOR_PRESETS}>
+                        {(preset) => {
+                          const isSelected = () =>
+                            tagColor().toLowerCase() === preset.hex.toLowerCase();
+                          return (
+                            <button
+                              type="button"
+                              class={`w-7 h-7 rounded-full inline-flex items-center justify-center transition-transform cursor-pointer hover:scale-110 ${
+                                isSelected()
+                                  ? 'ring-2 ring-offset-2 ring-[var(--text-primary)] ring-offset-[var(--surface-elevated)] scale-105'
+                                  : 'ring-1 ring-black/10 dark:ring-white/15'
+                              }`}
+                              style={{ background: preset.hex }}
+                              aria-label={`Pilih warna ${preset.label}`}
+                              aria-pressed={isSelected()}
+                              onClick={() => setTagColor(preset.hex)}
+                            >
+                              <Show when={isSelected()}>
+                                <CheckIcon size={13} class="text-white drop-shadow-xs" />
+                              </Show>
+                            </button>
+                          );
+                        }}
+                      </For>
+                    </div>
+
+                    <label
+                      for="tag-modal-color"
+                      class="inline-flex items-center gap-2 h-8 px-2.5 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-input)] text-xs font-mono text-[var(--text-secondary)] cursor-pointer hover:border-[var(--border-strong)] focus-within:ring-2 focus-within:ring-[var(--brand-primary)]/40 transition-colors"
+                    >
+                      <span
+                        class="w-3.5 h-3.5 rounded-full border border-black/10 dark:border-white/15 shrink-0"
+                        style={{ background: tagColor() }}
+                        aria-hidden="true"
+                      />
+                      <span>{tagColor().toUpperCase()}</span>
+                      <span class="visually-hidden">Pilih warna aksen kustom</span>
+                      <input
+                        id="tag-modal-color"
+                        name="tagColor"
+                        type="color"
+                        value={tagColor()}
+                        onInput={(e) => setTagColor(e.currentTarget.value)}
+                        class="sr-only"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div class="modal-actions">
+                  <button
+                    type="button"
+                    class="subview-back-btn"
+                    disabled={savingTag()}
+                    onClick={() => setTagModalOpen(false)}
+                  >
+                    Batal
+                  </button>
+                  <button type="submit" class="btn-primary" disabled={savingTag()}>
+                    {savingTag()
+                      ? 'Menyimpan...'
+                      : editingTagId()
+                        ? 'Simpan Perubahan'
+                        : 'Simpan Kategori'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
+        </Portal>
       </Show>
 
       <ConfirmModal
@@ -2045,10 +2093,23 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         description={pendingDelete()?.description()}
         confirmLabel={pendingDelete()?.confirmLabel}
         warningText={pendingDelete()?.warningText}
-        onCancel={() => setPendingDelete(null)}
-        onConfirm={() => {
-          pendingDelete()?.onConfirm();
-          setPendingDelete(null);
+        busyLabel="Memindahkan..."
+        busy={deletingItem()}
+        onCancel={() => {
+          if (!deletingItem()) setPendingDelete(null);
+        }}
+        onConfirm={async () => {
+          const target = pendingDelete();
+          if (!target || deletingItem()) return;
+          setDeletingItem(true);
+          try {
+            const ok = await target.onConfirm();
+            if (ok !== false) {
+              setPendingDelete(null);
+            }
+          } finally {
+            setDeletingItem(false);
+          }
         }}
       />
       </div>

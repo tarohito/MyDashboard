@@ -18,6 +18,7 @@ import {
   settingsStats,
   type InvoiceSettings,
 } from '../data/settingsStore';
+import { ApiError, getErrorMessage } from '../services/apiError';
 import {
   downloadDatabaseBackupApi,
   fetchSettingsApi,
@@ -25,7 +26,9 @@ import {
   updateCloudflareSettingsApi,
   updateInvoiceSettingsApi,
 } from '../services/cmsClient';
+import { focusFirstInvalidField, validateRequiredText } from '../utils/formValidation';
 import { ConfirmModal } from './ConfirmModal';
+import { FieldError } from './FieldError';
 import {
   CheckIcon,
   CopyIcon,
@@ -73,9 +76,11 @@ const recessedClass = 'rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] 
 export const SettingsView: Component<SettingsViewProps> = (props) => {
   const [activeTab, setActiveTab] = createSignal<SettingsTabId>('invoice');
   const [loading, setLoading] = createSignal(false);
+  const [loadError, setLoadError] = createSignal<string | null>(null);
 
   // --- Invoice state ---
   const [studioName, setStudioName] = createSignal(appSettings().invoice.studioName);
+  const [studioNameError, setStudioNameError] = createSignal<string | null>(null);
   const [studioTagline, setStudioTagline] = createSignal(appSettings().invoice.studioTagline);
   const [studioAddress, setStudioAddress] = createSignal(appSettings().invoice.studioAddress);
   const [studioContact, setStudioContact] = createSignal(appSettings().invoice.studioContact);
@@ -99,6 +104,7 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
 
   // --- Cloudflare D1 state ---
   const [cfDatabaseName, setCfDatabaseName] = createSignal(appSettings().cloudflare.databaseName);
+  const [cfDbNameError, setCfDbNameError] = createSignal<string | null>(null);
   const [cfAccountId, setCfAccountId] = createSignal(appSettings().cloudflare.accountId);
   const [cfDatabaseId, setCfDatabaseId] = createSignal(appSettings().cloudflare.databaseId);
   const [cfIncludeTrash, setCfIncludeTrash] = createSignal(
@@ -115,6 +121,7 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
   const hydrateFormsFromStore = () => {
     const s = appSettings();
     setStudioName(s.invoice.studioName);
+    setStudioNameError(null);
     setStudioTagline(s.invoice.studioTagline);
     setStudioAddress(s.invoice.studioAddress);
     setStudioContact(s.invoice.studioContact);
@@ -134,6 +141,7 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
     setSignerTitle(s.invoice.signerTitle);
 
     setCfDatabaseName(s.cloudflare.databaseName);
+    setCfDbNameError(null);
     setCfAccountId(s.cloudflare.accountId);
     setCfDatabaseId(s.cloudflare.databaseId);
     setCfIncludeTrash(s.cloudflare.includeTrashInBackup);
@@ -141,13 +149,16 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
 
   const refreshSettings = async (silent = false) => {
     setLoading(true);
+    setLoadError(null);
     try {
       const payload = await fetchSettingsApi();
       applySettingsPayload(payload);
       hydrateFormsFromStore();
     } catch (err) {
-      if (!silent) {
-        notifyError(err, { title: 'Gagal Memuat Pengaturan' });
+      const msg = getErrorMessage(err, 'Gagal memuat pengaturan dari server.');
+      setLoadError(msg);
+      if (!silent && !(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(msg, { title: 'Gagal Memuat Pengaturan' });
       }
     } finally {
       setLoading(false);
@@ -204,8 +215,12 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
   const handleSaveInvoice = async (e: Event) => {
     e.preventDefault();
     if (savingInvoice()) return;
-    if (studioName().trim().length < 2) {
-      notifyError('Nama studio minimal 2 karakter.', { title: 'Validasi' });
+    const nameErr = validateRequiredText(studioName(), 'Nama studio', {
+      minLength: 2,
+      maxLength: 120,
+    });
+    setStudioNameError(nameErr);
+    if (focusFirstInvalidField([['set-inv-studio', nameErr]])) {
       return;
     }
 
@@ -216,7 +231,9 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
       hydrateFormsFromStore();
       notifySuccess('Pengaturan invoice berhasil disimpan.', { title: 'Tersimpan' });
     } catch (err) {
-      notifyError(err, { title: 'Gagal Menyimpan' });
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Menyimpan' });
+      }
     } finally {
       setSavingInvoice(false);
     }
@@ -225,11 +242,21 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
   const handleSaveCloudflare = async (e: Event) => {
     e.preventDefault();
     if (savingCloudflare()) return;
+    const rawDb = cfDatabaseName().trim();
+    const dbErr =
+      rawDb && !/^[a-zA-Z0-9_-]{2,64}$/.test(rawDb)
+        ? 'Nama database hanya boleh berisi huruf, angka, tanda hubung (-), dan garis bawah (_).'
+        : null;
+    setCfDbNameError(dbErr);
+    if (focusFirstInvalidField([['set-cf-dbname', dbErr]])) {
+      return;
+    }
+
     setSavingCloudflare(true);
     try {
       const res = await updateCloudflareSettingsApi({
         accountId: cfAccountId().trim(),
-        databaseName: cfDatabaseName().trim() || 'mydashboard-db',
+        databaseName: rawDb || 'mydashboard-db',
         databaseId: cfDatabaseId().trim(),
         includeTrashInBackup: cfIncludeTrash(),
         backupNote: appSettings().cloudflare.backupNote,
@@ -238,7 +265,9 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
       hydrateFormsFromStore();
       notifySuccess('Pengaturan Cloudflare D1 berhasil disimpan.', { title: 'Tersimpan' });
     } catch (err) {
-      notifyError(err, { title: 'Gagal Menyimpan' });
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(err, { title: 'Gagal Menyimpan' });
+      }
     } finally {
       setSavingCloudflare(false);
     }
@@ -427,6 +456,24 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
         </For>
       </nav>
 
+      <Show when={loadError()}>
+        {(errMsg) => (
+          <div
+            role="alert"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/35 bg-red-50/90 dark:bg-red-500/10 px-3.5 py-2.5 text-[13px] text-red-700 dark:text-red-300"
+          >
+            <span>{errMsg()}</span>
+            <button
+              type="button"
+              class="px-2.5 py-1 rounded-[var(--radius-compact)] border border-red-300 dark:border-red-500/40 bg-white/80 dark:bg-transparent text-xs font-semibold hover:bg-red-100/80 dark:hover:bg-red-500/20 transition-colors cursor-pointer"
+              onClick={() => void refreshSettings(false)}
+            >
+              Coba lagi
+            </button>
+          </div>
+        )}
+      </Show>
+
       <Switch>
         {/* ================= TAB 1: INVOICE ================= */}
         <Match when={activeTab() === 'invoice'}>
@@ -458,8 +505,14 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
                       class="domain-input"
                       placeholder="Rolab Creative Studio"
                       value={studioName()}
-                      onInput={(e) => setStudioName(e.currentTarget.value)}
+                      aria-invalid={studioNameError() ? 'true' : 'false'}
+                      aria-describedby={studioNameError() ? 'set-inv-studio-error' : undefined}
+                      onInput={(e) => {
+                        setStudioName(e.currentTarget.value);
+                        if (studioNameError()) setStudioNameError(null);
+                      }}
                     />
+                    <FieldError id="set-inv-studio-error" message={studioNameError()} />
                   </div>
                   <div class="form-field">
                     <label for="set-inv-prefix">Prefix</label>
@@ -945,8 +998,14 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
                       class="domain-input font-mono text-[13px]"
                       placeholder="mydashboard-db"
                       value={cfDatabaseName()}
-                      onInput={(e) => setCfDatabaseName(e.currentTarget.value)}
+                      aria-invalid={cfDbNameError() ? 'true' : 'false'}
+                      aria-describedby={cfDbNameError() ? 'set-cf-dbname-error' : undefined}
+                      onInput={(e) => {
+                        setCfDatabaseName(e.currentTarget.value);
+                        if (cfDbNameError()) setCfDbNameError(null);
+                      }}
                     />
+                    <FieldError id="set-cf-dbname-error" message={cfDbNameError()} />
                   </div>
 
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -68,7 +68,7 @@ function requestJson<T>(
   options: ApiFetchOptions = {},
 ): Promise<T> {
   return apiFetchJson<T>(url, {
-    credentials: 'same-origin',
+    credentials: 'include',
     ...options,
     headers: {
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
@@ -81,6 +81,17 @@ export function fetchCurrentSession(): Promise<AuthSessionState> {
   return requestJson<AuthSessionState>('/api/auth/me', {
     method: 'GET',
     skipAuthHandler: true,
+  });
+}
+
+export function updateOwnProfile(
+  payload: { name: string },
+  csrfToken: string,
+): Promise<{ user: AuthUser }> {
+  return requestJson<{ user: AuthUser }>('/api/auth/profile', {
+    method: 'PATCH',
+    headers: { 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify(payload),
   });
 }
 

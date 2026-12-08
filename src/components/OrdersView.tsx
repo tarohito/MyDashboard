@@ -114,6 +114,18 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
 
   // Delete Confirm state
   const [pendingTrashOrder, setPendingTrashOrder] = createSignal<OrderItem | null>(null);
+  const [deletingOrder, setDeletingOrder] = createSignal(false);
+
+  const handleConfirmTrashOrder = async () => {
+    const target = pendingTrashOrder();
+    if (!target || deletingOrder()) return;
+    setDeletingOrder(true);
+    const ok = await props.store.deleteOrder(target.id);
+    setDeletingOrder(false);
+    if (ok) {
+      setPendingTrashOrder(null);
+    }
+  };
 
   const handlePrintInvoice = (order: OrderItem) => {
     openInvoicePrintTab(
@@ -238,10 +250,12 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
               label: `Catat revisi (${order.revisionUsed + 1}/${order.revisionLimit})`,
               icon: () => <PlusIcon size={15} />,
               onClick: () =>
-                void props.store.updateOrder(order.id, {
-                  revisionUsed: order.revisionUsed + 1,
-                  projectStatus: 'Revision',
-                }),
+                void props.store
+                  .updateOrder(order.id, {
+                    revisionUsed: order.revisionUsed + 1,
+                    projectStatus: 'Revision',
+                  })
+                  .catch(() => {}),
             },
           ]
         : []),
@@ -617,7 +631,9 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
                               value={order.projectStatus}
                               options={PROJECT_STATUS_OPTIONS}
                               onChange={(next) =>
-                                void props.store.updateOrder(order.id, { projectStatus: next })
+                                void props.store
+                                  .updateOrder(order.id, { projectStatus: next })
+                                  .catch(() => {})
                               }
                             />
                           </td>
@@ -630,7 +646,9 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
                               value={order.paymentStatus}
                               options={PAYMENT_STATUS_OPTIONS}
                               onChange={(next) =>
-                                void props.store.updateOrder(order.id, { paymentStatus: next })
+                                void props.store
+                                  .updateOrder(order.id, { paymentStatus: next })
+                                  .catch(() => {})
                               }
                             />
                           </td>
@@ -727,7 +745,9 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
                           value={order.projectStatus}
                           options={PROJECT_STATUS_OPTIONS}
                           onChange={(next) =>
-                            void props.store.updateOrder(order.id, { projectStatus: next })
+                            void props.store
+                              .updateOrder(order.id, { projectStatus: next })
+                              .catch(() => {})
                           }
                         />
                         <SelectDropdown<OrderPaymentStatus>
@@ -736,7 +756,9 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
                           value={order.paymentStatus}
                           options={PAYMENT_STATUS_OPTIONS}
                           onChange={(next) =>
-                            void props.store.updateOrder(order.id, { paymentStatus: next })
+                            void props.store
+                              .updateOrder(order.id, { paymentStatus: next })
+                              .catch(() => {})
                           }
                         />
                       </div>
@@ -775,11 +797,9 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
           </>
         }
         confirmLabel="Pindahkan"
-        onConfirm={() => {
-          const target = pendingTrashOrder();
-          if (target) props.store.deleteOrder(target.id);
-          setPendingTrashOrder(null);
-        }}
+        busyLabel="Memindahkan..."
+        busy={deletingOrder()}
+        onConfirm={handleConfirmTrashOrder}
         onCancel={() => setPendingTrashOrder(null)}
       />
     </div>

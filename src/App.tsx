@@ -230,6 +230,11 @@ function App() {
                           onSelectTab={setAccountTab}
                           onOpenUsers={() => handleSelectNav('users')}
                           onOpenSecurityModal={() => setSecurityModalOpen(true)}
+                          onCurrentUserUpdated={(updatedUser) =>
+                            setSession((prev) =>
+                              prev ? { ...prev, user: updatedUser } : prev,
+                            )
+                          }
                           onLoggedOut={() => {
                             setSecurityModalOpen(false);
                             setActiveNav('dashboard');

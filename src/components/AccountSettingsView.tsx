@@ -17,11 +17,13 @@ import {
   logoutAllSessions,
   revokeSessionById,
   roleLabel,
+  updateOwnProfile,
   type ActiveSessionInfo,
   type AuthUser,
 } from '../services/authClient';
 import {
   focusFirstInvalidField,
+  validateEmail,
   validateRequiredText,
   validateSshPublicKey,
 } from '../utils/formValidation';
@@ -58,6 +60,7 @@ interface AccountSettingsViewProps {
   onSelectTab: (tab: AccountSubId) => void;
   onOpenUsers: () => void;
   onOpenSecurityModal: () => void;
+  onCurrentUserUpdated?: (user: AuthUser) => void;
   onLoggedOut: () => void;
 }
 
@@ -145,8 +148,17 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
     }),
   );
 
+  // Keep profile name synced with backend user name
+  createEffect(() => {
+    const serverName = props.user.name;
+    if (serverName && profile().name !== serverName && editingField() !== 'name') {
+      setProfile((prev) => ({ ...prev, name: serverName }));
+    }
+  });
+
   const [editingField, setEditingField] = createSignal<keyof ProfileDetails | null>(null);
   const [draftValue, setDraftValue] = createSignal('');
+  const [savingProfile, setSavingProfile] = createSignal(false);
 
   const [notifPrefs, setNotifPrefs] = createSignal<NotifPrefs>(
     loadJson<NotifPrefs>(`${storagePrefix()}_notif`, {
@@ -219,10 +231,17 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
     setDraftError(null);
   };
 
-  const commitEdit = (field: keyof ProfileDetails, label: string) => {
+  const commitEdit = async (field: keyof ProfileDetails, label: string) => {
+    if (savingProfile()) return;
     const trimmed = draftValue().trim();
     if (field === 'name') {
       const err = validateRequiredText(trimmed, label, { minLength: 2, maxLength: 80 });
+      if (err) {
+        setDraftError(err);
+        return;
+      }
+    } else if (field === 'recoveryEmail' && trimmed) {
+      const err = validateEmail(trimmed);
       if (err) {
         setDraftError(err);
         return;
@@ -231,7 +250,28 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
       setDraftError(`${label} maksimal 120 karakter.`);
       return;
     }
+
     setDraftError(null);
+    if (field === 'name') {
+      setSavingProfile(true);
+      try {
+        const res = await updateOwnProfile({ name: trimmed }, props.csrfToken);
+        props.onCurrentUserUpdated?.(res.user);
+        saveProfile({ ...profile(), name: res.user.name });
+        setEditingField(null);
+        notifySuccess(`${label} berhasil diperbarui.`, { title: 'Profil Disimpan' });
+      } catch (err) {
+        const msg = getErrorMessage(err, `Gagal memperbarui ${label.toLowerCase()}.`);
+        setDraftError(msg);
+        if (!(err instanceof ApiError && err.isUnauthorized)) {
+          notifyError(msg, { title: 'Gagal Menyimpan Profil' });
+        }
+      } finally {
+        setSavingProfile(false);
+      }
+      return;
+    }
+
     saveProfile({ ...profile(), [field]: trimmed });
     setEditingField(null);
     notifySuccess(`${label} berhasil diperbarui.`, { title: 'Profil Disimpan' });
@@ -395,7 +435,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
             novalidate
             onSubmit={(e) => {
               e.preventDefault();
-              commitEdit(opts.field, opts.label);
+              void commitEdit(opts.field, opts.label);
             }}
           >
             <div class="flex items-center gap-2">
@@ -408,6 +448,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
                 class="domain-input !h-9 flex-1"
                 placeholder={opts.placeholder}
                 value={draftValue()}
+                disabled={savingProfile()}
                 aria-invalid={draftError() ? 'true' : 'false'}
                 aria-describedby={draftError() ? errId : undefined}
                 onInput={(e) => {
@@ -416,12 +457,13 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
                 }}
                 autofocus
               />
-              <button type="submit" class="btn-primary">
-                Simpan
+              <button type="submit" class="btn-primary" disabled={savingProfile()}>
+                {savingProfile() ? 'Menyimpan...' : 'Simpan'}
               </button>
               <button
                 type="button"
                 class="subview-back-btn"
+                disabled={savingProfile()}
                 onClick={() => {
                   setDraftError(null);
                   setEditingField(null);

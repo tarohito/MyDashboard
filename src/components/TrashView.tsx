@@ -16,9 +16,9 @@ import {
   type ServiceItem,
   type TagItem,
 } from '../data/dashboardStore';
-import { notifySuccess } from '../data/errorStore';
+import { notifyError, notifySuccess } from '../data/errorStore';
 import { syncMediaLibrary, type MediaAsset } from '../data/mediaLibrary';
-import { getErrorMessage } from '../services/apiError';
+import { ApiError, getErrorMessage } from '../services/apiError';
 import {
   emptyTrashApi,
   fetchTrashApi,
@@ -103,7 +103,11 @@ export const TrashView: Component<TrashViewProps> = (props) => {
       setTrashedTags(data.tags);
       setTrashedMedia(data.media);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat tempat sampah.');
+      const msg = getErrorMessage(err, 'Gagal memuat tempat sampah.');
+      setError(msg);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(msg, { title: 'Gagal Memuat Tempat Sampah' });
+      }
     } finally {
       setLoading(false);
     }
@@ -229,7 +233,11 @@ export const TrashView: Component<TrashViewProps> = (props) => {
         });
       }
     } catch (err) {
-      setError(getErrorMessage(err, 'Gagal memulihkan item.'));
+      const msg = getErrorMessage(err, 'Gagal memulihkan item.');
+      setError(msg);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(msg, { title: 'Gagal Memulihkan' });
+      }
     } finally {
       setBusyId(null);
     }
@@ -262,7 +270,12 @@ export const TrashView: Component<TrashViewProps> = (props) => {
         title: 'Dihapus Permanen',
       });
     } catch (err) {
-      setError(getErrorMessage(err, 'Gagal menghapus permanen.'));
+      const msg = getErrorMessage(err, 'Gagal menghapus permanen.');
+      setPendingPermanent(null);
+      setError(msg);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(msg, { title: 'Gagal Menghapus Permanen' });
+      }
     } finally {
       setBusyId(null);
     }
@@ -283,7 +296,12 @@ export const TrashView: Component<TrashViewProps> = (props) => {
         title: 'Tempat Sampah Dikosongkan',
       });
     } catch (err) {
-      setError(getErrorMessage(err, 'Gagal mengosongkan tempat sampah.'));
+      const msg = getErrorMessage(err, 'Gagal mengosongkan tempat sampah.');
+      setEmptyConfirmOpen(false);
+      setError(msg);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(msg, { title: 'Gagal Mengosongkan Sampah' });
+      }
     } finally {
       setEmptying(false);
     }
@@ -376,8 +394,27 @@ export const TrashView: Component<TrashViewProps> = (props) => {
 
         <Show when={error()}>
           {(err) => (
-            <div class="px-3.5 py-2.5 rounded-[var(--radius-control)] bg-red-50 dark:bg-red-500/15 text-[13px] text-red-700 dark:text-red-300">
-              {err()}
+            <div
+              role="alert"
+              class="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/35 bg-red-50/90 dark:bg-red-500/15 text-[13px] text-red-700 dark:text-red-300"
+            >
+              <span>{err()}</span>
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  class="px-2.5 py-1 rounded-[var(--radius-compact)] border border-red-300 dark:border-red-500/40 bg-white/80 dark:bg-transparent text-xs font-semibold hover:bg-red-100/80 dark:hover:bg-red-500/20 transition-colors cursor-pointer"
+                  onClick={() => void loadTrash()}
+                >
+                  Coba lagi
+                </button>
+                <button
+                  type="button"
+                  class="text-xs font-semibold underline hover:opacity-80 cursor-pointer"
+                  onClick={() => setError(null)}
+                >
+                  Tutup
+                </button>
+              </div>
             </div>
           )}
         </Show>

@@ -310,15 +310,53 @@ function setSessionCookie(c, rawSid, maxAgeSeconds) {
   });
 }
 
+function normalizeLoopbackHost(rawHost) {
+  const clean = String(rawHost || '').trim().toLowerCase();
+  if (!clean) return '';
+  return clean
+    .replace(/^127\.0\.0\.1(?=:|$)/, 'localhost')
+    .replace(/^\[::1\](?=:|$)/, 'localhost');
+}
+
 function isSameOrigin(c) {
   const origin = c.req.header('origin');
-  const host = c.req.header('host');
   if (!origin) return true;
+
+  let originHost = '';
   try {
-    return new URL(origin).host === host;
+    originHost = new URL(origin).host.toLowerCase();
   } catch {
     return false;
   }
+
+  const allowedEnv = String(process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (allowedEnv.includes(origin)) return true;
+
+  const candidateHosts = new Set();
+  const host = c.req.header('host');
+  if (host) candidateHosts.add(host.trim().toLowerCase());
+
+  const fwdHost = c.req.header('x-forwarded-host');
+  if (fwdHost) {
+    for (const part of fwdHost.split(',')) {
+      const trimmed = part.trim().toLowerCase();
+      if (trimmed) candidateHosts.add(trimmed);
+    }
+  }
+
+  if (candidateHosts.has(originHost)) return true;
+
+  const normalizedOrigin = normalizeLoopbackHost(originHost);
+  for (const candidate of candidateHosts) {
+    if (normalizeLoopbackHost(candidate) === normalizedOrigin) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 async function readSafeJson(c) {
@@ -507,6 +545,24 @@ app.get('/api/auth/me', requireAuth, (c) => {
     csrfToken: auth.session.csrfToken,
     activeSessionsCount,
   });
+});
+
+app.patch('/api/auth/profile', requireAuth, requireCsrf, async (c) => {
+  const { auth } = c.var;
+  const parsed = await readSafeJson(c);
+  if (parsed.error) return c.json({ error: parsed.error }, parsed.errorStatus);
+  const body = parsed.data;
+
+  if (typeof body.name === 'string') {
+    const nextName = body.name.trim().slice(0, 80);
+    if (nextName.length < 2) {
+      return c.json({ error: 'Nama minimal 2 karakter.' }, 400);
+    }
+    auth.user.name = nextName;
+  }
+
+  saveDb();
+  return c.json({ user: sanitizeUser(auth.user) });
 });
 
 app.post('/api/auth/register', requireOrigin, async (c) => {

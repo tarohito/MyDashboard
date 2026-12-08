@@ -5,7 +5,13 @@ import type {
   InvoiceSettings,
   SettingsResponsePayload,
 } from '../data/settingsStore';
-import { ApiError, apiFetchJson, type ApiFetchOptions } from './apiError';
+import {
+  ApiError,
+  apiFetchJson,
+  defaultStatusMessage,
+  notifyUnauthorizedError,
+  type ApiFetchOptions,
+} from './apiError';
 
 let activeCsrfToken = '';
 
@@ -116,6 +122,18 @@ export async function uploadMediaFileApi(file: File): Promise<MediaAsset> {
   return data.asset;
 }
 
+export async function updateMediaAssetApi(
+  id: string,
+  payload: { name: string },
+): Promise<MediaAsset> {
+  const data = await cmsRequest<{ asset: MediaAsset }>(`/api/media/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return data.asset;
+}
+
 export async function deleteMediaAssetApi(id: string): Promise<void> {
   await cmsRequest<{ ok: boolean }>(`/api/media/${encodeURIComponent(id)}`, {
     method: 'DELETE',
@@ -140,7 +158,10 @@ export async function fetchPostByIdApi(id: string, signal?: AbortSignal): Promis
 }
 
 export async function createPostApi(
-  payload: Omit<PostItem, 'id' | 'views' | 'updatedAt'>,
+  payload: Omit<PostItem, 'id' | 'views' | 'updatedAt' | 'featuredImage' | 'featuredImageAlt'> & {
+    featuredImage?: string | null;
+    featuredImageAlt?: string | null;
+  },
 ): Promise<PostItem> {
   const data = await cmsRequest<{ post: PostItem }>('/api/posts', {
     method: 'POST',
@@ -152,7 +173,10 @@ export async function createPostApi(
 
 export async function updatePostApi(
   id: string,
-  patch: Partial<Omit<PostItem, 'id'>>,
+  patch: Partial<Omit<PostItem, 'id' | 'featuredImage' | 'featuredImageAlt'>> & {
+    featuredImage?: string | null;
+    featuredImageAlt?: string | null;
+  },
 ): Promise<PostItem> {
   const data = await cmsRequest<{ post: PostItem }>(`/api/posts/${encodeURIComponent(id)}`, {
     method: 'PATCH',
@@ -412,21 +436,60 @@ async function triggerAuthenticatedDownload(
   url: string,
   fallbackFilename: string,
 ): Promise<string> {
-  const res = await fetch(url, {
-    method: 'GET',
-    credentials: 'include',
-    headers: activeCsrfToken ? { 'x-csrf-token': activeCsrfToken } : undefined,
-  });
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, 30000);
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: 'GET',
+      credentials: 'include',
+      headers: activeCsrfToken ? { 'x-csrf-token': activeCsrfToken } : undefined,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (timedOut) {
+      throw new ApiError('Unduhan melebihi batas waktu. Silakan coba lagi.', {
+        status: 0,
+        code: 'TIMEOUT',
+        isNetworkError: true,
+        isTimeout: true,
+        cause: err,
+      });
+    }
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    throw new ApiError(
+      offline
+        ? 'Anda sedang offline. Periksa koneksi internet Anda lalu coba lagi.'
+        : 'Tidak dapat terhubung ke server untuk mengunduh file.',
+      {
+        status: 0,
+        code: 'NETWORK_ERROR',
+        isNetworkError: true,
+        cause: err,
+      },
+    );
+  } finally {
+    window.clearTimeout(timer);
+  }
 
   if (!res.ok) {
-    let message = `Gagal mengunduh file (${res.status}).`;
+    let message = defaultStatusMessage(res.status);
     try {
       const json = (await res.json()) as { error?: string };
-      if (json?.error) message = json.error;
+      if (json?.error && json.error.trim()) message = json.error.trim();
     } catch {
       // ignore non-json error body
     }
-    throw new ApiError(message, { status: res.status });
+    const apiErr = new ApiError(message, { status: res.status });
+    if (res.status === 401) {
+      notifyUnauthorizedError(apiErr);
+    }
+    throw apiErr;
   }
 
   const disposition = res.headers.get('content-disposition') || '';

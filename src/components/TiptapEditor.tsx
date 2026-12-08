@@ -28,7 +28,11 @@ interface TiptapEditorProps {
   initialContent: string;
   onChange: (html: string, plainText: string) => void;
   onHeadingsChange?: (headings: OutlineHeading[]) => void;
-  onReady?: (controls: { focusHeading: (pos: number) => void }) => void;
+  onReady?: (controls: {
+    focusHeading: (pos: number) => void;
+    setContent: (html: string) => void;
+    getPlainText: () => string;
+  }) => void;
 }
 
 interface SlashCommandItem {
@@ -392,6 +396,12 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
       focusHeading: (pos: number) => {
         ed.chain().focus().setTextSelection(pos + 1).scrollIntoView().run();
       },
+      setContent: (html: string) => {
+        ed.commands.setContent(html || '', { emitUpdate: false });
+        updateStats(ed.getText());
+        extractHeadings(ed);
+      },
+      getPlainText: () => ed.getText(),
     });
 
     onCleanup(() => {

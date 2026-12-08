@@ -21,7 +21,13 @@ import {
   type OrderServiceLine,
   type ServiceItem,
 } from '../data/dashboardStore';
-import { focusFirstInvalidField, validateRequiredText } from '../utils/formValidation';
+import { getErrorMessage } from '../services/apiError';
+import {
+  focusFirstInvalidField,
+  validateEmail,
+  validateHttpUrl,
+  validateRequiredText,
+} from '../utils/formValidation';
 import { ConfirmModal } from './ConfirmModal';
 import { FieldError } from './FieldError';
 import { DockPanelIcon, PlusIcon, ServicesIcon, TrashIcon } from './Icons';
@@ -181,6 +187,8 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
   const [submitting, setSubmitting] = createSignal(false);
   const [saveError, setSaveError] = createSignal<string | null>(null);
   const [clientNameError, setClientNameError] = createSignal<string | null>(null);
+  const [clientEmailError, setClientEmailError] = createSignal<string | null>(null);
+  const [previewUrlError, setPreviewUrlError] = createSignal<string | null>(null);
   const [itemsError, setItemsError] = createSignal<string | null>(null);
 
   const lineQty = (line: EditableServiceLine) =>
@@ -324,7 +332,11 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
     if (submitting()) return;
 
     const cErr = validateRequiredText(clientName(), 'Nama klien', { minLength: 2, maxLength: 100 });
+    const emailErr = clientEmail().trim() ? validateEmail(clientEmail()) : null;
+    const urlErr = validateHttpUrl(previewUrl(), 'Tautan Figma / Staging');
     setClientNameError(cErr);
+    setClientEmailError(emailErr);
+    setPreviewUrlError(urlErr);
 
     let firstInvalidLineIdx = -1;
     let firstLineErr: string | null = null;
@@ -352,6 +364,8 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
       invalidChecks.push([`editor-order-line-name-${firstInvalidLineIdx}`, firstLineErr]);
     }
     invalidChecks.push(['editor-order-client-name', cErr]);
+    invalidChecks.push(['editor-order-email', emailErr]);
+    invalidChecks.push(['editor-order-preview', urlErr]);
 
     if (focusFirstInvalidField(invalidChecks)) {
       return;
@@ -399,8 +413,8 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
       if (ok === false) {
         setSaveError('Gagal menyimpan pesanan. Periksa koneksi lalu coba lagi.');
       }
-    } catch {
-      setSaveError('Terjadi kesalahan saat menyimpan pesanan.');
+    } catch (err) {
+      setSaveError(getErrorMessage(err, 'Terjadi kesalahan saat menyimpan pesanan.'));
     } finally {
       setSubmitting(false);
     }
@@ -774,8 +788,19 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                     class="domain-input"
                     placeholder="klien@perusahaan.co.id"
                     value={clientEmail()}
-                    onInput={(e) => setClientEmail(e.currentTarget.value)}
+                    aria-invalid={clientEmailError() ? 'true' : 'false'}
+                    aria-describedby={clientEmailError() ? 'editor-order-email-error' : undefined}
+                    onInput={(e) => {
+                      setClientEmail(e.currentTarget.value);
+                      if (clientEmailError()) setClientEmailError(null);
+                    }}
+                    onBlur={() => {
+                      if (clientEmail().trim()) {
+                        setClientEmailError(validateEmail(clientEmail()));
+                      }
+                    }}
                   />
+                  <FieldError id="editor-order-email-error" message={clientEmailError()} />
                 </div>
 
                 <div class="form-field">
@@ -827,8 +852,19 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                     class="domain-input"
                     placeholder="https://staging.studio.id/proyek-klien"
                     value={previewUrl()}
-                    onInput={(e) => setPreviewUrl(e.currentTarget.value)}
+                    aria-invalid={previewUrlError() ? 'true' : 'false'}
+                    aria-describedby={previewUrlError() ? 'editor-order-preview-error' : undefined}
+                    onInput={(e) => {
+                      setPreviewUrl(e.currentTarget.value);
+                      if (previewUrlError()) setPreviewUrlError(null);
+                    }}
+                    onBlur={() => {
+                      if (previewUrl().trim()) {
+                        setPreviewUrlError(validateHttpUrl(previewUrl(), 'Tautan Figma / Staging'));
+                      }
+                    }}
                   />
+                  <FieldError id="editor-order-preview-error" message={previewUrlError()} />
                 </div>
               </div>
 

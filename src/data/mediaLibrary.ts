@@ -3,6 +3,7 @@ import { ApiError, getErrorMessage } from '../services/apiError';
 import {
   deleteMediaAssetApi,
   fetchMediaAssetsApi,
+  updateMediaAssetApi,
   uploadMediaFileApi,
 } from '../services/cmsClient';
 import { notifyError, notifySuccess } from './errorStore';
@@ -28,6 +29,13 @@ const [mediaUploading, setMediaUploading] = createSignal(false);
 const [mediaError, setMediaError] = createSignal<string | null>(null);
 
 export const MAX_MEDIA_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+
+const IMAGE_EXT_REGEX = /\.(jpe?g|png|webp|gif|svg)$/i;
+
+export function isSupportedImageFile(file: File): boolean {
+  if (file.type && file.type.toLowerCase().startsWith('image/')) return true;
+  return IMAGE_EXT_REGEX.test(file.name || '');
+}
 
 /**
  * Automatically injects Cloudinary responsive delivery transforms (f_auto, q_auto, w_*)
@@ -65,10 +73,16 @@ export async function syncMediaLibrary(): Promise<void> {
 }
 
 export async function uploadMediaFile(file: File): Promise<MediaAsset | null> {
-  if (!file.type.startsWith('image/')) {
+  if (!isSupportedImageFile(file)) {
     const message = `File "${file.name}" bukan gambar yang didukung.`;
     setMediaError(message);
     notifyError(message, { title: 'Format File Tidak Didukung' });
+    return null;
+  }
+  if (file.size === 0) {
+    const message = `File "${file.name}" kosong dan tidak dapat diunggah.`;
+    setMediaError(message);
+    notifyError(message, { title: 'File Kosong' });
     return null;
   }
   if (file.size > MAX_MEDIA_UPLOAD_BYTES) {
@@ -96,6 +110,29 @@ export async function uploadMediaFile(file: File): Promise<MediaAsset | null> {
     return null;
   } finally {
     setMediaUploading(false);
+  }
+}
+
+export async function renameMediaAsset(id: string, name: string): Promise<MediaAsset | null> {
+  const prevSnapshot = mediaAssets();
+  const cleanName = name.trim();
+  setMediaError(null);
+  setMediaAssets((prev) => prev.map((a) => (a.id === id ? { ...a, name: cleanName } : a)));
+  try {
+    const updated = await updateMediaAssetApi(id, { name: cleanName });
+    setMediaAssets((prev) => prev.map((a) => (a.id === id ? updated : a)));
+    notifySuccess(`Nama gambar berhasil diubah menjadi "${updated.name}".`, {
+      title: 'Media Diperbarui',
+    });
+    return updated;
+  } catch (err) {
+    setMediaAssets(prevSnapshot);
+    const message = getErrorMessage(err, 'Gagal mengubah nama gambar.');
+    setMediaError(message);
+    if (!(err instanceof ApiError && err.isUnauthorized)) {
+      notifyError(message, { title: 'Gagal Memperbarui Media' });
+    }
+    return null;
   }
 }
 

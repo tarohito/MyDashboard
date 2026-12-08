@@ -4,11 +4,13 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  onCleanup,
   onMount,
   type Component,
 } from 'solid-js';
-import { notifySuccess } from '../data/errorStore';
-import { getErrorMessage } from '../services/apiError';
+import { Portal } from 'solid-js/web';
+import { notifyError, notifySuccess } from '../data/errorStore';
+import { ApiError, getErrorMessage } from '../services/apiError';
 import {
   createUserAccount,
   deleteUserAccount,
@@ -138,7 +140,11 @@ export const UsersView: Component<UsersViewProps> = (props) => {
       const res = await fetchUsers();
       setUsers(res.users);
     } catch (err) {
-      setErrorMsg(getErrorMessage(err, 'Gagal memuat daftar pengguna.'));
+      const msg = getErrorMessage(err, 'Gagal memuat daftar pengguna.');
+      setErrorMsg(msg);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(msg, { title: 'Gagal Memuat Pengguna' });
+      }
     } finally {
       setLoading(false);
     }
@@ -146,6 +152,17 @@ export const UsersView: Component<UsersViewProps> = (props) => {
 
   onMount(() => {
     void loadUsers();
+  });
+
+  createEffect(() => {
+    if (!modalOpen()) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !saving()) {
+        setModalOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    onCleanup(() => document.removeEventListener('keydown', onKeyDown));
   });
 
   const clearModalFieldErrors = () => {
@@ -239,7 +256,11 @@ export const UsersView: Component<UsersViewProps> = (props) => {
       }
       showNotice(`Peran ${res.user.name} diperbarui menjadi ${roleLabel(res.user.role)}.`);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal mengubah peran pengguna.');
+      const msg = getErrorMessage(err, 'Gagal mengubah peran pengguna.');
+      setErrorMsg(msg);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(msg, { title: 'Gagal Mengubah Peran' });
+      }
     }
   };
 
@@ -248,7 +269,7 @@ export const UsersView: Component<UsersViewProps> = (props) => {
 
   const confirmDeleteUser = async () => {
     const target = pendingDeleteUser();
-    if (!target) return;
+    if (!target || deletingUser()) return;
     setErrorMsg('');
     setDeletingUser(true);
     try {
@@ -257,8 +278,12 @@ export const UsersView: Component<UsersViewProps> = (props) => {
       setPendingDeleteUser(null);
       showNotice(`Akun ${target.name} telah dihapus.`);
     } catch (err) {
+      const msg = getErrorMessage(err, 'Gagal menghapus pengguna.');
       setPendingDeleteUser(null);
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal menghapus pengguna.');
+      setErrorMsg(msg);
+      if (!(err instanceof ApiError && err.isUnauthorized)) {
+        notifyError(msg, { title: 'Gagal Menghapus Pengguna' });
+      }
     } finally {
       setDeletingUser(false);
     }
@@ -364,10 +389,26 @@ export const UsersView: Component<UsersViewProps> = (props) => {
     >
       <Show when={errorMsg()}>
         <div
-          class="px-3.5 py-2.5 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/15 text-xs font-medium text-red-700 dark:text-red-300"
+          class="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/15 text-xs font-medium text-red-700 dark:text-red-300"
           role="alert"
         >
-          {errorMsg()}
+          <span>{errorMsg()}</span>
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              class="px-2.5 py-1 rounded-[var(--radius-compact)] border border-red-300 dark:border-red-500/40 bg-white/80 dark:bg-transparent text-xs font-semibold hover:bg-red-100/80 dark:hover:bg-red-500/20 transition-colors cursor-pointer"
+              onClick={() => void loadUsers()}
+            >
+              Coba lagi
+            </button>
+            <button
+              type="button"
+              class="text-xs font-semibold underline hover:opacity-80 cursor-pointer"
+              onClick={() => setErrorMsg('')}
+            >
+              Tutup
+            </button>
+          </div>
         </div>
       </Show>
 
@@ -560,186 +601,206 @@ export const UsersView: Component<UsersViewProps> = (props) => {
 
       {/* Modal Tambah / Edit Pengguna */}
       <Show when={modalOpen()}>
-        <div class="modal-backdrop" onClick={() => setModalOpen(false)}>
-          <div class="modal-card modal-card-wide" onClick={(e) => e.stopPropagation()}>
-            <div class="modal-header">
-              <h2 class="modal-title">
-                {editingUser() ? 'Edit Pengguna' : 'Tambah Pengguna Baru'}
-              </h2>
-              <button
-                type="button"
-                class="modal-close"
-                aria-label="Tutup modal pengguna"
-                onClick={() => setModalOpen(false)}
-              >
-                <CloseIcon size={18} />
-              </button>
-            </div>
-
-            <form class="space-y-4" onSubmit={handleSubmitModal} novalidate>
-              <Show when={formError()}>
-                <div
-                  class="px-3 py-2 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/15 text-xs font-medium text-red-700 dark:text-red-300"
-                  role="alert"
-                >
-                  {formError()}
-                </div>
-              </Show>
-
-              <div class="space-y-1.5">
-                <label
-                  for="user-form-name"
-                  class="block text-xs font-semibold text-[var(--text-secondary)]"
-                >
-                  Nama Lengkap <span aria-hidden="true" class="text-red-500">*</span>
-                </label>
-                <input
-                  id="user-form-name"
-                  name="name"
-                  type="text"
-                  autocomplete="name"
-                  class="domain-input"
-                  placeholder="Contoh: Nadia Pratama"
-                  value={formName()}
-                  aria-invalid={nameError() ? 'true' : 'false'}
-                  aria-describedby={nameError() ? 'user-form-name-error' : undefined}
-                  onInput={(e) => {
-                    setFormName(e.currentTarget.value);
-                    if (nameError()) setNameError(null);
-                  }}
-                  onBlur={() => {
-                    if (formName().trim()) {
-                      setNameError(
-                        validateRequiredText(formName(), 'Nama lengkap', {
-                          minLength: 2,
-                          maxLength: 80,
-                        }),
-                      );
-                    }
-                  }}
-                  required
-                />
-                <FieldError id="user-form-name-error" message={nameError()} />
-              </div>
-
-              <div class="space-y-1.5">
-                <label
-                  for="user-form-email"
-                  class="block text-xs font-semibold text-[var(--text-secondary)]"
-                >
-                  Email <span aria-hidden="true" class="text-red-500">*</span>
-                </label>
-                <input
-                  id="user-form-email"
-                  name="email"
-                  type="email"
-                  autocomplete="email"
-                  autocapitalize="none"
-                  autocorrect="off"
-                  spellcheck={false}
-                  class="domain-input"
-                  placeholder="nadia@publikasi.id"
-                  value={formEmail()}
-                  disabled={Boolean(editingUser())}
-                  aria-invalid={emailError() ? 'true' : 'false'}
-                  aria-describedby={emailError() ? 'user-form-email-error' : undefined}
-                  onInput={(e) => {
-                    setFormEmail(e.currentTarget.value);
-                    if (emailError()) setEmailError(null);
-                  }}
-                  onBlur={() => {
-                    if (!editingUser() && formEmail().trim()) {
-                      setEmailError(validateEmail(formEmail()));
-                    }
-                  }}
-                  required
-                />
-                <FieldError id="user-form-email-error" message={emailError()} />
-              </div>
-
-              <div class="space-y-1.5">
-                <div class="flex items-center gap-1">
-                  <span class="text-xs font-semibold text-[var(--text-secondary)]">
-                    Peran Akses
-                  </span>
-                  <InfoTooltip
-                    label="Informasi peran akses"
-                    text="Menentukan hak akses anggota tim terhadap artikel, halaman, kategori, media, dan manajemen pengguna."
-                  />
-                </div>
-                <SelectDropdown<UserRole>
-                  ariaLabel="Pilih peran pengguna"
-                  value={formRole()}
-                  options={assignableRoleOptions()}
-                  onChange={setFormRole}
-                />
-              </div>
-
-              <div class="space-y-1.5">
-                <label
-                  for="user-form-password"
-                  class="block text-xs font-semibold text-[var(--text-secondary)]"
-                >
-                  {editingUser() ? (
-                    'Kata Sandi Baru (Opsional)'
-                  ) : (
-                    <>
-                      Kata Sandi Awal <span aria-hidden="true" class="text-red-500">*</span>
-                    </>
-                  )}
-                </label>
-                <input
-                  id="user-form-password"
-                  name="password"
-                  type="password"
-                  autocomplete="new-password"
-                  class="domain-input"
-                  placeholder={
-                    editingUser()
-                      ? 'Kosongkan jika tidak ingin mengubah sandi'
-                      : 'Minimal 8 karakter'
-                  }
-                  value={formPassword()}
-                  aria-invalid={passwordError() ? 'true' : 'false'}
-                  aria-describedby={passwordError() ? 'user-form-password-error' : undefined}
-                  onInput={(e) => {
-                    setFormPassword(e.currentTarget.value);
-                    if (passwordError()) setPasswordError(null);
-                  }}
-                  onBlur={() => {
-                    if (formPassword()) {
-                      setPasswordError(
-                        validatePassword(formPassword(), {
-                          required: !editingUser(),
-                          minLength: 8,
-                        }),
-                      );
-                    }
-                  }}
-                  required={!editingUser()}
-                />
-                <FieldError id="user-form-password-error" message={passwordError()} />
-              </div>
-
-              <div class="modal-actions">
+        <Portal>
+          <div
+            class="modal-backdrop"
+            onClick={() => {
+              if (!saving()) setModalOpen(false);
+            }}
+          >
+            <div
+              class="modal-card modal-card-wide"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="user-modal-heading"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div class="modal-header">
+                <h2 id="user-modal-heading" class="modal-title">
+                  {editingUser() ? 'Edit Pengguna' : 'Tambah Pengguna Baru'}
+                </h2>
                 <button
                   type="button"
-                  class="subview-back-btn"
-                  onClick={() => setModalOpen(false)}
+                  class="modal-close"
+                  aria-label="Tutup modal pengguna"
+                  disabled={saving()}
+                  onClick={() => {
+                    if (!saving()) setModalOpen(false);
+                  }}
                 >
-                  Batal
-                </button>
-                <button type="submit" class="btn-primary" disabled={saving()}>
-                  {saving()
-                    ? 'Menyimpan...'
-                    : editingUser()
-                      ? 'Simpan Perubahan'
-                      : 'Tambah Pengguna'}
+                  <CloseIcon size={18} />
                 </button>
               </div>
-            </form>
+
+              <form class="space-y-4" onSubmit={handleSubmitModal} novalidate>
+                <Show when={formError()}>
+                  <div
+                    class="px-3 py-2 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/15 text-xs font-medium text-red-700 dark:text-red-300"
+                    role="alert"
+                  >
+                    {formError()}
+                  </div>
+                </Show>
+
+                <div class="space-y-1.5">
+                  <label
+                    for="user-form-name"
+                    class="block text-xs font-semibold text-[var(--text-secondary)]"
+                  >
+                    Nama Lengkap <span aria-hidden="true" class="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="user-form-name"
+                    name="name"
+                    type="text"
+                    autocomplete="name"
+                    class="domain-input"
+                    placeholder="Contoh: Nadia Pratama"
+                    value={formName()}
+                    aria-invalid={nameError() ? 'true' : 'false'}
+                    aria-describedby={nameError() ? 'user-form-name-error' : undefined}
+                    onInput={(e) => {
+                      setFormName(e.currentTarget.value);
+                      if (nameError()) setNameError(null);
+                      if (formError()) setFormError('');
+                    }}
+                    onBlur={() => {
+                      if (formName().trim()) {
+                        setNameError(
+                          validateRequiredText(formName(), 'Nama lengkap', {
+                            minLength: 2,
+                            maxLength: 80,
+                          }),
+                        );
+                      }
+                    }}
+                    required
+                  />
+                  <FieldError id="user-form-name-error" message={nameError()} />
+                </div>
+
+                <div class="space-y-1.5">
+                  <label
+                    for="user-form-email"
+                    class="block text-xs font-semibold text-[var(--text-secondary)]"
+                  >
+                    Email <span aria-hidden="true" class="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="user-form-email"
+                    name="email"
+                    type="email"
+                    autocomplete="email"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck={false}
+                    class="domain-input"
+                    placeholder="nadia@publikasi.id"
+                    value={formEmail()}
+                    disabled={Boolean(editingUser())}
+                    aria-invalid={emailError() ? 'true' : 'false'}
+                    aria-describedby={emailError() ? 'user-form-email-error' : undefined}
+                    onInput={(e) => {
+                      setFormEmail(e.currentTarget.value);
+                      if (emailError()) setEmailError(null);
+                      if (formError()) setFormError('');
+                    }}
+                    onBlur={() => {
+                      if (!editingUser() && formEmail().trim()) {
+                        setEmailError(validateEmail(formEmail()));
+                      }
+                    }}
+                    required
+                  />
+                  <FieldError id="user-form-email-error" message={emailError()} />
+                </div>
+
+                <div class="space-y-1.5">
+                  <div class="flex items-center gap-1">
+                    <span class="text-xs font-semibold text-[var(--text-secondary)]">
+                      Peran Akses
+                    </span>
+                    <InfoTooltip
+                      label="Informasi peran akses"
+                      text="Menentukan hak akses anggota tim terhadap artikel, halaman, kategori, media, dan manajemen pengguna."
+                    />
+                  </div>
+                  <SelectDropdown<UserRole>
+                    ariaLabel="Pilih peran pengguna"
+                    value={formRole()}
+                    options={assignableRoleOptions()}
+                    onChange={setFormRole}
+                  />
+                </div>
+
+                <div class="space-y-1.5">
+                  <label
+                    for="user-form-password"
+                    class="block text-xs font-semibold text-[var(--text-secondary)]"
+                  >
+                    {editingUser() ? (
+                      'Kata Sandi Baru (Opsional)'
+                    ) : (
+                      <>
+                        Kata Sandi Awal <span aria-hidden="true" class="text-red-500">*</span>
+                      </>
+                    )}
+                  </label>
+                  <input
+                    id="user-form-password"
+                    name="password"
+                    type="password"
+                    autocomplete="new-password"
+                    class="domain-input"
+                    placeholder={
+                      editingUser()
+                        ? 'Kosongkan jika tidak ingin mengubah sandi'
+                        : 'Minimal 8 karakter'
+                    }
+                    value={formPassword()}
+                    aria-invalid={passwordError() ? 'true' : 'false'}
+                    aria-describedby={passwordError() ? 'user-form-password-error' : undefined}
+                    onInput={(e) => {
+                      setFormPassword(e.currentTarget.value);
+                      if (passwordError()) setPasswordError(null);
+                      if (formError()) setFormError('');
+                    }}
+                    onBlur={() => {
+                      if (formPassword()) {
+                        setPasswordError(
+                          validatePassword(formPassword(), {
+                            required: !editingUser(),
+                            minLength: 8,
+                          }),
+                        );
+                      }
+                    }}
+                    required={!editingUser()}
+                  />
+                  <FieldError id="user-form-password-error" message={passwordError()} />
+                </div>
+
+                <div class="modal-actions">
+                  <button
+                    type="button"
+                    class="subview-back-btn"
+                    disabled={saving()}
+                    onClick={() => setModalOpen(false)}
+                  >
+                    Batal
+                  </button>
+                  <button type="submit" class="btn-primary" disabled={saving()}>
+                    {saving()
+                      ? 'Menyimpan...'
+                      : editingUser()
+                        ? 'Simpan Perubahan'
+                        : 'Tambah Pengguna'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
+        </Portal>
       </Show>
 
       <ConfirmModal

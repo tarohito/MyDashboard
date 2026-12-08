@@ -456,7 +456,12 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     const storedName = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${mimeMeta.ext}`;
     const targetPath = path.join(uploadsDir, storedName);
 
-    fs.writeFileSync(targetPath, Buffer.from(arrayBuf));
+    try {
+      fs.writeFileSync(targetPath, Buffer.from(arrayBuf));
+    } catch (err) {
+      console.error('[media-upload-write-error]', err);
+      return c.json({ error: 'Gagal menyimpan file gambar di server.' }, 500);
+    }
 
     const asset = {
       id: `media-${crypto.randomUUID()}`,
@@ -470,7 +475,20 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     };
 
     cmsDb.media.unshift(asset);
-    saveCmsDb();
+    try {
+      saveCmsDb();
+    } catch (err) {
+      cmsDb.media = cmsDb.media.filter((m) => m.id !== asset.id);
+      try {
+        if (fs.existsSync(targetPath)) fs.unlinkSync(targetPath);
+      } catch {
+        // ignore cleanup error
+      }
+      return c.json(
+        { error: err instanceof Error ? err.message : 'Gagal menyimpan metadata gambar.' },
+        500,
+      );
+    }
 
     return c.json({ asset }, 201);
   });
@@ -498,6 +516,38 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
         'X-Content-Type-Options': 'nosniff',
       },
     });
+  });
+
+  app.patch('/api/media/:id', requireAuth, requireCsrf, async (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin mengubah media.' }, 403);
+    }
+
+    const id = c.req.param('id');
+    const target = cmsDb.media.find((m) => m.id === id && !m.deletedAt);
+    if (!target) {
+      return c.json({ error: 'Media tidak ditemukan.' }, 404);
+    }
+
+    const parsed = await readLargeJson(c);
+    if (parsed.error) {
+      return c.json({ error: parsed.error }, parsed.errorStatus);
+    }
+    const body = parsed.data;
+    const nextName = String(body.name || '')
+      .replace(/[^\w.\-\s()]/g, '')
+      .trim()
+      .slice(0, 120);
+    if (nextName.length < 2) {
+      return c.json({ error: 'Nama file media harus terdiri dari minimal 2 karakter.' }, 400);
+    }
+
+    const updated = { ...target, name: nextName };
+    cmsDb.media = cmsDb.media.map((m) => (m.id === id ? updated : m));
+    saveCmsDb();
+    return c.json({ asset: updated });
   });
 
   app.delete('/api/media/:id', requireAuth, requireCsrf, (c) => {
@@ -565,6 +615,23 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     return c.json({ post });
   });
 
+  function isValidOptionalHttpUrl(raw) {
+    const val = String(raw || '').trim();
+    if (!val) return true;
+    try {
+      const parsed = new URL(val);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }
+
+  function isValidOptionalEmail(raw) {
+    const val = String(raw || '').trim();
+    if (!val) return true;
+    return val.length <= 160 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val);
+  }
+
   app.post('/api/posts', requireAuth, requireCsrf, async (c) => {
     const { auth } = c.var;
     const parsed = await readLargeJson(c);
@@ -573,7 +640,15 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     }
     const body = parsed.data;
 
-    const title = String(body.title || '').trim() || 'Tanpa Judul';
+    const rawTitle = typeof body.title === 'string' ? body.title.trim() : '';
+    if (rawTitle.length > 180) {
+      return c.json({ error: 'Judul artikel maksimal 180 karakter.' }, 400);
+    }
+    const title = rawTitle || 'Tanpa Judul';
+    if (body.seo && typeof body.seo === 'object' && !isValidOptionalHttpUrl(body.seo.canonicalUrl)) {
+      return c.json({ error: 'Canonical URL harus diawali dengan http:// atau https://.' }, 400);
+    }
+
     const content = typeof body.content === 'string' ? body.content : '';
     const plainFallback = stripHtml(content).slice(0, 140);
     const excerpt =
@@ -623,7 +698,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     const { auth } = c.var;
     const role = normalizeRole(auth.user.role);
     const id = c.req.param('id');
-    const existing = cmsDb.posts.find((p) => p.id === id);
+    const existing = cmsDb.posts.find((p) => p.id === id && !p.deletedAt);
     if (!existing) {
       return c.json({ error: 'Postingan tidak ditemukan.' }, 404);
     }
@@ -638,8 +713,19 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     }
     const body = parsed.data;
 
-    const nextTitle =
-      typeof body.title === 'string' && body.title.trim() ? body.title.trim() : existing.title;
+    let nextTitle = existing.title;
+    if (body.title !== undefined) {
+      const trimmedTitle = String(body.title || '').trim();
+      if (trimmedTitle.length < 2 || trimmedTitle.length > 180) {
+        return c.json({ error: 'Judul artikel harus terdiri dari 2 hingga 180 karakter.' }, 400);
+      }
+      nextTitle = trimmedTitle;
+    }
+
+    if (body.seo && typeof body.seo === 'object' && !isValidOptionalHttpUrl(body.seo.canonicalUrl)) {
+      return c.json({ error: 'Canonical URL harus diawali dengan http:// atau https://.' }, 400);
+    }
+
     const nextContent = typeof body.content === 'string' ? body.content : existing.content ?? '';
     const nextExcerpt =
       typeof body.excerpt === 'string' && body.excerpt.trim()
@@ -1314,6 +1400,12 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     if (clientName.length < 2 || clientName.length > 100) {
       return c.json({ error: 'Nama klien harus terdiri dari 2 hingga 100 karakter.' }, 400);
     }
+    if (!isValidOptionalEmail(body.clientEmail)) {
+      return c.json({ error: 'Format email klien tidak valid.' }, 400);
+    }
+    if (!isValidOptionalHttpUrl(body.previewUrl)) {
+      return c.json({ error: 'Tautan Figma / Staging harus diawali dengan http:// atau https://.' }, 400);
+    }
 
     const sanitizedItems = sanitizeOrderItems(body.items);
     const linkedService = body.serviceId
@@ -1436,6 +1528,12 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       typeof body.clientName === 'string' ? body.clientName.trim() : existing.clientName;
     if (nextClientName.length < 2 || nextClientName.length > 100) {
       return c.json({ error: 'Nama klien harus terdiri dari 2 hingga 100 karakter.' }, 400);
+    }
+    if (body.clientEmail !== undefined && !isValidOptionalEmail(body.clientEmail)) {
+      return c.json({ error: 'Format email klien tidak valid.' }, 400);
+    }
+    if (body.previewUrl !== undefined && !isValidOptionalHttpUrl(body.previewUrl)) {
+      return c.json({ error: 'Tautan Figma / Staging harus diawali dengan http:// atau https://.' }, 400);
     }
 
     let nextItems = existing.items;
@@ -2236,15 +2334,42 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       );
     }
 
-    cmsDb.posts = backup.posts;
-    cmsDb.services = backup.services;
-    cmsDb.orders = backup.orders;
-    cmsDb.tags = backup.tags;
-    cmsDb.media = backup.media;
+    delete backup.__proto__;
+    delete backup.constructor;
+    delete backup.prototype;
+
+    const prevSnapshot = {
+      posts: cmsDb.posts,
+      services: cmsDb.services,
+      orders: cmsDb.orders,
+      tags: cmsDb.tags,
+      media: cmsDb.media,
+      settings: cmsDb.settings,
+    };
+
+    cmsDb.posts = backup.posts.filter((x) => x && typeof x === 'object');
+    cmsDb.services = backup.services.filter((x) => x && typeof x === 'object');
+    cmsDb.orders = backup.orders.filter((x) => x && typeof x === 'object');
+    cmsDb.tags = backup.tags.filter((x) => x && typeof x === 'object');
+    cmsDb.media = backup.media.filter((x) => x && typeof x === 'object');
     if (backup.settings && typeof backup.settings === 'object') {
       cmsDb.settings = mergeAppSettings(backup.settings);
     }
-    saveCmsDb();
+
+    try {
+      saveCmsDb();
+    } catch (err) {
+      cmsDb.posts = prevSnapshot.posts;
+      cmsDb.services = prevSnapshot.services;
+      cmsDb.orders = prevSnapshot.orders;
+      cmsDb.tags = prevSnapshot.tags;
+      cmsDb.media = prevSnapshot.media;
+      cmsDb.settings = prevSnapshot.settings;
+      return c.json(
+        { error: err instanceof Error ? err.message : 'Gagal menyimpan data hasil pemulihan.' },
+        500,
+      );
+    }
 
     return c.json({
       ok: true,

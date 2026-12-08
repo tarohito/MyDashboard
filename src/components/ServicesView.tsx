@@ -4,6 +4,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  onCleanup,
   type Component,
 } from 'solid-js';
 import { Portal } from 'solid-js/web';
@@ -16,6 +17,7 @@ import {
   type ServiceCategory,
   type ServiceItem,
 } from '../data/dashboardStore';
+import { getErrorMessage } from '../services/apiError';
 import { ActionMenu } from './ActionMenu';
 import { ConfirmModal } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
@@ -69,8 +71,21 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
   const [description, setDescription] = createSignal('');
   const [active, setActive] = createSignal(true);
   const [nameError, setNameError] = createSignal<string | null>(null);
+  const [formError, setFormError] = createSignal<string | null>(null);
 
   const [pendingTrashService, setPendingTrashService] = createSignal<ServiceItem | null>(null);
+  const [deletingService, setDeletingService] = createSignal(false);
+
+  createEffect(() => {
+    if (!modalOpen()) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !saving()) {
+        setModalOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    onCleanup(() => document.removeEventListener('keydown', onKeyDown));
+  });
 
   const openCreateModal = () => {
     setEditingService(null);
@@ -83,6 +98,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
     setDescription('');
     setActive(true);
     setNameError(null);
+    setFormError(null);
     setModalOpen(true);
   };
 
@@ -97,6 +113,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
     setDescription(svc.description);
     setActive(svc.active);
     setNameError(null);
+    setFormError(null);
     setModalOpen(true);
   };
 
@@ -138,6 +155,8 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
 
   const handleSaveService = async (e: Event) => {
     e.preventDefault();
+    if (saving()) return;
+    setFormError(null);
     const err = validateRequiredText(name(), 'Nama produk / jasa', { minLength: 2, maxLength: 120 });
     setNameError(err);
     if (focusFirstInvalidField([['service-modal-name', err]])) {
@@ -164,10 +183,21 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
         await props.store.addService(payload);
       }
       setModalOpen(false);
-    } catch {
-      // handled by store
+    } catch (err) {
+      setFormError(getErrorMessage(err, 'Gagal menyimpan produk / jasa.'));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleConfirmTrashService = async () => {
+    const target = pendingTrashService();
+    if (!target || deletingService()) return;
+    setDeletingService(true);
+    const ok = await props.store.deleteService(target.id);
+    setDeletingService(false);
+    if (ok) {
+      setPendingTrashService(null);
     }
   };
 
@@ -521,7 +551,9 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
                           label: svc.active ? 'Nonaktifkan produk / jasa' : 'Aktifkan produk / jasa',
                           icon: () => <CheckIcon size={15} />,
                           onClick: () =>
-                            void props.store.updateService(svc.id, { active: !svc.active }),
+                            void props.store
+                              .updateService(svc.id, { active: !svc.active })
+                              .catch(() => {}),
                         },
                         {
                           label: 'Pindahkan ke sampah',
@@ -579,6 +611,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
                   type="button"
                   class="modal-close"
                   aria-label="Tutup modal produk / jasa"
+                  disabled={saving()}
                   onClick={() => {
                     if (!saving()) setModalOpen(false);
                   }}
@@ -588,6 +621,17 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
               </div>
 
               <form class="flex flex-col gap-4" onSubmit={handleSaveService} novalidate>
+                <Show when={formError()}>
+                  {(errMsg) => (
+                    <div
+                      role="alert"
+                      class="px-3.5 py-2.5 rounded-[var(--radius-control)] border border-red-200 dark:border-red-500/35 bg-red-50/90 dark:bg-red-500/10 text-xs font-medium text-red-700 dark:text-red-300"
+                    >
+                      {errMsg()}
+                    </div>
+                  )}
+                </Show>
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div class="form-field">
                     <label for="service-modal-name">
@@ -605,6 +649,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
                       onInput={(e) => {
                         setName(e.currentTarget.value);
                         if (nameError()) setNameError(null);
+                        if (formError()) setFormError(null);
                       }}
                     />
                     <FieldError id="service-modal-name-error" message={nameError()} />
@@ -728,11 +773,9 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
           </>
         }
         confirmLabel="Pindahkan"
-        onConfirm={() => {
-          const target = pendingTrashService();
-          if (target) props.store.deleteService(target.id);
-          setPendingTrashService(null);
-        }}
+        busyLabel="Memindahkan..."
+        busy={deletingService()}
+        onConfirm={handleConfirmTrashService}
         onCancel={() => setPendingTrashService(null)}
       />
     </div>
