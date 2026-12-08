@@ -1,13 +1,16 @@
 import {
+  For,
   Show,
   createMemo,
   createSignal,
   onCleanup,
   type Component,
 } from 'solid-js';
+import { createStore } from 'solid-js/store';
 import {
   formatCurrencyId,
   formatThousandsId,
+  getOrderServiceLines,
   handleThousandsInput,
   parseCurrencyInputId,
   type OrderItem,
@@ -15,12 +18,13 @@ import {
   type OrderPaymentStatus,
   type OrderPaymentTerms,
   type OrderProjectStatus,
+  type OrderServiceLine,
   type ServiceItem,
 } from '../data/dashboardStore';
 import { focusFirstInvalidField, validateRequiredText } from '../utils/formValidation';
 import { ConfirmModal } from './ConfirmModal';
 import { FieldError } from './FieldError';
-import { DockPanelIcon } from './Icons';
+import { DockPanelIcon, PlusIcon, TrashIcon } from './Icons';
 import { SelectDropdown } from './SelectDropdown';
 
 export type OrderEditorPayload = Omit<
@@ -38,6 +42,16 @@ interface OrderEditorProps {
     existingId?: string | null,
   ) => Promise<boolean> | boolean | void;
   onCancel: () => void;
+}
+
+interface EditableServiceLine {
+  id: string;
+  serviceId: string;
+  name: string;
+  category: string;
+  qty: string;
+  unitPrice: string;
+  notes: string;
 }
 
 const PROJECT_STATUS_OPTIONS: {
@@ -86,6 +100,12 @@ function projectStatusHint(status: OrderProjectStatus): string {
   return 'Pesanan baru tercatat, menunggu DP masuk, PO klien, atau finalisasi brief.';
 }
 
+let lineSeq = 0;
+function nextLineId(): string {
+  lineSeq += 1;
+  return `line-${Date.now()}-${lineSeq}`;
+}
+
 export const OrderEditor: Component<OrderEditorProps> = (props) => {
   const initial = props.initialOrder;
   const presetSvc = !initial
@@ -94,15 +114,45 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
         : props.services.find((s) => s.active) || props.services[0])
     : undefined;
 
-  const [serviceId, setServiceId] = createSignal(initial?.serviceId ?? presetSvc?.id ?? '');
-  const [serviceName, setServiceName] = createSignal(initial?.serviceName ?? presetSvc?.name ?? '');
+  const initialEditableLines: EditableServiceLine[] = initial
+    ? getOrderServiceLines(initial).map((it) => ({
+        id: it.id || nextLineId(),
+        serviceId: it.serviceId ?? '',
+        name: it.name,
+        category: it.category ?? '',
+        qty: String(Math.max(1, it.qty || 1)),
+        unitPrice: formatThousandsId(it.unitPrice ?? 0),
+        notes: it.notes ?? '',
+      }))
+    : [
+        {
+          id: nextLineId(),
+          serviceId: presetSvc?.id ?? '',
+          name: presetSvc?.name ?? '',
+          category: presetSvc?.category ?? '',
+          qty: '1',
+          unitPrice: formatThousandsId(presetSvc?.price ?? 3500000),
+          notes: '',
+        },
+      ];
+
+  const [lines, setLines] = createStore<EditableServiceLine[]>(initialEditableLines);
+
+  const initialLinesSubtotal = initialEditableLines.reduce(
+    (sum, item) => sum + Math.max(1, Math.round(Number(item.qty) || 1)) * parseCurrencyInputId(item.unitPrice),
+    0,
+  );
+
   const [clientName, setClientName] = createSignal(initial?.clientName ?? '');
   const [clientCompany, setClientCompany] = createSignal(initial?.clientCompany ?? '');
   const [poNumber, setPoNumber] = createSignal(initial?.poNumber ?? '');
   const [clientEmail, setClientEmail] = createSignal(initial?.clientEmail ?? '');
   const [clientWhatsapp, setClientWhatsapp] = createSignal(initial?.clientWhatsapp ?? '');
   const [totalAmount, setTotalAmount] = createSignal(
-    formatThousandsId(initial?.totalAmount ?? presetSvc?.price ?? 3500000),
+    formatThousandsId(initial?.totalAmount ?? initialLinesSubtotal),
+  );
+  const [manualTotalOverride, setManualTotalOverride] = createSignal(
+    Boolean(initial && initial.totalAmount !== initialLinesSubtotal),
   );
   const [paidAmount, setPaidAmount] = createSignal(formatThousandsId(initial?.paidAmount ?? 0));
   const [paymentTerms, setPaymentTerms] = createSignal<OrderPaymentTerms>(
@@ -128,13 +178,33 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
   const [submitting, setSubmitting] = createSignal(false);
   const [saveError, setSaveError] = createSignal<string | null>(null);
   const [clientNameError, setClientNameError] = createSignal<string | null>(null);
-  const [serviceNameError, setServiceNameError] = createSignal<string | null>(null);
+  const [itemsError, setItemsError] = createSignal<string | null>(null);
+
+  const lineQty = (line: EditableServiceLine) =>
+    Math.min(99, Math.max(1, Math.round(Number(line.qty) || 1)));
+  const lineUnitPrice = (line: EditableServiceLine) => parseCurrencyInputId(line.unitPrice);
+  const lineSubtotal = (line: EditableServiceLine) => lineQty(line) * lineUnitPrice(line);
+
+  const linesSubtotal = createMemo(() =>
+    lines.reduce((sum, item) => sum + lineSubtotal(item), 0),
+  );
+
+  const syncTotalFromLines = () => {
+    if (!manualTotalOverride()) {
+      setTotalAmount(formatThousandsId(linesSubtotal()));
+    }
+  };
 
   // Unsaved-changes tracking & leave guard
   const buildSnapshot = () =>
     JSON.stringify({
-      serviceId: serviceId(),
-      serviceName: serviceName(),
+      lines: lines.map((l) => ({
+        serviceId: l.serviceId,
+        name: l.name,
+        qty: l.qty,
+        unitPrice: l.unitPrice,
+        notes: l.notes,
+      })),
       clientName: clientName(),
       clientCompany: clientCompany(),
       poNumber: poNumber(),
@@ -179,7 +249,11 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
   };
 
   const serviceSelectOptions = createMemo(() => [
-    { value: '', label: 'Custom / Tanpa paket katalog', description: 'Tentukan nama layanan dan harga secara manual.' },
+    {
+      value: '',
+      label: 'Custom / Tanpa paket katalog',
+      description: 'Tentukan nama layanan dan tarif secara manual.',
+    },
     ...props.services.map((s) => ({
       value: s.id,
       label: s.name,
@@ -187,23 +261,44 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
     })),
   ]);
 
-  const handleSelectCatalogService = (nextSvcId: string) => {
-    setServiceId(nextSvcId);
+  const handleSelectCatalogForLine = (index: number, nextSvcId: string) => {
+    setLines(index, 'serviceId', nextSvcId);
     const found = props.services.find((s) => s.id === nextSvcId);
     if (found) {
-      setServiceName(found.name);
-      setTotalAmount(formatThousandsId(found.price));
-      setRevisionLimit(String(found.revisionLimit));
-      if (!initial) {
-        setDeadline(defaultDeadline(found.estimatedDays));
+      setLines(index, 'name', found.name);
+      setLines(index, 'category', found.category);
+      setLines(index, 'unitPrice', formatThousandsId(found.price));
+      if (index === 0) {
+        setRevisionLimit(String(found.revisionLimit));
+        if (!initial) {
+          setDeadline(defaultDeadline(found.estimatedDays));
+        }
       }
-      setServiceNameError(null);
+      setItemsError(null);
+      syncTotalFromLines();
+    } else {
+      setLines(index, 'category', '');
     }
   };
 
-  const selectedCatalogService = createMemo(() =>
-    props.services.find((s) => s.id === serviceId()) ?? null,
-  );
+  const handleAddLine = () => {
+    setLines(lines.length, {
+      id: nextLineId(),
+      serviceId: '',
+      name: '',
+      category: '',
+      qty: '1',
+      unitPrice: formatThousandsId(0),
+      notes: '',
+    });
+    setItemsError(null);
+  };
+
+  const handleRemoveLine = (index: number) => {
+    if (lines.length <= 1) return;
+    setLines((prev) => prev.filter((_, i) => i !== index));
+    syncTotalFromLines();
+  };
 
   const numericTotal = createMemo(() => parseCurrencyInputId(totalAmount()));
   const numericPaid = createMemo(() =>
@@ -211,6 +306,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
   );
   const remainingBalance = createMemo(() => Math.max(0, numericTotal() - numericPaid()));
   const halfAmount = createMemo(() => Math.round(numericTotal() * 0.5));
+  const totalAdjustment = createMemo(() => numericTotal() - linesSubtotal());
   const computedPaymentStatus = createMemo<OrderPaymentStatus>(() => {
     const t = numericTotal();
     const p = numericPaid();
@@ -226,28 +322,50 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
     if (submitting()) return;
 
     const cErr = validateRequiredText(clientName(), 'Nama klien', { minLength: 2, maxLength: 100 });
-    const sErr = validateRequiredText(serviceName(), 'Nama layanan / proyek', {
-      minLength: 2,
-      maxLength: 140,
-    });
     setClientNameError(cErr);
-    setServiceNameError(sErr);
 
-    if (
-      focusFirstInvalidField([
-        ['editor-order-service-name', sErr],
-        ['editor-order-client-name', cErr],
-      ])
-    ) {
+    let firstInvalidLineIdx = -1;
+    let firstLineErr: string | null = null;
+    for (let i = 0; i < lines.length; i += 1) {
+      const err = validateRequiredText(lines[i].name, `Nama jasa #${i + 1}`, {
+        minLength: 2,
+        maxLength: 140,
+      });
+      if (err) {
+        firstInvalidLineIdx = i;
+        firstLineErr = err;
+        break;
+      }
+    }
+    setItemsError(firstLineErr);
+
+    const invalidChecks: [string, string | null][] = [];
+    if (firstInvalidLineIdx >= 0) {
+      invalidChecks.push([`editor-order-line-name-${firstInvalidLineIdx}`, firstLineErr]);
+    }
+    invalidChecks.push(['editor-order-client-name', cErr]);
+
+    if (focusFirstInvalidField(invalidChecks)) {
       return;
     }
+
+    const serializedItems: OrderServiceLine[] = lines.map((line, i) => ({
+      id: line.id || `item-${i + 1}`,
+      ...(line.serviceId ? { serviceId: line.serviceId } : {}),
+      name: line.name.trim(),
+      ...(line.category ? { category: line.category } : {}),
+      qty: lineQty(line),
+      unitPrice: lineUnitPrice(line),
+      ...(line.notes.trim() ? { notes: line.notes.trim() } : {}),
+    }));
 
     const revLimit = Math.min(20, Math.max(0, Math.round(Number(revisionLimit()) || 0)));
     const revUsed = Math.min(revLimit, Math.max(0, Math.round(Number(revisionUsed()) || 0)));
 
     const payload: OrderEditorPayload = {
-      serviceId: serviceId() || undefined,
-      serviceName: serviceName().trim(),
+      serviceId: serializedItems[0]?.serviceId,
+      serviceName: serializedItems[0]?.name ?? '',
+      items: serializedItems,
       clientName: clientName().trim(),
       clientCompany: clientCompany().trim(),
       poNumber: poNumber().trim(),
@@ -282,7 +400,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
 
   return (
     <div class="flex flex-col flex-1 min-h-0 h-full overflow-hidden bg-[var(--canvas-bg)]">
-      {/* Top Editor Header Bar (seragam dengan PostEditor) */}
+      {/* Top Editor Header Bar */}
       <header class="shrink-0 h-14 px-4 sm:px-6 border-b border-[var(--border-subtle)] bg-[var(--surface-card)] flex items-center justify-between gap-3">
         <div class="flex items-center gap-2 min-w-0">
           <button
@@ -407,52 +525,180 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
           novalidate
         >
           <div class="max-w-3xl mx-auto pt-6 space-y-5">
-            {/* Bagian 1: Layanan & Paket Jasa */}
+            {/* Bagian 1: Daftar Layanan & Paket Jasa (Multi-Jasa) */}
             <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 sm:p-6 space-y-4">
-              <div class="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
-                <h2 class="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                  Layanan &amp; Paket Jasa
-                </h2>
-                <Show when={selectedCatalogService()}>
-                  {(svc) => (
-                    <span class="text-[11.5px] font-medium text-[var(--text-muted)] tabular-nums">
-                      {svc().category} · {formatCurrencyId(svc().price)} · Est. {svc().estimatedDays} hari
-                    </span>
-                  )}
-                </Show>
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
+                <div class="flex items-center gap-2">
+                  <h2 class="text-[14.5px] font-semibold text-[var(--text-primary)]">
+                    Layanan &amp; Paket Jasa
+                  </h2>
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] tabular-nums">
+                    {lines.length} jasa
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  class="subview-back-btn !h-8 !px-3 !text-[12px]"
+                  onClick={handleAddLine}
+                >
+                  <PlusIcon size={14} />
+                  <span>Tambah Jasa</span>
+                </button>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div class="form-field">
-                  <span>Paket Katalog</span>
-                  <SelectDropdown<string>
-                    ariaLabel="Pilih paket layanan dari katalog"
-                    value={serviceId()}
-                    options={serviceSelectOptions()}
-                    onChange={handleSelectCatalogService}
-                  />
-                </div>
-                <div class="form-field">
-                  <label for="editor-order-service-name">
-                    Nama Layanan / Proyek <span aria-hidden="true" class="text-red-500">*</span>
-                  </label>
-                  <input
-                    id="editor-order-service-name"
-                    type="text"
-                    class="domain-input"
-                    required
-                    placeholder="Contoh: Website Company Profile Profesional"
-                    value={serviceName()}
-                    aria-invalid={serviceNameError() ? 'true' : 'false'}
-                    aria-describedby={
-                      serviceNameError() ? 'editor-order-service-name-error' : undefined
-                    }
-                    onInput={(e) => {
-                      setServiceName(e.currentTarget.value);
-                      if (serviceNameError()) setServiceNameError(null);
-                    }}
-                  />
-                  <FieldError id="editor-order-service-name-error" message={serviceNameError()} />
+              <div class="space-y-3">
+                <For each={lines}>
+                  {(line, index) => (
+                    <div class="rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-4 space-y-3">
+                      {/* Header Item */}
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                          <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums shrink-0">
+                            {index() + 1}
+                          </span>
+                          <span class="text-[12px] font-semibold text-[var(--text-secondary)]">
+                            Jasa #{index() + 1}
+                          </span>
+                          <Show when={line.category}>
+                            <span class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300">
+                              {line.category}
+                            </span>
+                          </Show>
+                        </div>
+
+                        <div class="flex items-center gap-2 shrink-0">
+                          <span class="text-[12.5px] font-bold text-[var(--text-primary)] tabular-nums">
+                            {formatCurrencyId(lineSubtotal(line))}
+                          </span>
+                          <Show when={lines.length > 1}>
+                            <button
+                              type="button"
+                              class="icon-action-btn is-danger !w-7 !h-7"
+                              aria-label={`Hapus jasa #${index() + 1}`}
+                              title="Hapus jasa ini"
+                              onClick={() => handleRemoveLine(index())}
+                            >
+                              <TrashIcon size={14} />
+                            </button>
+                          </Show>
+                        </div>
+                      </div>
+
+                      {/* Baris 1: Paket Katalog & Nama Jasa */}
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="form-field">
+                          <span>Paket Katalog</span>
+                          <SelectDropdown<string>
+                            ariaLabel={`Pilih paket katalog untuk jasa ${index() + 1}`}
+                            value={line.serviceId}
+                            options={serviceSelectOptions()}
+                            onChange={(val) => handleSelectCatalogForLine(index(), val)}
+                          />
+                        </div>
+
+                        <div class="form-field">
+                          <label for={`editor-order-line-name-${index()}`}>
+                            Nama Layanan / Jasa <span aria-hidden="true" class="text-red-500">*</span>
+                          </label>
+                          <input
+                            id={`editor-order-line-name-${index()}`}
+                            type="text"
+                            class="domain-input"
+                            required
+                            placeholder="Contoh: Website Company Profile"
+                            value={line.name}
+                            onInput={(e) => {
+                              setLines(index(), 'name', e.currentTarget.value);
+                              if (itemsError()) setItemsError(null);
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Baris 2: Qty, Harga Satuan, Catatan Singkat */}
+                      <div class="grid grid-cols-12 gap-3">
+                        <div class="form-field col-span-4 sm:col-span-3">
+                          <label for={`editor-order-line-qty-${index()}`}>Qty</label>
+                          <input
+                            id={`editor-order-line-qty-${index()}`}
+                            type="number"
+                            min="1"
+                            max="99"
+                            class="domain-input tabular-nums"
+                            value={line.qty}
+                            onInput={(e) => {
+                              setLines(index(), 'qty', e.currentTarget.value);
+                              syncTotalFromLines();
+                            }}
+                          />
+                        </div>
+
+                        <div class="form-field col-span-8 sm:col-span-4">
+                          <label for={`editor-order-line-price-${index()}`}>Harga Satuan</label>
+                          <div class="relative">
+                            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12.5px] font-medium text-[var(--text-muted)] select-none">
+                              Rp
+                            </span>
+                            <input
+                              id={`editor-order-line-price-${index()}`}
+                              type="text"
+                              inputMode="numeric"
+                              autocomplete="off"
+                              placeholder="0"
+                              class="domain-input !pl-9 tabular-nums"
+                              value={line.unitPrice}
+                              onInput={(e) =>
+                                handleThousandsInput(e.currentTarget, (formatted) => {
+                                  setLines(index(), 'unitPrice', formatted);
+                                  syncTotalFromLines();
+                                })
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div class="form-field col-span-12 sm:col-span-5">
+                          <label
+                            for={`editor-order-line-notes-${index()}`}
+                            class="flex items-baseline gap-1.5"
+                          >
+                            <span>Catatan Item</span>
+                            <span class="text-[11px] font-normal text-[var(--text-muted)]">opsional</span>
+                          </label>
+                          <input
+                            id={`editor-order-line-notes-${index()}`}
+                            type="text"
+                            class="domain-input"
+                            placeholder="Mis. 5 halaman, integrasi WA"
+                            value={line.notes}
+                            onInput={(e) => setLines(index(), 'notes', e.currentTarget.value)}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </For>
+              </div>
+
+              <FieldError id="editor-order-items-error" message={itemsError()} />
+
+              {/* Footer Subtotal Jasa */}
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border-subtle)]">
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
+                  onClick={handleAddLine}
+                >
+                  <PlusIcon size={14} />
+                  <span>Tambah jasa lainnya</span>
+                </button>
+
+                <div class="text-[13px] text-[var(--text-secondary)]">
+                  Subtotal ({lines.length} jasa):{' '}
+                  <strong class="font-bold text-[var(--text-primary)] tabular-nums">
+                    {formatCurrencyId(linesSubtotal())}
+                  </strong>
                 </div>
               </div>
             </section>
@@ -586,7 +832,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
           </div>
         </form>
 
-        {/* Right Collapsible Inspector Sidebar (seragam dengan PostEditor) */}
+        {/* Right Collapsible Inspector Sidebar */}
         <aside
           aria-label="Pengaturan status dan tagihan pesanan"
           class={`shrink-0 bg-[var(--surface-card)] border-t lg:border-t-0 border-[var(--border-subtle)] overflow-hidden transition-[width,max-height,opacity,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -600,7 +846,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
               sidebarOpen() ? 'translate-x-0' : 'lg:translate-x-4'
             }`}
           >
-            {/* Section 1: Ringkasan & Tagihan Live (selalu terlihat di atas) */}
+            {/* Section 1: Ringkasan & Tagihan Live */}
             <div class="p-5 border-b border-[var(--border-subtle)] space-y-4">
               <div class="flex items-center justify-between gap-2">
                 <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">
@@ -633,11 +879,26 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                 </div>
                 <div class="pt-2 border-t border-[var(--border-subtle)] space-y-1">
                   <div class="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
-                    <span>Total Harga</span>
+                    <span>Subtotal ({lines.length} jasa)</span>
                     <span class="font-medium text-[var(--text-primary)] tabular-nums">
-                      {formatCurrencyId(numericTotal())}
+                      {formatCurrencyId(linesSubtotal())}
                     </span>
                   </div>
+                  <Show when={totalAdjustment() !== 0}>
+                    <div class="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
+                      <span>{totalAdjustment() < 0 ? 'Diskon Paket' : 'Penyesuaian'}</span>
+                      <span
+                        class={`font-medium tabular-nums ${
+                          totalAdjustment() < 0
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {totalAdjustment() < 0 ? '- ' : '+ '}
+                        {formatCurrencyId(Math.abs(totalAdjustment()))}
+                      </span>
+                    </div>
+                  </Show>
                   <div class="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
                     <span>Sudah Dibayar</span>
                     <span class="font-medium text-emerald-600 dark:text-emerald-400 tabular-nums">
@@ -649,7 +910,21 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
 
               <div class="space-y-3">
                 <div class="form-field">
-                  <label for="editor-order-total">Total Harga</label>
+                  <div class="flex items-center justify-between gap-1.5">
+                    <label for="editor-order-total">Total Harga</label>
+                    <Show when={totalAdjustment() !== 0}>
+                      <button
+                        type="button"
+                        class="text-[11px] font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
+                        onClick={() => {
+                          setManualTotalOverride(false);
+                          setTotalAmount(formatThousandsId(linesSubtotal()));
+                        }}
+                      >
+                        Samakan subtotal
+                      </button>
+                    </Show>
+                  </div>
                   <div class="relative">
                     <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12.5px] font-medium text-[var(--text-muted)] select-none">
                       Rp
@@ -662,7 +937,14 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                       placeholder="0"
                       class="domain-input !pl-9 tabular-nums"
                       value={totalAmount()}
-                      onInput={(e) => handleThousandsInput(e.currentTarget, setTotalAmount)}
+                      onInput={(e) =>
+                        handleThousandsInput(e.currentTarget, (formatted) => {
+                          setTotalAmount(formatted);
+                          setManualTotalOverride(
+                            parseCurrencyInputId(formatted) !== linesSubtotal(),
+                          );
+                        })
+                      }
                     />
                   </div>
                 </div>

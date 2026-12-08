@@ -1191,7 +1191,10 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       if (status && status !== 'ALL' && o.projectStatus !== status) return false;
       if (paymentStatus && paymentStatus !== 'ALL' && o.paymentStatus !== paymentStatus) return false;
       if (q) {
-        const hay = `${o.invoiceNumber} ${o.poNumber || ''} ${o.clientName} ${o.clientCompany || ''} ${o.serviceName} ${o.clientEmail || ''}`.toLowerCase();
+        const itemsText = Array.isArray(o.items)
+          ? o.items.map((it) => `${it.name || ''} ${it.notes || ''}`).join(' ')
+          : '';
+        const hay = `${o.invoiceNumber} ${o.poNumber || ''} ${o.clientName} ${o.clientCompany || ''} ${o.serviceName} ${itemsText} ${o.clientEmail || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1208,6 +1211,37 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       summary,
     });
   });
+
+  function sanitizeOrderItems(rawItems) {
+    if (!Array.isArray(rawItems)) return null;
+    const out = [];
+    for (let i = 0; i < Math.min(rawItems.length, 30); i += 1) {
+      const entry = rawItems[i];
+      if (!entry || typeof entry !== 'object') continue;
+      const linked = entry.serviceId
+        ? cmsDb.services.find((s) => s.id === entry.serviceId && !s.deletedAt)
+        : null;
+      const name = String(entry.name || linked?.name || '').trim().slice(0, 140);
+      if (name.length < 2) continue;
+      const qty = Math.min(99, Math.max(1, Math.round(Number(entry.qty) || 1)));
+      const unitPrice = Math.min(
+        10_000_000_000,
+        Math.max(0, Math.round(Number(entry.unitPrice ?? linked?.price ?? 0) || 0)),
+      );
+      const category = String(entry.category || linked?.category || '').trim().slice(0, 60);
+      const notes = String(entry.notes || '').trim().slice(0, 300);
+      out.push({
+        id: String(entry.id || `item-${i + 1}`).slice(0, 64),
+        ...(linked?.id ? { serviceId: linked.id } : {}),
+        name,
+        ...(category ? { category } : {}),
+        qty,
+        unitPrice,
+        ...(notes ? { notes } : {}),
+      });
+    }
+    return out;
+  }
 
   app.post('/api/orders', requireAuth, requireCsrf, async (c) => {
     const { auth } = c.var;
@@ -1226,16 +1260,27 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       return c.json({ error: 'Nama klien harus terdiri dari 2 hingga 100 karakter.' }, 400);
     }
 
+    const sanitizedItems = sanitizeOrderItems(body.items);
     const linkedService = body.serviceId
       ? cmsDb.services.find((s) => s.id === body.serviceId && !s.deletedAt)
       : null;
-    const serviceName =
-      String(body.serviceName || '').trim() || linkedService?.name || '';
-    if (serviceName.length < 2) {
-      return c.json({ error: 'Pilih paket layanan atau isi nama jasa pesanan.' }, 400);
+
+    let finalItems = sanitizedItems && sanitizedItems.length > 0 ? sanitizedItems : null;
+    const primaryServiceName = finalItems
+      ? finalItems[0].name
+      : String(body.serviceName || '').trim() || linkedService?.name || '';
+    if (primaryServiceName.length < 2) {
+      return c.json({ error: 'Pilih minimal 1 paket layanan atau isi nama jasa pesanan.' }, 400);
     }
 
-    const rawTotal = body.totalAmount ?? linkedService?.price ?? 0;
+    const itemsSubtotal = finalItems
+      ? finalItems.reduce((sum, item) => sum + item.qty * item.unitPrice, 0)
+      : null;
+    const rawTotal =
+      body.totalAmount !== undefined && body.totalAmount !== null
+        ? body.totalAmount
+        : itemsSubtotal ?? linkedService?.price ?? 0;
+
     const payment = computePaymentFields({
       totalAmount: rawTotal,
       paidAmount: body.paidAmount ?? 0,
@@ -1243,6 +1288,24 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       prevPaid: -1,
       prevStatus: '',
     });
+
+    if (!finalItems) {
+      finalItems = [
+        {
+          id: 'item-1',
+          ...(linkedService?.id ? { serviceId: linkedService.id } : {}),
+          name: primaryServiceName.slice(0, 140),
+          ...(linkedService?.category ? { category: linkedService.category } : {}),
+          qty: 1,
+          unitPrice: payment.totalAmount,
+        },
+      ];
+    }
+
+    const primaryServiceId = finalItems[0]?.serviceId || linkedService?.id || undefined;
+    const primaryLinked = primaryServiceId
+      ? cmsDb.services.find((s) => s.id === primaryServiceId && !s.deletedAt)
+      : null;
 
     const projectStatus = VALID_PROJECT_STATUSES.includes(body.projectStatus)
       ? body.projectStatus
@@ -1255,7 +1318,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       : 'Transfer Bank';
     const revisionLimit = Math.min(
       20,
-      Math.max(0, Math.round(Number(body.revisionLimit ?? linkedService?.revisionLimit ?? 2))),
+      Math.max(0, Math.round(Number(body.revisionLimit ?? primaryLinked?.revisionLimit ?? 2))),
     );
     const revisionUsed = Math.min(
       revisionLimit,
@@ -1271,8 +1334,9 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       clientCompany: String(body.clientCompany || '').trim().slice(0, 120),
       clientEmail: String(body.clientEmail || '').trim().slice(0, 120),
       clientWhatsapp: sanitizeWhatsapp(body.clientWhatsapp),
-      serviceId: linkedService?.id || undefined,
-      serviceName: serviceName.slice(0, 140),
+      serviceId: primaryServiceId,
+      serviceName: primaryServiceName.slice(0, 140),
+      items: finalItems,
       brief: String(body.brief || '').trim().slice(0, 1000),
       totalAmount: payment.totalAmount,
       paidAmount: payment.paidAmount,
@@ -1319,14 +1383,44 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       return c.json({ error: 'Nama klien harus terdiri dari 2 hingga 100 karakter.' }, 400);
     }
 
+    let nextItems = existing.items;
+    if (body.items !== undefined) {
+      const sanitized = sanitizeOrderItems(body.items);
+      if (!sanitized || sanitized.length === 0) {
+        return c.json({ error: 'Pesanan harus memiliki minimal 1 layanan jasa.' }, 400);
+      }
+      nextItems = sanitized;
+    }
+
     const nextServiceName =
-      typeof body.serviceName === 'string' ? body.serviceName.trim() : existing.serviceName;
+      body.items !== undefined && nextItems && nextItems.length > 0
+        ? nextItems[0].name
+        : typeof body.serviceName === 'string'
+          ? body.serviceName.trim()
+          : existing.serviceName;
     if (nextServiceName.length < 2) {
       return c.json({ error: 'Nama jasa pesanan tidak boleh kosong.' }, 400);
     }
 
+    const nextServiceId =
+      body.items !== undefined && nextItems && nextItems.length > 0
+        ? nextItems[0].serviceId || undefined
+        : body.serviceId !== undefined
+          ? body.serviceId || undefined
+          : existing.serviceId;
+
+    const computedItemsTotal =
+      body.items !== undefined && nextItems && nextItems.length > 0
+        ? nextItems.reduce((sum, item) => sum + item.qty * item.unitPrice, 0)
+        : undefined;
+
     const payment = computePaymentFields({
-      totalAmount: body.totalAmount !== undefined ? body.totalAmount : existing.totalAmount,
+      totalAmount:
+        body.totalAmount !== undefined
+          ? body.totalAmount
+          : computedItemsTotal !== undefined
+            ? computedItemsTotal
+            : existing.totalAmount,
       paidAmount: body.paidAmount !== undefined ? body.paidAmount : existing.paidAmount,
       paymentStatus: body.paymentStatus ?? existing.paymentStatus,
       prevPaid: existing.paidAmount,
@@ -1360,8 +1454,9 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
         typeof body.clientWhatsapp === 'string'
           ? sanitizeWhatsapp(body.clientWhatsapp)
           : existing.clientWhatsapp,
-      serviceId: body.serviceId !== undefined ? body.serviceId || undefined : existing.serviceId,
+      serviceId: nextServiceId,
       serviceName: nextServiceName.slice(0, 140),
+      ...(nextItems ? { items: nextItems } : {}),
       brief: typeof body.brief === 'string' ? body.brief.trim().slice(0, 1000) : existing.brief,
       totalAmount: payment.totalAmount,
       paidAmount: payment.paidAmount,

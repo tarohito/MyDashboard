@@ -68,6 +68,16 @@ export interface ServiceItem {
   updatedAtIso?: string;
 }
 
+export interface OrderServiceLine {
+  id: string;
+  serviceId?: string;
+  name: string;
+  category?: string;
+  qty: number;
+  unitPrice: number;
+  notes?: string;
+}
+
 export interface OrderItem {
   id: string;
   invoiceNumber: string;
@@ -78,6 +88,7 @@ export interface OrderItem {
   clientWhatsapp: string;
   serviceId?: string;
   serviceName: string;
+  items?: OrderServiceLine[];
   brief: string;
   totalAmount: number;
   paidAmount: number;
@@ -92,6 +103,21 @@ export interface OrderItem {
   createdAt: string;
   updatedAt: string;
   updatedAtIso?: string;
+}
+
+export function getOrderServiceLines(order: Pick<OrderItem, 'serviceId' | 'serviceName' | 'totalAmount' | 'items'>): OrderServiceLine[] {
+  if (Array.isArray(order.items) && order.items.length > 0) {
+    return order.items;
+  }
+  return [
+    {
+      id: 'item-1',
+      serviceId: order.serviceId,
+      name: order.serviceName,
+      qty: 1,
+      unitPrice: order.totalAmount,
+    },
+  ];
 }
 
 export interface TagItem {

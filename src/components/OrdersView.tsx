@@ -8,6 +8,7 @@ import {
 } from 'solid-js';
 import {
   formatCurrencyId,
+  getOrderServiceLines,
   type DashboardStore,
   type OrderItem,
   type OrderPaymentStatus,
@@ -85,12 +86,17 @@ function buildWhatsappUrl(order: OrderItem): string {
   const digits = order.clientWhatsapp.replace(/\D+/g, '');
   if (!digits) return '';
   const remaining = Math.max(0, order.totalAmount - order.paidAmount);
+  const lines = getOrderServiceLines(order);
+  const serviceSummary =
+    lines.length > 1
+      ? `"${lines[0].name}" (+${lines.length - 1} jasa lainnya)`
+      : `"${order.serviceName}"`;
   const poPart = order.poNumber ? ` (PO: ${order.poNumber})` : '';
   const balancePart =
     remaining > 0
       ? ` Sisa tagihan saat ini ${formatCurrencyId(remaining)}.`
       : ' Pembayaran telah lunas, terima kasih.';
-  const text = `Halo ${order.clientName}, kami dari Rolab Studio ingin menginformasikan progres pesanan ${order.invoiceNumber}${poPart} untuk layanan "${order.serviceName}" (Status: ${projectStatusLabel(order.projectStatus)}).${balancePart}`;
+  const text = `Halo ${order.clientName}, kami dari Rolab Studio ingin menginformasikan progres pesanan ${order.invoiceNumber}${poPart} untuk layanan ${serviceSummary} (Status: ${projectStatusLabel(order.projectStatus)}).${balancePart}`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
@@ -141,7 +147,10 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
       if (tab !== 'ALL' && o.projectStatus !== tab) return false;
       if (pay !== 'ALL' && o.paymentStatus !== pay) return false;
       if (q) {
-        const hay = `${o.invoiceNumber} ${o.poNumber} ${o.clientName} ${o.clientCompany} ${o.serviceName} ${o.clientEmail}`.toLowerCase();
+        const itemsHay = getOrderServiceLines(o)
+          .map((it) => `${it.name} ${it.notes ?? ''}`)
+          .join(' ');
+        const hay = `${o.invoiceNumber} ${o.poNumber} ${o.clientName} ${o.clientCompany} ${o.serviceName} ${itemsHay} ${o.clientEmail}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -471,13 +480,25 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
                   <For each={paginatedOrders()}>
                     {(order) => {
                       const remaining = () => Math.max(0, order.totalAmount - order.paidAmount);
+                      const serviceLines = () => getOrderServiceLines(order);
+                      const extraCount = () => Math.max(0, serviceLines().length - 1);
 
                       return (
                         <tr class="hover:bg-[var(--surface-hover)] transition-colors">
-                          {/* Kolom 1: Layanan + Invoice + PO */}
+                          {/* Kolom 1: Layanan + Badge Multi-Jasa + Invoice + PO */}
                           <td class="px-4 py-3.5 align-middle max-w-[280px]">
-                            <div class="font-semibold text-[var(--text-primary)] truncate">
-                              {order.serviceName}
+                            <div
+                              class="flex items-center gap-1.5 min-w-0"
+                              title={serviceLines().map((l) => l.name).join(' · ')}
+                            >
+                              <span class="font-semibold text-[var(--text-primary)] truncate">
+                                {serviceLines()[0]?.name || order.serviceName}
+                              </span>
+                              <Show when={extraCount() > 0}>
+                                <span class="shrink-0 px-1.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300 tabular-nums">
+                                  +{extraCount()} jasa
+                                </span>
+                              </Show>
                             </div>
                             <div class="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-[var(--text-muted)]">
                               <button
@@ -600,14 +621,23 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
               <For each={paginatedOrders()}>
                 {(order) => {
                   const remaining = () => Math.max(0, order.totalAmount - order.paidAmount);
+                  const serviceLines = () => getOrderServiceLines(order);
+                  const extraCount = () => Math.max(0, serviceLines().length - 1);
 
                   return (
                     <article class="p-4 space-y-3 bg-[var(--surface-card)]">
                       <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0 space-y-0.5">
-                          <h3 class="text-[14px] font-semibold text-[var(--text-primary)] leading-snug">
-                            {order.serviceName}
-                          </h3>
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            <h3 class="text-[14px] font-semibold text-[var(--text-primary)] leading-snug">
+                              {serviceLines()[0]?.name || order.serviceName}
+                            </h3>
+                            <Show when={extraCount() > 0}>
+                              <span class="shrink-0 px-1.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300 tabular-nums">
+                                +{extraCount()} jasa
+                              </span>
+                            </Show>
+                          </div>
                           <div class="flex flex-wrap items-center gap-1.5 text-[11.5px] text-[var(--text-muted)]">
                             <button
                               type="button"
@@ -700,11 +730,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
       {/* MODAL: PRATINJAU & CETAK INVOICE AGENSI KREATIF */}
       <InvoiceModal
         order={invoiceOrder()}
-        service={
-          invoiceOrder()?.serviceId
-            ? props.store.services().find((s) => s.id === invoiceOrder()?.serviceId) ?? null
-            : null
-        }
+        services={props.store.services()}
         onClose={() => setInvoiceOrder(null)}
       />
 

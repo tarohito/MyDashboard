@@ -3,6 +3,7 @@ import { Portal } from 'solid-js/web';
 import rolabLogo from '../assets/logo.svg';
 import {
   formatCurrencyId,
+  getOrderServiceLines,
   type OrderItem,
   type OrderPaymentStatus,
   type OrderProjectStatus,
@@ -12,7 +13,7 @@ import { CloseIcon, PrinterIcon } from './Icons';
 
 interface InvoiceModalProps {
   order: OrderItem | null;
-  service?: ServiceItem | null;
+  services?: ServiceItem[];
   onClose: () => void;
 }
 
@@ -68,6 +69,15 @@ function paymentInstruction(method: OrderItem['paymentMethod']): {
   };
 }
 
+function parseDeliverables(raw?: string): string[] {
+  const trimmed = raw?.trim() ?? '';
+  if (!trimmed) return [];
+  return trimmed
+    .split(/[,;\n]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
   onMount(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -83,6 +93,14 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
     <Show when={props.order}>
       {(orderAccessor) => {
         const ord = () => orderAccessor();
+        const lines = createMemo(() => getOrderServiceLines(ord()));
+        const linesSubtotal = createMemo(() =>
+          lines().reduce((sum, item) => sum + Math.max(1, item.qty) * item.unitPrice, 0),
+        );
+        const adjustment = createMemo(() => ord().totalAmount - linesSubtotal());
+        const showUnitBreakdown = createMemo(
+          () => lines().length > 1 || lines().some((l) => l.qty > 1),
+        );
         const balance = createMemo(() => Math.max(0, ord().totalAmount - ord().paidAmount));
         const paidPercent = createMemo(() => {
           const total = ord().totalAmount;
@@ -91,13 +109,12 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
         });
         const statusLabel = createMemo(() => paymentStatusLabel(ord().paymentStatus));
         const bankInfo = createMemo(() => paymentInstruction(ord().paymentMethod));
-        const deliverablesList = createMemo(() => {
-          const raw = props.service?.deliverables?.trim() ?? '';
-          if (!raw) return [];
-          return raw
-            .split(/[,;\n]+/)
-            .map((s) => s.trim())
-            .filter(Boolean);
+        const serviceById = createMemo(() => {
+          const map = new Map<string, ServiceItem>();
+          for (const svc of props.services ?? []) {
+            map.set(svc.id, svc);
+          }
+          return map;
         });
 
         return (
@@ -133,10 +150,10 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                   </button>
                 </div>
 
-                {/* Lembar Kertas Invoice Agensi Kreatif (Selalu kertas putih editorial 1:1 dengan hasil cetak) */}
+                {/* Lembar Kertas Invoice Agensi Kreatif (1:1 dengan hasil cetak A4) */}
                 <article class="invoice-paper rounded-[var(--radius-panel)] border border-zinc-200 bg-white text-zinc-900 shadow-sm overflow-hidden">
                   <div class="p-7 sm:p-10 space-y-8">
-                    {/* 1. Masthead Studio & Judul Dokumen */}
+                    {/* 1. Masthead Studio & Judul Dokumen (tanpa blok warna di header) */}
                     <header class="flex flex-col sm:flex-row sm:items-start justify-between gap-6">
                       <div class="space-y-3">
                         <div class="flex items-center gap-3">
@@ -251,69 +268,138 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                       </div>
                     </section>
 
-                    {/* 3. Tabel Ruang Lingkup Pekerjaan (Editorial Agency Layout) */}
-                    <section aria-label="Rincian layanan dan ruang lingkup">
+                    {/* 3. Tabel Ruang Lingkup Pekerjaan (Mendukung Multi-Jasa Editorial) */}
+                    <section aria-label="Rincian layanan dan ruang lingkup" class="space-y-4">
                       <table class="w-full text-left border-collapse">
                         <thead>
                           <tr class="border-b-2 border-zinc-950 text-[10.5px] font-bold uppercase tracking-[0.12em] text-zinc-500">
                             <th class="pb-3 pr-4">Layanan &amp; Ruang Lingkup Kerja</th>
-                            <th class="pb-3 px-4 text-left whitespace-nowrap">Ketentuan</th>
+                            <Show
+                              when={showUnitBreakdown()}
+                              fallback={
+                                <th class="pb-3 px-4 text-left whitespace-nowrap">Ketentuan</th>
+                              }
+                            >
+                              <th class="pb-3 px-3 text-center whitespace-nowrap">Qty</th>
+                              <th class="pb-3 px-4 text-right whitespace-nowrap">Tarif</th>
+                            </Show>
                             <th class="pb-3 pl-4 text-right whitespace-nowrap">Investasi</th>
                           </tr>
                         </thead>
-                        <tbody>
-                          <tr class="border-b border-zinc-200">
-                            <td class="py-5 pr-4 align-top">
-                              <div class="text-[10.5px] font-bold uppercase tracking-[0.12em] text-violet-700 mb-1">
-                                {props.service?.category ?? 'Layanan Kreatif'}
-                              </div>
-                              <div class="text-[15px] font-bold text-zinc-950 leading-snug">
-                                {ord().serviceName}
-                              </div>
+                        <tbody class="divide-y divide-zinc-200 border-b border-zinc-200">
+                          <For each={lines()}>
+                            {(line) => {
+                              const linkedSvc = () =>
+                                line.serviceId ? serviceById().get(line.serviceId) : undefined;
+                              const categoryLabel = () =>
+                                line.category || linkedSvc()?.category || 'Layanan Kreatif';
+                              const deliverables = () =>
+                                parseDeliverables(linkedSvc()?.deliverables);
+                              const qty = () => Math.max(1, line.qty || 1);
+                              const subtotal = () => qty() * line.unitPrice;
 
-                              <Show when={ord().brief}>
-                                <p class="text-[12.5px] text-zinc-600 mt-2 leading-relaxed whitespace-pre-line">
-                                  {ord().brief}
-                                </p>
-                              </Show>
+                              return (
+                                <tr>
+                                  <td class="py-4 pr-4 align-top">
+                                    <div class="text-[10px] font-bold uppercase tracking-[0.12em] text-violet-700 mb-0.5">
+                                      {categoryLabel()}
+                                    </div>
+                                    <div class="text-[14.5px] font-bold text-zinc-950 leading-snug">
+                                      {line.name}
+                                    </div>
 
-                              <Show when={deliverablesList().length > 0}>
-                                <div class="mt-3 pt-3 border-t border-zinc-100">
-                                  <div class="text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-400 mb-1.5">
-                                    Output &amp; Deliverables
-                                  </div>
-                                  <ul class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[12px] text-zinc-600 list-none p-0 m-0">
-                                    <For each={deliverablesList()}>
-                                      {(item) => (
-                                        <li class="flex items-start gap-1.5">
-                                          <span class="text-zinc-400 select-none">—</span>
-                                          <span>{item}</span>
-                                        </li>
-                                      )}
-                                    </For>
-                                  </ul>
-                                </div>
-                              </Show>
-                            </td>
+                                    <Show when={line.notes}>
+                                      <p class="text-[12px] text-zinc-600 mt-1 leading-relaxed m-0">
+                                        {line.notes}
+                                      </p>
+                                    </Show>
 
-                            <td class="py-5 px-4 align-top text-[12px] text-zinc-600 whitespace-nowrap space-y-1">
-                              <div class="font-medium text-zinc-800">
-                                Maks. {ord().revisionLimit}x revisi
-                              </div>
-                              <div class="text-zinc-500">{projectStatusLabel(ord().projectStatus)}</div>
-                              <Show when={props.service?.estimatedDays}>
-                                {(days) => (
-                                  <div class="text-zinc-500">Est. {days()} hari kerja</div>
-                                )}
-                              </Show>
-                            </td>
+                                    <Show when={!showUnitBreakdown() && ord().brief}>
+                                      <p class="text-[12.5px] text-zinc-600 mt-2 leading-relaxed whitespace-pre-line m-0">
+                                        {ord().brief}
+                                      </p>
+                                    </Show>
 
-                            <td class="py-5 pl-4 align-top text-right text-[15px] font-bold text-zinc-950 tabular-nums whitespace-nowrap">
-                              {formatCurrencyId(ord().totalAmount)}
-                            </td>
-                          </tr>
+                                    <Show when={deliverables().length > 0}>
+                                      <ul class="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[11.5px] text-zinc-500 list-none p-0 m-0">
+                                        <For each={deliverables()}>
+                                          {(deliv) => (
+                                            <li class="inline-flex items-center gap-1">
+                                              <span class="text-zinc-300 select-none">—</span>
+                                              <span>{deliv}</span>
+                                            </li>
+                                          )}
+                                        </For>
+                                      </ul>
+                                    </Show>
+                                  </td>
+
+                                  <Show
+                                    when={showUnitBreakdown()}
+                                    fallback={
+                                      <td class="py-4 px-4 align-top text-[12px] text-zinc-600 whitespace-nowrap space-y-1">
+                                        <div class="font-medium text-zinc-800">
+                                          Maks. {ord().revisionLimit}x revisi
+                                        </div>
+                                        <div class="text-zinc-500">
+                                          {projectStatusLabel(ord().projectStatus)}
+                                        </div>
+                                        <Show when={linkedSvc()?.estimatedDays}>
+                                          {(days) => (
+                                            <div class="text-zinc-500">
+                                              Est. {days()} hari kerja
+                                            </div>
+                                          )}
+                                        </Show>
+                                      </td>
+                                    }
+                                  >
+                                    <td class="py-4 px-3 align-top text-center text-[13px] font-medium text-zinc-700 tabular-nums whitespace-nowrap">
+                                      {qty()}
+                                    </td>
+                                    <td class="py-4 px-4 align-top text-right text-[13px] text-zinc-600 tabular-nums whitespace-nowrap">
+                                      {formatCurrencyId(line.unitPrice)}
+                                    </td>
+                                  </Show>
+
+                                  <td class="py-4 pl-4 align-top text-right text-[14.5px] font-bold text-zinc-950 tabular-nums whitespace-nowrap">
+                                    {formatCurrencyId(subtotal())}
+                                  </td>
+                                </tr>
+                              );
+                            }}
+                          </For>
                         </tbody>
                       </table>
+
+                      {/* Catatan Brief & Ketentuan Proyek (untuk pesanan multi-jasa) */}
+                      <Show when={showUnitBreakdown()}>
+                        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 rounded-lg bg-zinc-50 border border-zinc-200/80 px-4 py-3 text-[12px] text-zinc-600">
+                          <div class="space-y-1 min-w-0 flex-1">
+                            <div class="text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-400">
+                              Catatan &amp; Ketentuan Proyek
+                            </div>
+                            <Show
+                              when={ord().brief}
+                              fallback={
+                                <p class="m-0 text-zinc-500">
+                                  Cakupan layanan sesuai rincian paket di atas.
+                                </p>
+                              }
+                            >
+                              <p class="m-0 leading-relaxed whitespace-pre-line text-zinc-700">
+                                {ord().brief}
+                              </p>
+                            </Show>
+                          </div>
+                          <div class="shrink-0 sm:text-right text-[11.5px] text-zinc-500 space-y-0.5">
+                            <div class="font-semibold text-zinc-800">
+                              Maks. {ord().revisionLimit}x revisi
+                            </div>
+                            <div>{projectStatusLabel(ord().projectStatus)}</div>
+                          </div>
+                        </div>
+                      </Show>
                     </section>
 
                     {/* 4. Instruksi Pembayaran & Ringkasan Investasi */}
@@ -350,6 +436,26 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                       {/* Kanan: Ringkasan Finansial Editorial */}
                       <div class="sm:col-span-5 space-y-3">
                         <div class="space-y-2 text-[13px]">
+                          <Show when={adjustment() !== 0}>
+                            <div class="flex items-center justify-between gap-3 text-zinc-600">
+                              <span>Subtotal Layanan</span>
+                              <span class="font-medium text-zinc-800 tabular-nums">
+                                {formatCurrencyId(linesSubtotal())}
+                              </span>
+                            </div>
+                            <div class="flex items-center justify-between gap-3 text-zinc-600">
+                              <span>{adjustment() < 0 ? 'Diskon Paket' : 'Penyesuaian'}</span>
+                              <span
+                                class={`font-medium tabular-nums ${
+                                  adjustment() < 0 ? 'text-emerald-700' : 'text-zinc-800'
+                                }`}
+                              >
+                                {adjustment() < 0 ? '- ' : '+ '}
+                                {formatCurrencyId(Math.abs(adjustment()))}
+                              </span>
+                            </div>
+                          </Show>
+
                           <div class="flex items-center justify-between gap-3 text-zinc-600">
                             <span>Total Investasi</span>
                             <span class="font-semibold text-zinc-900 tabular-nums">
@@ -363,7 +469,9 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                               <span class="text-[11px] text-zinc-400">({paidPercent()}%)</span>
                             </span>
                             <span class="font-semibold text-emerald-700 tabular-nums">
-                              {ord().paidAmount > 0 ? `- ${formatCurrencyId(ord().paidAmount)}` : formatCurrencyId(0)}
+                              {ord().paidAmount > 0
+                                ? `- ${formatCurrencyId(ord().paidAmount)}`
+                                : formatCurrencyId(0)}
                             </span>
                           </div>
                         </div>

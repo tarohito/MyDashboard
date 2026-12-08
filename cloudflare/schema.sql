@@ -124,6 +124,7 @@ CREATE TABLE IF NOT EXISTS orders (
   client_whatsapp TEXT NOT NULL DEFAULT '',
   service_id TEXT,
   service_name TEXT NOT NULL,
+  items_json TEXT NOT NULL DEFAULT '[]',
   brief TEXT NOT NULL DEFAULT '',
   total_amount INTEGER NOT NULL DEFAULT 0,
   paid_amount INTEGER NOT NULL DEFAULT 0,

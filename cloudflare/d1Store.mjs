@@ -283,6 +283,14 @@ export function createD1CmsRepository(db) {
           clientWhatsapp: o.client_whatsapp || '',
           serviceId: o.service_id || undefined,
           serviceName: o.service_name,
+          items: (() => {
+            try {
+              const parsed = o.items_json ? JSON.parse(o.items_json) : [];
+              return Array.isArray(parsed) && parsed.length > 0 ? parsed : undefined;
+            } catch {
+              return undefined;
+            }
+          })(),
           brief: o.brief || '',
           totalAmount: Number(o.total_amount || 0),
           paidAmount: Number(o.paid_amount || 0),
