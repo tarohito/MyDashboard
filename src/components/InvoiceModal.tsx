@@ -156,7 +156,7 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                 <div class="modal-header no-print">
                   <div class="min-w-0">
                     <h2 id="invoice-modal-heading" class="modal-title truncate">
-                      Pratinjau Invoice · {ord().invoiceNumber}
+                      Cetak Invoice · {ord().invoiceNumber}
                     </h2>
                     <p class="text-[12px] text-[var(--text-muted)] mt-0.5">
                       Format siap cetak A4 &amp; simpan sebagai PDF untuk klien
@@ -165,7 +165,7 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                   <button
                     type="button"
                     class="modal-close"
-                    aria-label="Tutup pratinjau invoice"
+                    aria-label="Tutup cetak invoice"
                     onClick={props.onClose}
                   >
                     <CloseIcon size={17} />
@@ -587,10 +587,10 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                     type="button"
                     class="subview-back-btn"
                     disabled={printing() || exportingPdf()}
-                    onClick={() => void handlePrint()}
+                    onClick={handlePrint}
                   >
                     <PrinterIcon size={15} />
-                    <span>{printing() ? 'Menyiapkan...' : 'Cetak'}</span>
+                    <span>{printing() ? 'Menyiapkan...' : 'Cetak Invoice'}</span>
                   </button>
                   <button
                     type="button"

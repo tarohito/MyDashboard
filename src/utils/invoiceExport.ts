@@ -58,18 +58,15 @@ export function buildInvoiceFilename(order: OrderItem): string {
   return clientPart ? `${invPart} - ${clientPart}` : invPart;
 }
 
-/**
- * Cetak invoice secara sinkron langsung dari lembar A4 aktif di DOM.
- * Menjaga user-gesture activation di semua browser (Chrome, Edge, Firefox, Safari)
- * dan menghindari masalah iframe height:0 / stylesheet belum termuat di produksi.
- */
-export function printInvoiceElement(
-  _paperEl: HTMLElement | undefined,
-  order: OrderItem,
-): void {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
-  const docTitle = buildInvoiceFilename(order);
+function fallbackCurrentTabPrint(docTitle: string): void {
   const prevTitle = document.title;
   let restored = false;
 
@@ -81,12 +78,200 @@ export function printInvoiceElement(
 
   document.title = docTitle;
   window.addEventListener('afterprint', restoreTitle, { once: true });
-
   try {
     window.print();
   } finally {
-    // Pengaman bila browser tidak memicu event afterprint
     window.setTimeout(restoreTitle, 1500);
+  }
+}
+
+/**
+ * Buka lembar invoice A4 di tab baru secara sinkron (menjaga user gesture)
+ * lalu otomatis menampilkan dialog cetak bawaan browser setelah CSS, gambar, dan font siap.
+ */
+export function printInvoiceElement(
+  paperEl: HTMLElement | undefined,
+  order: OrderItem,
+): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+  const docTitle = buildInvoiceFilename(order);
+  if (!paperEl) {
+    fallbackCurrentTabPrint(docTitle);
+    return;
+  }
+
+  // Buka tab baru secara sinkron di dalam event klik agar tidak diblokir popup blocker
+  const printWin = window.open('', '_blank');
+  if (!printWin) {
+    fallbackCurrentTabPrint(docTitle);
+    return;
+  }
+
+  const clonedPaper = paperEl.cloneNode(true) as HTMLElement;
+  clonedPaper.querySelectorAll('img').forEach((img) => {
+    const rawSrc = img.getAttribute('src');
+    if (rawSrc) {
+      try {
+        img.setAttribute('src', new URL(rawSrc, window.location.href).href);
+      } catch {
+        // Biarkan src asli bila sudah data URL
+      }
+    }
+  });
+
+  const styleTags = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+    .map((node) => {
+      if (node.tagName === 'LINK') {
+        const href = node.getAttribute('href');
+        if (!href) return '';
+        try {
+          const absHref = new URL(href, window.location.href).href;
+          return `<link rel="stylesheet" href="${escapeHtml(absHref)}" />`;
+        } catch {
+          return '';
+        }
+      }
+      return `<style>${node.textContent ?? ''}</style>`;
+    })
+    .join('\n');
+
+  const html = `<!doctype html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(docTitle)}</title>
+  ${styleTags}
+  <style>
+    @page { size: A4 portrait; margin: 10mm; }
+    html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      min-height: 100vh !important;
+      height: auto !important;
+      overflow: auto !important;
+      background: #f3f4f8 !important;
+      color: #18181b !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .print-tab-bar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 24px;
+      background: #ffffff;
+      border-bottom: 1px solid #e4e4e7;
+    }
+    .print-tab-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #18181b;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .print-tab-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .print-tab-wrap {
+      max-width: 820px;
+      margin: 24px auto 40px;
+      padding: 0 16px;
+    }
+    .print-tab-wrap .invoice-paper {
+      width: 100%;
+      background: #ffffff !important;
+      color: #18181b !important;
+    }
+    @media print {
+      html, body {
+        background: #ffffff !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+      }
+      .no-print,
+      .print-tab-bar {
+        display: none !important;
+      }
+      .print-tab-wrap {
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .print-tab-wrap .invoice-paper {
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        overflow: visible !important;
+      }
+      tr, footer {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-tab-bar no-print">
+    <div class="print-tab-title">Cetak Invoice &middot; ${escapeHtml(docTitle)}</div>
+    <div class="print-tab-actions">
+      <button type="button" class="subview-back-btn" onclick="window.close()">Tutup</button>
+      <button type="button" class="btn-primary" onclick="window.print()">Cetak Invoice</button>
+    </div>
+  </div>
+  <main class="print-tab-wrap">
+    ${clonedPaper.outerHTML}
+  </main>
+  <script>
+    (function () {
+      var printed = false;
+      function triggerPrint() {
+        if (printed) return;
+        printed = true;
+        try {
+          window.focus();
+          window.print();
+        } catch (e) {}
+      }
+      function waitAndPrint() {
+        var fontsReady = (document.fonts && document.fonts.ready)
+          ? document.fonts.ready.catch(function () {})
+          : Promise.resolve();
+        Promise.resolve(fontsReady).then(function () {
+          setTimeout(triggerPrint, 120);
+        });
+      }
+      if (document.readyState === 'complete') {
+        waitAndPrint();
+      } else {
+        window.addEventListener('load', waitAndPrint, { once: true });
+      }
+      setTimeout(triggerPrint, 1600);
+    })();
+  </script>
+</body>
+</html>`;
+
+  try {
+    printWin.document.open();
+    printWin.document.write(html);
+    printWin.document.close();
+  } catch {
+    try {
+      printWin.close();
+    } catch {
+      // ignore
+    }
+    fallbackCurrentTabPrint(docTitle);
   }
 }
 

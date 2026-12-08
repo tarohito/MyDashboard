@@ -732,12 +732,12 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
               </div>
             </form>
 
-            {/* Pratinjau Invoice */}
+            {/* Cetak Invoice */}
             <aside class="lg:col-span-5 lg:sticky lg:top-6">
               <section class={`${cardClass} space-y-4`}>
                 <div class="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
                   <h2 class="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                    Pratinjau
+                    Cetak Invoice
                   </h2>
                   <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300">
                     {paymentChannelTab()}

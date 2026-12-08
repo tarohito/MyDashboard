@@ -189,7 +189,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
     const waUrl = buildWhatsappUrl(order);
     return [
       {
-        label: 'Pratinjau & Cetak Invoice',
+        label: 'Cetak Invoice',
         icon: () => <PrinterIcon size={15} />,
         onClick: () => setInvoiceOrder(order),
       },
@@ -506,7 +506,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
                               <button
                                 type="button"
                                 class="font-mono font-medium text-[var(--text-secondary)] hover:text-[var(--brand-primary)] hover:underline cursor-pointer transition-colors"
-                                title="Buka pratinjau invoice"
+                                title="Cetak invoice"
                                 onClick={() => setInvoiceOrder(order)}
                               >
                                 {order.invoiceNumber}
