@@ -26,6 +26,7 @@ import {
   EditIcon,
   PlusIcon,
   SearchIcon,
+  ServicesIcon,
   TrashIcon,
 } from './Icons';
 import { NumberInput } from './NumberInput';
@@ -35,8 +36,9 @@ import { focusFirstInvalidField, validateRequiredText } from '../utils/formValid
 
 interface ServicesViewProps {
   store: DashboardStore;
-  createTrigger: number;
+  createTrigger?: number;
   onCreateOrderFromService: (serviceId: string) => void;
+  onOpenOrders?: () => void;
 }
 
 type CategoryFilter = 'ALL' | ServiceCategory;
@@ -98,9 +100,9 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
     setModalOpen(true);
   };
 
-  let lastTrigger = props.createTrigger;
+  let lastTrigger = props.createTrigger ?? 0;
   createEffect(() => {
-    const t = props.createTrigger;
+    const t = props.createTrigger ?? 0;
     if (t > lastTrigger) {
       lastTrigger = t;
       openCreateModal();
@@ -169,8 +171,203 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
     }
   };
 
+  const catalogSummary = createMemo(() => {
+    const all = props.store.services();
+    const activeList = all.filter((s) => s.active);
+    const byCategory = {
+      Website: all.filter((s) => s.category === 'Website').length,
+      'Desain UI/UX': all.filter((s) => s.category === 'Desain UI/UX').length,
+      Branding: all.filter((s) => s.category === 'Branding').length,
+      Maintenance: all.filter((s) => s.category === 'Maintenance').length,
+    };
+    const featuredPrimary = activeList[0] ?? all[0] ?? null;
+    const featuredSecondary = activeList[1] ?? all[1] ?? null;
+    return {
+      total: all.length,
+      activeCount: activeList.length,
+      byCategory,
+      featuredPrimary,
+      featuredSecondary,
+    };
+  });
+
   return (
-    <div class="space-y-4">
+    <div class="space-y-5">
+      {/* Hero Banner Katalog Produk / Jasa (gaya seragam Dasbor, ilustrasi khas produk & jasa) */}
+      <section
+        aria-label="Katalog Produk dan Jasa"
+        class="relative overflow-hidden rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]"
+      >
+        {/* Sapuan gradasi studio kreatif kanan-ke-kiri */}
+        <div
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#dce7ff]/85 via-[#ece6ff]/45 to-transparent dark:from-[#673de6]/24 dark:via-[#0ea5e9]/10 dark:to-transparent"
+        />
+
+        <div class="relative flex flex-col md:flex-row items-stretch justify-between gap-6 px-6 py-6 sm:px-8 sm:py-7 min-h-[196px]">
+          {/* Kiri: Judul, Deskripsi & Tombol Aksi */}
+          <div class="flex flex-col justify-center gap-3 max-w-md z-10">
+            <h1 class="text-[24px] sm:text-[26px] font-semibold tracking-tight leading-[1.2] text-[var(--text-primary)] m-0">
+              Katalog Produk / Jasa
+            </h1>
+            <p class="text-[13.5px] leading-relaxed text-[var(--text-secondary)] m-0">
+              Susun paket website, desain UI/UX, branding, dan maintenance lengkap dengan tarif, estimasi pengerjaan, dan output untuk pesanan &amp; invoice.
+            </p>
+            <div class="flex flex-wrap items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                class="btn-primary"
+                onClick={openCreateModal}
+              >
+                <PlusIcon size={16} />
+                <span>Tambah Produk / Jasa</span>
+              </button>
+              <Show when={props.onOpenOrders}>
+                <button
+                  type="button"
+                  class="subview-back-btn"
+                  onClick={() => props.onOpenOrders?.()}
+                >
+                  Lihat pesanan
+                </button>
+              </Show>
+            </div>
+          </div>
+
+          {/* Kanan: Ilustrasi Kartu Produk & Jasa Berlapis */}
+          <div
+            aria-hidden="true"
+            class="hidden md:block relative w-[360px] lg:w-[410px] shrink-0 select-none"
+          >
+            {/* Lencana ikon miring khas Produk / Jasa */}
+            <div class="absolute left-0 bottom-7 z-20 w-12 h-12 rounded-[14px] bg-[var(--brand-primary)] text-white shadow-lg shadow-[#673de6]/30 -rotate-12 inline-flex items-center justify-center">
+              <ServicesIcon size={22} />
+            </div>
+
+            {/* Kartu pratinjau paket produk / jasa di belakang */}
+            <div class="absolute left-7 right-0 -bottom-7 rounded-t-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-md p-4 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[12.5px] font-semibold text-[var(--text-primary)]">
+                  Paket Unggulan
+                </span>
+                <span class="text-[10.5px] font-medium text-[var(--text-muted)] tabular-nums">
+                  {catalogSummary().activeCount} aktif
+                </span>
+              </div>
+
+              {/* Baris 1: Pratinjau produk / jasa utama */}
+              <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--surface-subtle)]">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  {/* Ikon visual miniatur wireframe website / UI */}
+                  <div class="w-11 h-9 rounded-lg bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-400 shrink-0 p-1.5 flex flex-col justify-between">
+                    <div class="flex items-center gap-0.5">
+                      <span class="w-1 h-1 rounded-full bg-white/85" />
+                      <span class="w-1 h-1 rounded-full bg-white/60" />
+                      <span class="w-1 h-1 rounded-full bg-white/40" />
+                    </div>
+                    <div class="space-y-0.5">
+                      <span class="block h-1 w-6 rounded-full bg-white/90" />
+                      <span class="block h-1 w-4 rounded-full bg-white/55" />
+                    </div>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-[11.5px] font-semibold text-[var(--text-primary)] truncate">
+                      {catalogSummary().featuredPrimary?.name ?? 'Landing Page Bisnis'}
+                    </div>
+                    <div class="text-[10px] text-[var(--text-muted)] truncate">
+                      {catalogSummary().featuredPrimary
+                        ? `${catalogSummary().featuredPrimary.category} · Est. ${catalogSummary().featuredPrimary.estimatedDays} hari`
+                        : 'Website · Est. 7 hari'}
+                    </div>
+                  </div>
+                </div>
+                <div class="text-right shrink-0 pl-2 border-l border-[var(--border-subtle)]">
+                  <div class="text-[9.5px] text-[var(--text-muted)]">Mulai dari</div>
+                  <div class="text-[11px] font-bold text-[var(--text-primary)] tabular-nums">
+                    {formatCurrencyId(catalogSummary().featuredPrimary?.price ?? 3500000)}
+                  </div>
+                </div>
+              </div>
+
+              {/* Baris 2 mengintip: Pratinjau branding / paket kedua */}
+              <div class="flex items-center justify-between gap-2.5 p-2 rounded-xl bg-[var(--surface-subtle)] opacity-75">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  {/* Ikon visual miniatur palet desain & branding */}
+                  <div class="w-11 h-7 rounded-lg bg-gradient-to-br from-fuchsia-500 via-rose-500 to-amber-400 shrink-0 flex items-center justify-center gap-1">
+                    <span class="w-2 h-2 rounded-full bg-white/95" />
+                    <span class="w-2 h-2 rounded-full bg-white/65" />
+                    <span class="w-2 h-2 rounded-full bg-white/40" />
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-[11px] font-medium text-[var(--text-primary)] truncate">
+                      {catalogSummary().featuredSecondary?.name ?? 'Identitas Merek & UI Kit'}
+                    </div>
+                  </div>
+                </div>
+                <span class="text-[10.5px] font-semibold text-[var(--text-secondary)] tabular-nums shrink-0">
+                  {formatCurrencyId(catalogSummary().featuredSecondary?.price ?? 4500000)}
+                </span>
+              </div>
+            </div>
+
+            {/* Kartu melayang ringkasan kategori produk & jasa */}
+            <div class="absolute right-4 -top-1 z-30 w-[184px] rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-[var(--shadow-popover)] p-3.5">
+              <div class="text-[10.5px] font-medium text-[var(--text-muted)]">
+                Katalog aktif
+              </div>
+              <div class="mt-0.5 flex items-baseline gap-1.5">
+                <strong class="text-[18px] font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
+                  {catalogSummary().activeCount}
+                </strong>
+                <span class="text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
+                  / {catalogSummary().total} item
+                </span>
+              </div>
+
+              {/* 4 Pilar Kategori Produk & Jasa */}
+              <div class="mt-2.5 grid grid-cols-2 gap-1.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                <div class="flex items-center justify-between gap-1 px-2 py-1 rounded-md bg-[var(--surface-subtle)]">
+                  <span class="inline-flex items-center gap-1 truncate">
+                    <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
+                    Web
+                  </span>
+                  <span class="font-bold text-[var(--text-primary)] tabular-nums">
+                    {catalogSummary().byCategory.Website}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between gap-1 px-2 py-1 rounded-md bg-[var(--surface-subtle)]">
+                  <span class="inline-flex items-center gap-1 truncate">
+                    <span class="w-1.5 h-1.5 rounded-full bg-violet-500 shrink-0" />
+                    UI/UX
+                  </span>
+                  <span class="font-bold text-[var(--text-primary)] tabular-nums">
+                    {catalogSummary().byCategory['Desain UI/UX']}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between gap-1 px-2 py-1 rounded-md bg-[var(--surface-subtle)]">
+                  <span class="inline-flex items-center gap-1 truncate">
+                    <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+                    Brand
+                  </span>
+                  <span class="font-bold text-[var(--text-primary)] tabular-nums">
+                    {catalogSummary().byCategory.Branding}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between gap-1 px-2 py-1 rounded-md bg-[var(--surface-subtle)]">
+                  <span class="inline-flex items-center gap-1 truncate">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                    Maint.
+                  </span>
+                  <span class="font-bold text-[var(--text-primary)] tabular-nums">
+                    {catalogSummary().byCategory.Maintenance}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <Show when={props.store.servicesSyncError()}>
         {(errMsg) => (
           <div

@@ -163,7 +163,6 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
   const [orderEditorOpen, setOrderEditorOpen] = createSignal(false);
   const [editingOrder, setEditingOrder] = createSignal<OrderItem | null>(null);
   const [preselectedServiceId, setPreselectedServiceId] = createSignal<string | null>(null);
-  const [createServiceTrigger, setCreateServiceTrigger] = createSignal(0);
   let keepOrderEditorOnNextNav = false;
 
   // Tag Modal state
@@ -655,77 +654,64 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           props.activeNav === 'view-site' ? 'flex flex-col gap-4 !pb-6' : 'space-y-5'
         }`}
       >
-      {/* Page Header */}
-      <div class="flex flex-wrap items-start justify-between gap-4">
-        <div class="space-y-1">
-          <h1 class="text-[22px] font-semibold tracking-tight text-[var(--text-primary)] leading-tight">
-            {pageTitleText()}
-          </h1>
-          <p class="text-[13px] text-[var(--text-secondary)]">
-            {NAV_SUBTITLES[props.activeNav]}
-          </p>
-        </div>
+      {/* Page Header (halaman Katalog Produk / Jasa memakai Hero Banner khusus) */}
+      <Show when={!(props.activeNav === 'services' && canManageOrders(props.currentUser.role))}>
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="space-y-1">
+            <h1 class="text-[22px] font-semibold tracking-tight text-[var(--text-primary)] leading-tight">
+              {pageTitleText()}
+            </h1>
+            <p class="text-[13px] text-[var(--text-secondary)]">
+              {NAV_SUBTITLES[props.activeNav]}
+            </p>
+          </div>
 
-        <div class="flex items-center gap-2 shrink-0">
-          <Show when={props.activeNav === 'posts'}>
-            <button type="button" class="btn-primary" onClick={openNewPostModal}>
-              <PlusIcon size={16} />
-              <span>Tulis Postingan</span>
-            </button>
-          </Show>
-          <Show
-            when={
-              props.activeNav === 'orders' &&
-              canManageOrders(props.currentUser.role)
-            }
-          >
-            <button
-              type="button"
-              class="btn-primary"
-              onClick={() => openNewOrderEditor()}
+          <div class="flex items-center gap-2 shrink-0">
+            <Show when={props.activeNav === 'posts'}>
+              <button type="button" class="btn-primary" onClick={openNewPostModal}>
+                <PlusIcon size={16} />
+                <span>Tulis Postingan</span>
+              </button>
+            </Show>
+            <Show
+              when={
+                props.activeNav === 'orders' &&
+                canManageOrders(props.currentUser.role)
+              }
             >
-              <PlusIcon size={16} />
-              <span>Buat Pesanan</span>
-            </button>
-          </Show>
-          <Show
-            when={
-              props.activeNav === 'services' &&
-              canManageOrders(props.currentUser.role)
-            }
-          >
-            <button
-              type="button"
-              class="btn-primary"
-              onClick={() => setCreateServiceTrigger((n) => n + 1)}
+              <button
+                type="button"
+                class="btn-primary"
+                onClick={() => openNewOrderEditor()}
+              >
+                <PlusIcon size={16} />
+                <span>Buat Pesanan</span>
+              </button>
+            </Show>
+            <Show
+              when={
+                props.activeNav === 'tags' &&
+                canManageTags(props.currentUser.role)
+              }
             >
-              <PlusIcon size={16} />
-              <span>Tambah Produk / Jasa</span>
-            </button>
-          </Show>
-          <Show
-            when={
-              props.activeNav === 'tags' &&
-              canManageTags(props.currentUser.role)
-            }
-          >
-            <button type="button" class="btn-primary" onClick={openNewTagModal}>
-              <PlusIcon size={16} />
-              <span>Tambah Kategori</span>
-            </button>
-          </Show>
-          <Show when={props.activeNav === 'users' && canManageUsers(props.currentUser.role)}>
-            <button
-              type="button"
-              class="btn-primary"
-              onClick={() => setCreateUserTrigger((n) => n + 1)}
-            >
-              <PlusIcon size={16} />
-              <span>Tambah Pengguna</span>
-            </button>
-          </Show>
+              <button type="button" class="btn-primary" onClick={openNewTagModal}>
+                <PlusIcon size={16} />
+                <span>Tambah Kategori</span>
+              </button>
+            </Show>
+            <Show when={props.activeNav === 'users' && canManageUsers(props.currentUser.role)}>
+              <button
+                type="button"
+                class="btn-primary"
+                onClick={() => setCreateUserTrigger((n) => n + 1)}
+              >
+                <PlusIcon size={16} />
+                <span>Tambah Pengguna</span>
+              </button>
+            </Show>
+          </div>
         </div>
-      </div>
+      </Show>
 
       <Switch>
         {/* 1. DASBOR */}
@@ -1539,12 +1525,12 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           >
             <ServicesView
               store={props.store}
-              createTrigger={createServiceTrigger()}
               onCreateOrderFromService={(svcId) => {
                 keepOrderEditorOnNextNav = true;
                 props.onSelectNav('orders');
                 openNewOrderEditor(svcId);
               }}
+              onOpenOrders={() => props.onSelectNav('orders')}
             />
           </Show>
         </Match>
