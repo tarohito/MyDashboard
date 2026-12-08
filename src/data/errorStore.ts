@@ -8,7 +8,7 @@ export interface AppNotification {
   severity: NotificationSeverity;
   title?: string;
   message: string;
-  /** Persistent notifications stay until manually dismissed (default true for errors). */
+  /** Persistent notifications stay until manually dismissed (default false). */
   persistent: boolean;
   durationMs: number;
   createdAt: number;
@@ -21,7 +21,8 @@ export interface NotifyOptions {
 }
 
 const MAX_NOTIFICATIONS = 5;
-const DEDUPE_WINDOW_MS = 3000;
+const DEFAULT_DURATION_MS = 4000;
+const DEDUPE_WINDOW_MS = 4000;
 
 const [notifications, setNotifications] = createSignal<AppNotification[]>([]);
 const [isOffline, setIsOffline] = createSignal(
@@ -79,8 +80,8 @@ export function pushNotification(
   }
 
   const id = `notif-${now}-${Math.random().toString(36).slice(2, 7)}`;
-  const persistent = options.persistent ?? severity === 'error';
-  const durationMs = options.durationMs ?? (severity === 'warning' ? 6500 : 4500);
+  const persistent = options.persistent ?? false;
+  const durationMs = options.durationMs ?? DEFAULT_DURATION_MS;
 
   const entry: AppNotification = {
     id,
@@ -104,7 +105,7 @@ export function notifyError(err: unknown, options: NotifyOptions = {}): string |
   const message = getErrorMessage(err);
   return pushNotification('error', message, {
     title: options.title ?? 'Terjadi Kesalahan',
-    persistent: options.persistent ?? true,
+    persistent: options.persistent ?? false,
     durationMs: options.durationMs,
   });
 }

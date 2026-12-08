@@ -57,17 +57,36 @@ interface ToastItemProps {
 const ToastItem: Component<ToastItemProps> = (props) => {
   const [paused, setPaused] = createSignal(false);
   let timer: number | undefined;
+  let remainingMs = props.item.durationMs;
+  let startedAt = 0;
 
   createEffect(() => {
     if (timer !== undefined) {
       window.clearTimeout(timer);
       timer = undefined;
     }
-    if (props.item.persistent || paused()) return;
 
-    timer = window.setTimeout(() => {
+    if (props.item.persistent) return;
+
+    if (paused()) {
+      if (startedAt > 0) {
+        remainingMs = Math.max(0, remainingMs - (Date.now() - startedAt));
+        startedAt = 0;
+      }
+      return;
+    }
+
+    if (remainingMs <= 0) {
       props.onDismiss(props.item.id, false);
-    }, props.item.durationMs);
+      return;
+    }
+
+    startedAt = Date.now();
+    timer = window.setTimeout(() => {
+      startedAt = 0;
+      remainingMs = 0;
+      props.onDismiss(props.item.id, false);
+    }, remainingMs);
 
     onCleanup(() => {
       if (timer !== undefined) {
