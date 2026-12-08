@@ -314,7 +314,7 @@ export const TrashView: Component<TrashViewProps> = (props) => {
                 aria-current={isActive() ? 'page' : undefined}
                 class={`relative inline-flex items-center gap-2 px-3.5 py-2.5 text-[13.5px] whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                   isActive()
-                    ? 'text-[var(--text-primary)] font-semibold'
+                    ? 'text-[var(--brand-primary)] dark:text-violet-300 font-semibold'
                     : 'text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)]'
                 }`}
                 onClick={(e) => {
