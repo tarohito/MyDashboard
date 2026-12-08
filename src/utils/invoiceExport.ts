@@ -1,3 +1,4 @@
+import { jsPDF } from 'jspdf';
 import {
   formatCurrencyId,
   getOrderServiceLines,
@@ -57,204 +58,55 @@ export function buildInvoiceFilename(order: OrderItem): string {
   return clientPart ? `${invPart} - ${clientPart}` : invPart;
 }
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 /**
- * Cetak invoice lewat iframe terisolasi A4 agar bersih dari layout dashboard,
- * tidak terpotong pada multi-halaman, dan otomatis memakai nama file invoice.
+ * Cetak invoice secara sinkron langsung dari lembar A4 aktif di DOM.
+ * Menjaga user-gesture activation di semua browser (Chrome, Edge, Firefox, Safari)
+ * dan menghindari masalah iframe height:0 / stylesheet belum termuat di produksi.
  */
-export async function printInvoiceElement(
-  paperEl: HTMLElement | undefined,
+export function printInvoiceElement(
+  _paperEl: HTMLElement | undefined,
   order: OrderItem,
-): Promise<void> {
+): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
   const docTitle = buildInvoiceFilename(order);
+  const prevTitle = document.title;
+  let restored = false;
 
-  if (!paperEl || typeof document === 'undefined') {
-    const prevTitle = document.title;
-    document.title = docTitle;
-    try {
-      window.print();
-    } finally {
-      setTimeout(() => {
-        document.title = prevTitle;
-      }, 600);
-    }
-    return;
-  }
-
-  // Kloning konten invoice dan pastikan URL gambar absolut
-  const clonedPaper = paperEl.cloneNode(true) as HTMLElement;
-  clonedPaper.querySelectorAll('img').forEach((img) => {
-    const rawSrc = img.getAttribute('src');
-    if (rawSrc) {
-      try {
-        img.setAttribute('src', new URL(rawSrc, window.location.href).href);
-      } catch {
-        // Biarkan src asli bila sudah data URL
-      }
-    }
-  });
-
-  // Salin stylesheet aktif agar gaya Tailwind & tipografi identik 1:1
-  const styleNodes = Array.from(
-    document.querySelectorAll('link[rel="stylesheet"], style'),
-  )
-    .map((node) => {
-      if (node.tagName === 'LINK') {
-        const href = node.getAttribute('href');
-        if (!href) return '';
-        try {
-          const absHref = new URL(href, window.location.href).href;
-          return `<link rel="stylesheet" href="${escapeHtml(absHref)}" />`;
-        } catch {
-          return '';
-        }
-      }
-      return `<style>${node.textContent ?? ''}</style>`;
-    })
-    .join('\n');
-
-  const iframe = document.createElement('iframe');
-  iframe.setAttribute('aria-hidden', 'true');
-  iframe.style.position = 'fixed';
-  iframe.style.right = '0';
-  iframe.style.bottom = '0';
-  iframe.style.width = '210mm';
-  iframe.style.height = '0';
-  iframe.style.border = '0';
-  iframe.style.opacity = '0';
-  iframe.style.pointerEvents = 'none';
-  document.body.appendChild(iframe);
-
-  const cleanup = () => {
-    if (iframe.parentNode) {
-      iframe.parentNode.removeChild(iframe);
-    }
+  const restoreTitle = () => {
+    if (restored) return;
+    restored = true;
+    document.title = prevTitle;
   };
 
+  document.title = docTitle;
+  window.addEventListener('afterprint', restoreTitle, { once: true });
+
   try {
-    const frameDoc = iframe.contentDocument ?? iframe.contentWindow?.document;
-    const frameWin = iframe.contentWindow;
-    if (!frameDoc || !frameWin) {
-      cleanup();
-      window.print();
-      return;
-    }
-
-    frameDoc.open();
-    frameDoc.write(`<!doctype html>
-<html lang="id">
-<head>
-  <meta charset="utf-8" />
-  <title>${escapeHtml(docTitle)}</title>
-  ${styleNodes}
-  <style>
-    @page { size: A4 portrait; margin: 10mm; }
-    html, body {
-      margin: 0 !important;
-      padding: 0 !important;
-      height: auto !important;
-      min-height: 0 !important;
-      overflow: visible !important;
-      background: #ffffff !important;
-      color: #18181b !important;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
-    }
-    .invoice-paper {
-      width: 100% !important;
-      max-width: 100% !important;
-      border: none !important;
-      border-radius: 0 !important;
-      box-shadow: none !important;
-      background: #ffffff !important;
-      overflow: visible !important;
-    }
-    tr, footer {
-      break-inside: avoid;
-      page-break-inside: avoid;
-    }
-  </style>
-</head>
-<body>${clonedPaper.outerHTML}</body>
-</html>`);
-    frameDoc.close();
-
-    // Tunggu gambar dan font siap sebelum dialog cetak terbuka
-    await new Promise<void>((resolve) => {
-      let settled = false;
-      const done = () => {
-        if (!settled) {
-          settled = true;
-          resolve();
-        }
-      };
-
-      const imgs = Array.from(frameDoc.images);
-      const imgPromises = imgs.map((img) =>
-        img.complete
-          ? Promise.resolve()
-          : new Promise<void>((res) => {
-              img.addEventListener('load', () => res(), { once: true });
-              img.addEventListener('error', () => res(), { once: true });
-            }),
-      );
-
-      const fontsReady =
-        'fonts' in frameDoc && frameDoc.fonts?.ready
-          ? frameDoc.fonts.ready.then(() => undefined).catch(() => undefined)
-          : Promise.resolve();
-
-      Promise.all([...imgPromises, fontsReady]).then(() => {
-        setTimeout(done, 80);
-      });
-      setTimeout(done, 900);
-    });
-
-    const prevTitle = document.title;
-    document.title = docTitle;
-    frameWin.addEventListener(
-      'afterprint',
-      () => {
-        document.title = prevTitle;
-        cleanup();
-      },
-      { once: true },
-    );
-
-    frameWin.focus();
-    frameWin.print();
-
-    // Pengaman bila browser tidak memicu afterprint
-    setTimeout(() => {
-      document.title = prevTitle;
-      cleanup();
-    }, 60000);
-  } catch {
-    cleanup();
-    const prevTitle = document.title;
-    document.title = docTitle;
-    try {
-      window.print();
-    } finally {
-      setTimeout(() => {
-        document.title = prevTitle;
-      }, 600);
-    }
+    window.print();
+  } finally {
+    // Pengaman bila browser tidak memicu event afterprint
+    window.setTimeout(restoreTitle, 1500);
   }
 }
 
 async function rasterizeLogoToPng(logoUrl: string): Promise<string | null> {
   if (!logoUrl || typeof document === 'undefined') return null;
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value: string | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve(value);
+    };
+
+    const timer = window.setTimeout(() => finish(null), 1200);
     const img = new Image();
     img.crossOrigin = 'anonymous';
+    img.width = 128;
+    img.height = 128;
+
     img.onload = () => {
       try {
         const size = 128;
@@ -263,23 +115,41 @@ async function rasterizeLogoToPng(logoUrl: string): Promise<string | null> {
         canvas.height = size;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          resolve(null);
+          finish(null);
           return;
         }
         ctx.drawImage(img, 0, 0, size, size);
-        resolve(canvas.toDataURL('image/png'));
+        finish(canvas.toDataURL('image/png'));
       } catch {
-        resolve(null);
+        finish(null);
       }
     };
-    img.onerror = () => resolve(null);
+    img.onerror = () => finish(null);
     img.src = logoUrl;
   });
 }
 
+function triggerPdfBlobDownload(doc: jsPDF, filename: string): void {
+  try {
+    const pdfBlob = doc.output('blob');
+    const blobUrl = URL.createObjectURL(pdfBlob);
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = filename;
+    link.rel = 'noopener';
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+  } catch {
+    doc.save(filename);
+  }
+}
+
 /**
  * Buat & unduh langsung file PDF A4 vektor (teks tajam & bisa diseleksi)
- * mengikuti gaya editorial agensi kreatif Rolab Creative Studio.
+ * mengikuti gaya editorial agensi kreatif sesuai Pengaturan Invoice aktif.
  */
 export async function downloadInvoicePdf(
   order: OrderItem,
@@ -287,7 +157,6 @@ export async function downloadInvoicePdf(
   logoUrl = '',
   invoiceSettings: InvoiceSettings = appSettings().invoice,
 ): Promise<string> {
-  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -837,6 +706,6 @@ export async function downloadInvoicePdf(
   }
 
   const filename = `${buildInvoiceFilename(order)}.pdf`;
-  doc.save(filename);
+  triggerPdfBlobDownload(doc, filename);
   return filename;
 }

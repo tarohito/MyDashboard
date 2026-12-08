@@ -75,7 +75,8 @@ export function getErrorMessage(
     if (!msg) return fallback;
     if (
       err.name === 'TypeError' &&
-      /failed to fetch|networkerror|load failed/i.test(msg)
+      /failed to fetch|networkerror|load failed/i.test(msg) &&
+      !/dynamically imported module/i.test(msg)
     ) {
       return 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
     }

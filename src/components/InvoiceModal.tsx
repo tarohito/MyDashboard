@@ -107,11 +107,11 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
         const [printing, setPrinting] = createSignal(false);
         const [exportingPdf, setExportingPdf] = createSignal(false);
 
-        const handlePrint = async () => {
+        const handlePrint = () => {
           if (printing()) return;
           setPrinting(true);
           try {
-            await printInvoiceElement(paperRef, ord());
+            printInvoiceElement(paperRef, ord());
           } catch (err) {
             notifyError(err, { title: 'Gagal Membuka Cetak' });
           } finally {

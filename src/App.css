@@ -2550,11 +2550,14 @@ td .select-dropdown-wrap {
     min-height: 0 !important;
     overflow: visible !important;
     background: #ffffff !important;
+    color: #18181b !important;
     margin: 0 !important;
     padding: 0 !important;
   }
 
-  #root {
+  #root,
+  .notif-stack,
+  .no-print {
     display: none !important;
   }
 
@@ -2568,6 +2571,7 @@ td .select-dropdown-wrap {
     -webkit-backdrop-filter: none !important;
     animation: none !important;
     height: auto !important;
+    overflow: visible !important;
   }
 
   .invoice-print-sheet {
@@ -2575,18 +2579,23 @@ td .select-dropdown-wrap {
     max-height: none !important;
     width: 100% !important;
     border: none !important;
+    border-radius: 0 !important;
     box-shadow: none !important;
     padding: 0 !important;
+    margin: 0 !important;
     background: #ffffff !important;
     overflow: visible !important;
     animation: none !important;
   }
 
   .invoice-paper {
+    width: 100% !important;
+    max-width: 100% !important;
     border: none !important;
     border-radius: 0 !important;
     box-shadow: none !important;
     background: #ffffff !important;
+    color: #18181b !important;
     overflow: visible !important;
   }
 
@@ -2594,9 +2603,5 @@ td .select-dropdown-wrap {
   .invoice-paper footer {
     break-inside: avoid;
     page-break-inside: avoid;
-  }
-
-  .no-print {
-    display: none !important;
   }
 }

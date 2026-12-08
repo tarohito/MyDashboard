@@ -7,6 +7,9 @@ export default defineConfig({
     tailwindcss(),
     solid({ hot: true }),
   ],
+  optimizeDeps: {
+    include: ['jspdf'],
+  },
   server: {
     host: true,
     port: 5173,
