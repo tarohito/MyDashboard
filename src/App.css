@@ -840,6 +840,72 @@ html.is-dragging-nav * {
   box-shadow: 0 0 0 3px rgba(103, 61, 230, 0.12);
 }
 
+.domain-input[type='number'] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.domain-input[type='number']::-webkit-inner-spin-button,
+.domain-input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.number-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.number-input-field {
+  padding-right: 30px;
+}
+
+.number-input-steppers {
+  position: absolute;
+  right: 4px;
+  top: 3px;
+  bottom: 3px;
+  width: 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.number-input-step-btn {
+  width: 20px;
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.78;
+  transition: background-color 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+}
+
+.number-input-step-btn:hover:not(:disabled) {
+  background-color: var(--menu-item-hover);
+  color: var(--text-primary);
+  opacity: 1;
+}
+
+.number-input-step-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.number-input-step-btn:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
 .tag-pill {
   display: inline-flex;
   align-items: center;

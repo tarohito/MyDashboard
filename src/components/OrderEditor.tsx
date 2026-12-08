@@ -25,6 +25,7 @@ import { focusFirstInvalidField, validateRequiredText } from '../utils/formValid
 import { ConfirmModal } from './ConfirmModal';
 import { FieldError } from './FieldError';
 import { DockPanelIcon, PlusIcon, ServicesIcon, TrashIcon } from './Icons';
+import { NumberInput } from './NumberInput';
 import { SelectDropdown } from './SelectDropdown';
 
 export type OrderEditorPayload = Omit<
@@ -634,19 +635,17 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                           </div>
                         </div>
 
-                        {/* Baris 2: Qty (proporsional 92px) + Harga Satuan (luas) */}
-                        <div class="grid grid-cols-1 sm:grid-cols-[96px_1fr] gap-3.5">
+                        {/* Baris 2: Qty + Harga Satuan */}
+                        <div class="grid grid-cols-1 sm:grid-cols-[104px_1fr] gap-3.5">
                           <div class="form-field">
                             <label for={`editor-order-line-qty-${index()}`}>Qty</label>
-                            <input
+                            <NumberInput
                               id={`editor-order-line-qty-${index()}`}
-                              type="number"
-                              min="1"
-                              max="99"
-                              class="domain-input tabular-nums"
+                              min={1}
+                              max={99}
                               value={line.qty}
-                              onInput={(e) => {
-                                setLines(index(), 'qty', e.currentTarget.value);
+                              onValueChange={(val) => {
+                                setLines(index(), 'qty', val);
                                 syncTotalFromLines();
                               }}
                             />
@@ -1086,26 +1085,22 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                 <div class="grid grid-cols-2 gap-3">
                   <div class="form-field">
                     <label for="editor-order-rev-used">Revisi Dipakai</label>
-                    <input
+                    <NumberInput
                       id="editor-order-rev-used"
-                      type="number"
-                      min="0"
-                      max="20"
-                      class="domain-input tabular-nums"
+                      min={0}
+                      max={20}
                       value={revisionUsed()}
-                      onInput={(e) => setRevisionUsed(e.currentTarget.value)}
+                      onValueChange={setRevisionUsed}
                     />
                   </div>
                   <div class="form-field">
                     <label for="editor-order-rev-limit">Maks. Revisi</label>
-                    <input
+                    <NumberInput
                       id="editor-order-rev-limit"
-                      type="number"
-                      min="0"
-                      max="20"
-                      class="domain-input tabular-nums"
+                      min={0}
+                      max={20}
                       value={revisionLimit()}
-                      onInput={(e) => setRevisionLimit(e.currentTarget.value)}
+                      onValueChange={setRevisionLimit}
                     />
                   </div>
                 </div>

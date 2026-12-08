@@ -1,6 +1,6 @@
 import { For, Show, createSignal, onCleanup, onMount, type Component } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import { CheckIcon, ChevronDownIcon, ChevronsUpDownIcon } from './Icons';
+import { CheckIcon, ChevronDownIcon } from './Icons';
 
 export interface SelectOption<T extends string = string> {
   value: T;
@@ -122,18 +122,11 @@ export function SelectDropdown<T extends string = string>(
         aria-expanded={isOpen()}
         onClick={toggleOpen}
       >
-        <span>{selectedOption()?.label ?? props.value}</span>
-        <Show
-          when={hasDescriptions() && props.variant !== 'pill'}
-          fallback={
-            <ChevronDownIcon
-              size={14}
-              class={`select-chevron ${isOpen() ? 'is-open' : ''}`}
-            />
-          }
-        >
-          <ChevronsUpDownIcon size={15} class="select-chevron shrink-0" />
-        </Show>
+        <span class="truncate">{selectedOption()?.label ?? props.value}</span>
+        <ChevronDownIcon
+          size={14}
+          class={`select-chevron ${isOpen() ? 'is-open' : ''}`}
+        />
       </button>
 
       <Show when={isOpen()}>

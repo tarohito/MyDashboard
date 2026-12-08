@@ -28,6 +28,7 @@ import {
   SearchIcon,
   TrashIcon,
 } from './Icons';
+import { NumberInput } from './NumberInput';
 import { Pagination } from './Pagination';
 import { SelectDropdown } from './SelectDropdown';
 import { focusFirstInvalidField, validateRequiredText } from '../utils/formValidation';
@@ -443,26 +444,22 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
                   </div>
                   <div class="form-field">
                     <label for="service-modal-days">Estimasi (Hari)</label>
-                    <input
+                    <NumberInput
                       id="service-modal-days"
-                      type="number"
-                      min="1"
-                      max="365"
-                      class="domain-input tabular-nums"
+                      min={1}
+                      max={365}
                       value={estimatedDays()}
-                      onInput={(e) => setEstimatedDays(e.currentTarget.value)}
+                      onValueChange={setEstimatedDays}
                     />
                   </div>
                   <div class="form-field">
                     <label for="service-modal-revisions">Batas Revisi</label>
-                    <input
+                    <NumberInput
                       id="service-modal-revisions"
-                      type="number"
-                      min="0"
-                      max="20"
-                      class="domain-input tabular-nums"
+                      min={0}
+                      max={20}
                       value={revisionLimit()}
-                      onInput={(e) => setRevisionLimit(e.currentTarget.value)}
+                      onValueChange={setRevisionLimit}
                     />
                   </div>
                 </div>

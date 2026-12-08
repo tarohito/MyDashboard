@@ -8,7 +8,8 @@ import {
   type Component,
 } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import { CloseIcon, GlobeIcon } from './Icons';
+import { ChevronDownIcon, CloseIcon, GlobeIcon } from './Icons';
+import { NumberInput } from './NumberInput';
 
 interface ScheduleCalendarPickerProps {
   value: string;
@@ -150,8 +151,6 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
   const [selYear, setSelYear] = createSignal(initial.year);
   const [selMonth, setSelMonth] = createSignal(initial.month);
   const [selDay, setSelDay] = createSignal(initial.day);
-  const [selHour, setSelHour] = createSignal(initial.hour);
-  const [selMinute, setSelMinute] = createSignal(initial.minute);
   const [hourInput, setHourInput] = createSignal(pad2(initial.hour));
   const [minuteInput, setMinuteInput] = createSignal(pad2(initial.minute));
 
@@ -164,8 +163,6 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
     setSelYear(parsed.year);
     setSelMonth(parsed.month);
     setSelDay(parsed.day);
-    setSelHour(parsed.hour);
-    setSelMinute(parsed.minute);
     setHourInput(pad2(parsed.hour));
     setMinuteInput(pad2(parsed.minute));
     setOpen(true);
@@ -244,8 +241,6 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
     if (timeError()) return;
     const finalHour = Number(hourInput());
     const finalMinute = Number(minuteInput());
-    setSelHour(finalHour);
-    setSelMinute(finalMinute);
     setHourInput(pad2(finalHour));
     setMinuteInput(pad2(finalMinute));
     props.onChange(
@@ -301,20 +296,10 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
             {props.value || 'Pilih tanggal & waktu'}
           </span>
         </span>
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          class="text-[var(--text-muted)] shrink-0"
-          aria-hidden="true"
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <ChevronDownIcon
+          size={14}
+          class={`select-chevron ${open() ? 'is-open' : ''}`}
+        />
       </button>
 
       <Show when={open()}>
@@ -447,92 +432,52 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
                     </span>
                   </div>
                   <div class="flex items-center gap-2.5 w-full">
-                    <input
-                      type="text"
-                      inputMode="numeric"
+                    <NumberInput
+                      min={0}
+                      max={23}
+                      wrap
+                      padLength={2}
                       maxLength={2}
-                      aria-label="Jam"
-                      aria-invalid={hourInvalid()}
+                      ariaLabel="Jam"
+                      ariaInvalid={hourInvalid()}
                       placeholder="00"
-                      class={`domain-input !h-10 flex-1 min-w-0 !px-3.5 text-left text-[14px] font-medium tabular-nums ${
+                      wrapperClass="flex-1 min-w-0"
+                      inputClass={`!h-10 !pl-3.5 text-left text-[14px] font-medium ${
                         hourInvalid()
                           ? '!border-red-500 dark:!border-red-400 focus:!shadow-[0_0_0_3px_rgba(239,68,68,0.16)]'
                           : ''
                       }`}
                       value={hourInput()}
                       onFocus={(e) => e.currentTarget.select()}
-                      onInput={(e) => {
-                        const digits = e.currentTarget.value.replace(/\D/g, '').slice(0, 2);
-                        e.currentTarget.value = digits;
-                        setHourInput(digits);
-                        if (digits !== '') {
-                          const n = Number(digits);
-                          if (n >= 0 && n <= 23) setSelHour(n);
-                        }
-                      }}
+                      onValueChange={setHourInput}
                       onBlur={() => {
                         if (!hourInvalid()) {
-                          const n = Number(hourInput());
-                          setSelHour(n);
-                          setHourInput(pad2(n));
-                        }
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'ArrowUp') {
-                          e.preventDefault();
-                          const next = (selHour() + 1) % 24;
-                          setSelHour(next);
-                          setHourInput(pad2(next));
-                        } else if (e.key === 'ArrowDown') {
-                          e.preventDefault();
-                          const next = (selHour() + 23) % 24;
-                          setSelHour(next);
-                          setHourInput(pad2(next));
+                          setHourInput(pad2(Number(hourInput())));
                         }
                       }}
                     />
                     <span class="text-sm font-semibold text-[var(--text-muted)] shrink-0">:</span>
-                    <input
-                      type="text"
-                      inputMode="numeric"
+                    <NumberInput
+                      min={0}
+                      max={59}
+                      wrap
+                      padLength={2}
                       maxLength={2}
-                      aria-label="Menit"
-                      aria-invalid={minuteInvalid()}
+                      ariaLabel="Menit"
+                      ariaInvalid={minuteInvalid()}
                       placeholder="00"
-                      class={`domain-input !h-10 flex-1 min-w-0 !px-3.5 text-left text-[14px] font-medium tabular-nums ${
+                      wrapperClass="flex-1 min-w-0"
+                      inputClass={`!h-10 !pl-3.5 text-left text-[14px] font-medium ${
                         minuteInvalid()
                           ? '!border-red-500 dark:!border-red-400 focus:!shadow-[0_0_0_3px_rgba(239,68,68,0.16)]'
                           : ''
                       }`}
                       value={minuteInput()}
                       onFocus={(e) => e.currentTarget.select()}
-                      onInput={(e) => {
-                        const digits = e.currentTarget.value.replace(/\D/g, '').slice(0, 2);
-                        e.currentTarget.value = digits;
-                        setMinuteInput(digits);
-                        if (digits !== '') {
-                          const n = Number(digits);
-                          if (n >= 0 && n <= 59) setSelMinute(n);
-                        }
-                      }}
+                      onValueChange={setMinuteInput}
                       onBlur={() => {
                         if (!minuteInvalid()) {
-                          const n = Number(minuteInput());
-                          setSelMinute(n);
-                          setMinuteInput(pad2(n));
-                        }
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'ArrowUp') {
-                          e.preventDefault();
-                          const next = (selMinute() + 1) % 60;
-                          setSelMinute(next);
-                          setMinuteInput(pad2(next));
-                        } else if (e.key === 'ArrowDown') {
-                          e.preventDefault();
-                          const next = (selMinute() + 59) % 60;
-                          setSelMinute(next);
-                          setMinuteInput(pad2(next));
+                          setMinuteInput(pad2(Number(minuteInput())));
                         }
                       }}
                     />

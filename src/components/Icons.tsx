@@ -729,24 +729,6 @@ export const GalleryIcon: Component<IconProps> = (props) => (
   </svg>
 );
 
-export const ChevronsUpDownIcon: Component<IconProps> = (props) => (
-  <svg
-    width={props.size ?? 15}
-    height={props.size ?? 15}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.8"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    class={props.class}
-    aria-hidden="true"
-  >
-    <path d="m7 15 5 5 5-5" />
-    <path d="m7 9 5-5 5 5" />
-  </svg>
-);
-
 export const ServicesIcon: Component<IconProps> = (props) => (
   <svg
     width={props.size ?? 18}
