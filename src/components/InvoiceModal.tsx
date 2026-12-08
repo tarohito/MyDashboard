@@ -28,26 +28,10 @@ function formatDateId(value: string): string {
   }).format(d);
 }
 
-function paymentStatusMeta(status: OrderPaymentStatus): {
-  label: string;
-  stampClass: string;
-} {
-  if (status === 'Paid') {
-    return {
-      label: 'LUNAS',
-      stampClass: 'border-emerald-600/30 bg-emerald-50 text-emerald-800',
-    };
-  }
-  if (status === 'DP') {
-    return {
-      label: 'DP DITERIMA',
-      stampClass: 'border-amber-600/30 bg-amber-50 text-amber-800',
-    };
-  }
-  return {
-    label: 'MENUNGGU PEMBAYARAN',
-    stampClass: 'border-red-600/30 bg-red-50 text-red-700',
-  };
+function paymentStatusLabel(status: OrderPaymentStatus): string {
+  if (status === 'Paid') return 'LUNAS';
+  if (status === 'DP') return 'DP DITERIMA';
+  return 'MENUNGGU PEMBAYARAN';
 }
 
 function projectStatusLabel(status: OrderProjectStatus): string {
@@ -105,7 +89,7 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
           if (total <= 0) return ord().paymentStatus === 'Paid' ? 100 : 0;
           return Math.min(100, Math.max(0, Math.round((ord().paidAmount / total) * 100)));
         });
-        const statusMeta = createMemo(() => paymentStatusMeta(ord().paymentStatus));
+        const statusLabel = createMemo(() => paymentStatusLabel(ord().paymentStatus));
         const bankInfo = createMemo(() => paymentInstruction(ord().paymentMethod));
         const deliverablesList = createMemo(() => {
           const raw = props.service?.deliverables?.trim() ?? '';
@@ -151,9 +135,6 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
 
                 {/* Lembar Kertas Invoice Agensi Kreatif (Selalu kertas putih editorial 1:1 dengan hasil cetak) */}
                 <article class="invoice-paper rounded-[var(--radius-panel)] border border-zinc-200 bg-white text-zinc-900 shadow-sm overflow-hidden">
-                  {/* Aksen Tipis Editorial di Sisi Atas */}
-                  <div class="h-1.5 w-full bg-zinc-950" aria-hidden="true" />
-
                   <div class="p-7 sm:p-10 space-y-8">
                     {/* 1. Masthead Studio & Judul Dokumen */}
                     <header class="flex flex-col sm:flex-row sm:items-start justify-between gap-6">
@@ -187,10 +168,8 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                           INVOICE
                         </div>
                         <div class="flex sm:justify-end">
-                          <span
-                            class={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[10.5px] font-bold tracking-[0.08em] uppercase ${statusMeta().stampClass}`}
-                          >
-                            {statusMeta().label}
+                          <span class="inline-flex items-center px-2.5 py-1 rounded-md border border-zinc-300 bg-transparent text-zinc-700 text-[10.5px] font-bold tracking-[0.08em] uppercase">
+                            {statusLabel()}
                           </span>
                         </div>
                       </div>
