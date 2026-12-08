@@ -422,7 +422,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
                   </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-[1fr_120px_120px] gap-3.5">
                   <div class="form-field">
                     <label for="service-modal-price">Harga Mulai</label>
                     <div class="relative">
@@ -484,7 +484,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
                   <textarea
                     id="service-modal-desc"
                     rows={3}
-                    class="domain-input !h-auto py-2.5 resize-y"
+                    class="feedback-textarea !min-h-[88px] leading-relaxed"
                     placeholder="Jelaskan untuk siapa paket jasa ini cocok dan manfaat utamanya..."
                     value={description()}
                     onInput={(e) => setDescription(e.currentTarget.value)}

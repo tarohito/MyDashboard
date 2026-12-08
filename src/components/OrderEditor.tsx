@@ -520,26 +520,26 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
       <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
         {/* Left Form Canvas */}
         <form
-          class="flex-1 min-h-0 overflow-y-auto px-4 sm:px-8 pb-20 sm:pb-12"
+          class="flex-1 min-h-0 overflow-y-auto px-5 sm:px-8 lg:px-10 py-6 sm:py-7 pb-24 sm:pb-14"
           onSubmit={(e) => void handleSubmit(e)}
           novalidate
         >
-          <div class="max-w-3xl mx-auto pt-6 space-y-5">
+          <div class="max-w-[760px] mx-auto space-y-6">
             {/* Bagian 1: Daftar Layanan & Paket Jasa (Multi-Jasa) */}
             <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 sm:p-6 space-y-4">
-              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
-                <div class="flex items-center gap-2">
-                  <h2 class="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                    Layanan &amp; Paket Jasa
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-[var(--border-subtle)]">
+                <div class="flex items-center gap-2.5">
+                  <h2 class="text-[15px] font-semibold text-[var(--text-primary)]">
+                    Daftar Jasa
                   </h2>
                   <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] tabular-nums">
-                    {lines.length} jasa
+                    {lines.length} item
                   </span>
                 </div>
 
                 <button
                   type="button"
-                  class="subview-back-btn !h-8 !px-3 !text-[12px]"
+                  class="subview-back-btn !h-8 !px-3 !text-[12.5px]"
                   onClick={handleAddLine}
                 >
                   <PlusIcon size={14} />
@@ -547,18 +547,15 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                 </button>
               </div>
 
-              <div class="space-y-3">
+              <div class="space-y-3.5">
                 <For each={lines}>
                   {(line, index) => (
-                    <div class="rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-4 space-y-3">
-                      {/* Header Item */}
-                      <div class="flex items-center justify-between gap-2">
+                    <div class="rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-4 sm:p-4.5 space-y-3.5">
+                      {/* Header Baris Jasa */}
+                      <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
                         <div class="flex items-center gap-2 min-w-0">
-                          <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums shrink-0">
-                            {index() + 1}
-                          </span>
-                          <span class="text-[12px] font-semibold text-[var(--text-secondary)]">
-                            Jasa #{index() + 1}
+                          <span class="font-mono text-[11.5px] font-semibold text-[var(--text-muted)]">
+                            #{index() + 1}
                           </span>
                           <Show when={line.category}>
                             <span class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300">
@@ -568,7 +565,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                         </div>
 
                         <div class="flex items-center gap-2 shrink-0">
-                          <span class="text-[12.5px] font-bold text-[var(--text-primary)] tabular-nums">
+                          <span class="text-[13px] font-bold text-[var(--text-primary)] tabular-nums">
                             {formatCurrencyId(lineSubtotal(line))}
                           </span>
                           <Show when={lines.length > 1}>
@@ -586,7 +583,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                       </div>
 
                       {/* Baris 1: Paket Katalog & Nama Jasa */}
-                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         <div class="form-field">
                           <span>Paket Katalog</span>
                           <SelectDropdown<string>
@@ -616,9 +613,9 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                         </div>
                       </div>
 
-                      {/* Baris 2: Qty, Harga Satuan, Catatan Singkat */}
-                      <div class="grid grid-cols-12 gap-3">
-                        <div class="form-field col-span-4 sm:col-span-3">
+                      {/* Baris 2: Qty (proporsional 92px) + Harga Satuan (luas) */}
+                      <div class="grid grid-cols-1 sm:grid-cols-[96px_1fr] gap-3.5">
+                        <div class="form-field">
                           <label for={`editor-order-line-qty-${index()}`}>Qty</label>
                           <input
                             id={`editor-order-line-qty-${index()}`}
@@ -634,7 +631,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                           />
                         </div>
 
-                        <div class="form-field col-span-8 sm:col-span-4">
+                        <div class="form-field">
                           <label for={`editor-order-line-price-${index()}`}>Harga Satuan</label>
                           <div class="relative">
                             <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12.5px] font-medium text-[var(--text-muted)] select-none">
@@ -657,24 +654,25 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                             />
                           </div>
                         </div>
+                      </div>
 
-                        <div class="form-field col-span-12 sm:col-span-5">
-                          <label
-                            for={`editor-order-line-notes-${index()}`}
-                            class="flex items-baseline gap-1.5"
-                          >
-                            <span>Catatan Item</span>
-                            <span class="text-[11px] font-normal text-[var(--text-muted)]">opsional</span>
-                          </label>
-                          <input
-                            id={`editor-order-line-notes-${index()}`}
-                            type="text"
-                            class="domain-input"
-                            placeholder="Mis. 5 halaman, integrasi WA"
-                            value={line.notes}
-                            onInput={(e) => setLines(index(), 'notes', e.currentTarget.value)}
-                          />
-                        </div>
+                      {/* Baris 3: Catatan Item penuh */}
+                      <div class="form-field">
+                        <label
+                          for={`editor-order-line-notes-${index()}`}
+                          class="flex items-baseline gap-1.5"
+                        >
+                          <span>Catatan Item</span>
+                          <span class="text-[11px] font-normal text-[var(--text-muted)]">opsional</span>
+                        </label>
+                        <input
+                          id={`editor-order-line-notes-${index()}`}
+                          type="text"
+                          class="domain-input"
+                          placeholder="Mis. 5 halaman responsif, integrasi WhatsApp & formulir kontak"
+                          value={line.notes}
+                          onInput={(e) => setLines(index(), 'notes', e.currentTarget.value)}
+                        />
                       </div>
                     </div>
                   )}
@@ -684,34 +682,22 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
               <FieldError id="editor-order-items-error" message={itemsError()} />
 
               {/* Footer Subtotal Jasa */}
-              <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border-subtle)]">
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
-                  onClick={handleAddLine}
-                >
-                  <PlusIcon size={14} />
-                  <span>Tambah jasa lainnya</span>
-                </button>
-
-                <div class="text-[13px] text-[var(--text-secondary)]">
-                  Subtotal ({lines.length} jasa):{' '}
-                  <strong class="font-bold text-[var(--text-primary)] tabular-nums">
-                    {formatCurrencyId(linesSubtotal())}
-                  </strong>
-                </div>
+              <div class="flex items-center justify-between gap-3 pt-3 border-t border-[var(--border-subtle)] text-[13px]">
+                <span class="text-[var(--text-muted)]">
+                  Subtotal {lines.length} jasa
+                </span>
+                <strong class="text-[15px] font-bold text-[var(--text-primary)] tabular-nums">
+                  {formatCurrencyId(linesSubtotal())}
+                </strong>
               </div>
             </section>
 
-            {/* Bagian 2: Informasi Klien & PO */}
+            {/* Bagian 2: Informasi Klien (Grid 2x2 Simetris) */}
             <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 sm:p-6 space-y-4">
-              <div class="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
-                <h2 class="text-[14.5px] font-semibold text-[var(--text-primary)]">
+              <div class="pb-3.5 border-b border-[var(--border-subtle)]">
+                <h2 class="text-[15px] font-semibold text-[var(--text-primary)]">
                   Informasi Klien
                 </h2>
-                <span class="text-[11.5px] text-[var(--text-muted)]">
-                  Nomor PO otomatis tercetak di Invoice
-                </span>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -776,8 +762,19 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                     onInput={(e) => setClientWhatsapp(e.currentTarget.value)}
                   />
                 </div>
+              </div>
+            </section>
 
-                <div class="form-field sm:col-span-2">
+            {/* Bagian 3: Referensi & Brief Proyek */}
+            <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 sm:p-6 space-y-4">
+              <div class="pb-3.5 border-b border-[var(--border-subtle)]">
+                <h2 class="text-[15px] font-semibold text-[var(--text-primary)]">
+                  Referensi &amp; Brief Proyek
+                </h2>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="form-field">
                   <label for="editor-order-po" class="flex items-baseline gap-1.5">
                     <span>Nomor PO Klien</span>
                     <span class="text-[11px] font-normal text-[var(--text-muted)]">opsional</span>
@@ -786,46 +783,37 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                     id="editor-order-po"
                     type="text"
                     class="domain-input font-mono text-[13px]"
-                    placeholder="PO/2026/045"
+                    placeholder="PO/2026/045 · tercetak di Invoice"
                     value={poNumber()}
                     onInput={(e) => setPoNumber(e.currentTarget.value)}
                   />
                 </div>
-              </div>
-            </section>
 
-            {/* Bagian 3: Brief & Ruang Lingkup */}
-            <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 sm:p-6 space-y-4">
-              <div class="pb-3 border-b border-[var(--border-subtle)]">
-                <h2 class="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                  Brief &amp; Ruang Lingkup
-                </h2>
+                <div class="form-field">
+                  <label for="editor-order-preview" class="flex items-baseline gap-1.5">
+                    <span>Tautan Figma / Staging</span>
+                    <span class="text-[11px] font-normal text-[var(--text-muted)]">opsional</span>
+                  </label>
+                  <input
+                    id="editor-order-preview"
+                    type="url"
+                    class="domain-input"
+                    placeholder="https://staging.studio.id/proyek-klien"
+                    value={previewUrl()}
+                    onInput={(e) => setPreviewUrl(e.currentTarget.value)}
+                  />
+                </div>
               </div>
 
               <div class="form-field">
                 <label for="editor-order-brief">Catatan Brief &amp; Kesepakatan</label>
                 <textarea
                   id="editor-order-brief"
-                  rows={5}
-                  class="feedback-textarea !min-h-[132px] leading-relaxed"
-                  placeholder="Tuliskan detail ruang lingkup proyek, daftar halaman, integrasi, atau catatan revisi..."
+                  rows={4}
+                  class="feedback-textarea !min-h-[120px] leading-relaxed"
+                  placeholder="Tuliskan ruang lingkup utama, catatan kesepakatan, atau kebutuhan teknis khusus..."
                   value={brief()}
                   onInput={(e) => setBrief(e.currentTarget.value)}
-                />
-              </div>
-
-              <div class="form-field">
-                <label for="editor-order-preview" class="flex items-baseline gap-1.5">
-                  <span>Tautan Figma / Staging</span>
-                  <span class="text-[11px] font-normal text-[var(--text-muted)]">opsional</span>
-                </label>
-                <input
-                  id="editor-order-preview"
-                  type="url"
-                  class="domain-input"
-                  placeholder="https://staging.studio.id/proyek-klien"
-                  value={previewUrl()}
-                  onInput={(e) => setPreviewUrl(e.currentTarget.value)}
                 />
               </div>
             </section>
@@ -837,12 +825,12 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
           aria-label="Pengaturan status dan tagihan pesanan"
           class={`shrink-0 bg-[var(--surface-card)] border-t lg:border-t-0 border-[var(--border-subtle)] overflow-hidden transition-[width,max-height,opacity,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             sidebarOpen()
-              ? 'w-full lg:w-[320px] max-h-[60vh] lg:max-h-none opacity-100 lg:border-l'
+              ? 'w-full lg:w-[324px] xl:w-[340px] max-h-[60vh] lg:max-h-none opacity-100 lg:border-l'
               : 'w-full lg:w-0 max-h-0 lg:max-h-none opacity-0 pointer-events-none lg:border-l-0 border-t-0'
           }`}
         >
           <div
-            class={`w-full lg:w-[320px] h-full overflow-y-auto pb-20 lg:pb-8 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            class={`w-full lg:w-[324px] xl:w-[340px] h-full overflow-y-auto pb-20 lg:pb-10 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               sidebarOpen() ? 'translate-x-0' : 'lg:translate-x-4'
             }`}
           >
