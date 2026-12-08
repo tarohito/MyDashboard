@@ -13,6 +13,7 @@ import {
   validateRequiredText,
   validateSixDigitCode,
 } from '../utils/formValidation';
+import rolabLogo from '../assets/logo.svg';
 import { FieldError } from './FieldError';
 import { BrandLogoIcon, EyeIcon, EyeOffIcon, ShieldLockIcon } from './Icons';
 
@@ -272,9 +273,13 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
       {/* Centered Login Card */}
       <main class="login-card" aria-label="Halaman Login">
         <div class="login-card-brand">
-          <span class="login-brand-chip">
-            <BrandLogoIcon size={20} />
-          </span>
+          <img
+            src={rolabLogo}
+            alt="Rolab"
+            width="28"
+            height="28"
+            class="login-brand-logo"
+          />
           <span class="login-brand-name">MyDashboard</span>
         </div>
 

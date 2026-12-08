@@ -2052,15 +2052,12 @@ td .select-dropdown-wrap {
   margin-bottom: 18px;
 }
 
-.login-brand-chip {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-compact);
-  background-color: var(--shell-bg);
-  color: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.login-brand-logo {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: block;
+  object-fit: contain;
 }
 
 .login-brand-name {
