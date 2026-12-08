@@ -733,7 +733,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               <textarea
                 id="editor-post-excerpt"
                 rows={3}
-                class="w-full p-3.5 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-input)] text-[13.5px] leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none resize-y transition-colors focus:border-[var(--brand-primary)]"
+                class="w-full p-3.5 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-input)] text-[13.5px] leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-placeholder)] outline-none resize-y transition-colors focus:border-[var(--brand-primary)]"
                 placeholder="Tulis ringkasan singkat isi artikel..."
                 value={excerpt()}
                 onInput={(e) => setExcerpt(e.currentTarget.value)}

@@ -37,6 +37,7 @@
   --text-primary: #1a1c22;
   --text-secondary: #585d6e;
   --text-muted: #72778a;
+  --text-placeholder: #a3a8b8;
   --text-on-dark: #ffffff;
 
   --brand-primary: #673de6;
@@ -107,6 +108,7 @@
   --text-primary: #f8f9fa;
   --text-secondary: #a1a1aa;
   --text-muted: #7c7d82;
+  --text-placeholder: #52525b;
   --text-on-dark: #ffffff;
 
   --brand-primary: #7c5cff;
@@ -196,6 +198,12 @@
   select,
   textarea {
     font-family: inherit;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--text-placeholder);
+    opacity: 1;
   }
 
   button {

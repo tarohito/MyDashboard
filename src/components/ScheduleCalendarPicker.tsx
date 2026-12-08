@@ -292,7 +292,11 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
             <rect x="3" y="4" width="18" height="18" rx="2" />
             <path d="M16 2v4M8 2v4M3 10h18" />
           </svg>
-          <span class="truncate text-[13px] font-medium text-[var(--text-primary)]">
+          <span
+            class={`truncate text-[13px] font-medium ${
+              props.value ? 'text-[var(--text-primary)]' : 'text-[var(--text-placeholder)]'
+            }`}
+          >
             {props.value || 'Pilih tanggal & waktu'}
           </span>
         </span>

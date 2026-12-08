@@ -840,6 +840,13 @@ html.is-dragging-nav * {
   box-shadow: 0 0 0 3px rgba(103, 61, 230, 0.12);
 }
 
+.domain-input::placeholder,
+.feedback-textarea::placeholder {
+  color: var(--text-placeholder);
+  opacity: 1;
+  font-weight: 400;
+}
+
 .domain-input[type='number'] {
   appearance: textfield;
   -moz-appearance: textfield;
@@ -2254,7 +2261,7 @@ td .select-dropdown-wrap {
 .tiptap-content p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
-  color: var(--text-muted);
+  color: var(--text-placeholder);
   pointer-events: none;
   height: 0;
 }
