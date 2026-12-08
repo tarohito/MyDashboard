@@ -1809,7 +1809,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               novalidate
             >
               {/* Pratinjau Kategori */}
-              <div class="rounded-[var(--radius-control)] bg-[var(--surface-subtle)] border border-[var(--border-subtle)] px-3.5 py-2.5 flex items-center justify-between gap-3">
+              <div class="rounded-[var(--radius-control)] bg-[var(--surface-subtle)] px-3.5 py-2.5 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-2 min-w-0">
                   <span
                     class="w-2.5 h-2.5 rounded-full shrink-0 transition-colors"

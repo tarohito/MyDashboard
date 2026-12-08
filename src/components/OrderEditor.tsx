@@ -532,7 +532,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                   <h2 class="text-[15px] font-semibold text-[var(--text-primary)]">
                     Daftar Jasa
                   </h2>
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] tabular-nums">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--surface-subtle)] text-[var(--text-secondary)] tabular-nums">
                     {lines.length} item
                   </span>
                 </div>
@@ -550,7 +550,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
               <div class="space-y-3.5">
                 <For each={lines}>
                   {(line, index) => (
-                    <div class="rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-4 sm:p-4.5 space-y-3.5">
+                    <div class="rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] p-4 sm:p-4.5 space-y-3.5">
                       {/* Header Baris Jasa */}
                       <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
                         <div class="flex items-center gap-2 min-w-0">
@@ -858,7 +858,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
               </div>
 
               {/* Ringkasan Nominal Live */}
-              <div class="rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3.5 space-y-2 text-[12.5px]">
+              <div class="rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] p-3.5 space-y-2 text-[12.5px]">
                 <div class="flex items-baseline justify-between gap-2">
                   <span class="text-[11.5px] font-medium text-[var(--text-muted)]">Sisa Tagihan</span>
                   <strong class="text-[17px] font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
@@ -946,7 +946,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                         class={`px-1.5 py-0.5 rounded-[var(--radius-badge)] border text-[10.5px] font-semibold cursor-pointer transition-colors ${
                           numericPaid() === 0
                             ? 'bg-[var(--brand-soft)] border-[var(--brand-primary)]/35 text-[var(--brand-primary)] dark:text-violet-300'
-                            : 'bg-[var(--surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)]'
+                            : 'bg-[var(--surface-subtle)] border-transparent text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)]'
                         }`}
                         onClick={() => setPaidAmount('0')}
                       >
@@ -957,7 +957,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                         class={`px-1.5 py-0.5 rounded-[var(--radius-badge)] border text-[10.5px] font-semibold cursor-pointer transition-colors ${
                           numericTotal() > 0 && numericPaid() === halfAmount()
                             ? 'bg-[var(--brand-soft)] border-[var(--brand-primary)]/35 text-[var(--brand-primary)] dark:text-violet-300'
-                            : 'bg-[var(--surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)]'
+                            : 'bg-[var(--surface-subtle)] border-transparent text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)]'
                         }`}
                         onClick={() => setPaidAmount(formatThousandsId(halfAmount()))}
                       >
@@ -968,7 +968,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                         class={`px-1.5 py-0.5 rounded-[var(--radius-badge)] border text-[10.5px] font-semibold cursor-pointer transition-colors ${
                           numericTotal() > 0 && numericPaid() === numericTotal()
                             ? 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-500/15 dark:border-emerald-500/35 dark:text-emerald-300'
-                            : 'bg-[var(--surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)]'
+                            : 'bg-[var(--surface-subtle)] border-transparent text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)]'
                         }`}
                         onClick={() => setPaidAmount(formatThousandsId(numericTotal()))}
                       >

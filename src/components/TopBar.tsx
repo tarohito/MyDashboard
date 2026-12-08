@@ -286,7 +286,7 @@ export const TopBar: Component<TopBarProps> = (props) => {
                 <span>Tema</span>
               </div>
               <div
-                class="inline-flex items-center gap-0.5 p-[3px] rounded-full bg-[var(--surface-subtle)] border border-[var(--border-subtle)]"
+                class="inline-flex items-center gap-0.5 p-[3px] rounded-full bg-[var(--surface-subtle)]"
                 role="radiogroup"
                 aria-label="Pilih tema tampilan"
               >

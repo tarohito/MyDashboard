@@ -110,7 +110,7 @@ export const AppErrorBoundary: ParentComponent<AppErrorBoundaryProps> = (props) 
                 </button>
               </div>
 
-              <details class="rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/60 px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+              <details class="rounded-[var(--radius-control)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
                 <summary class="cursor-pointer font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] select-none">
                   Detail teknis error
                 </summary>
