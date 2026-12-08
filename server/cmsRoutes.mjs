@@ -24,7 +24,6 @@ const ALLOWED_IMAGE_MIMES = new Map([
   ['image/jpg', { ext: '.jpg', type: 'JPEG' }],
   ['image/png', { ext: '.png', type: 'PNG' }],
   ['image/webp', { ext: '.webp', type: 'WEBP' }],
-  ['image/svg+xml', { ext: '.svg', type: 'SVG' }],
   ['image/gif', { ext: '.gif', type: 'JPEG' }],
 ]);
 
@@ -36,6 +35,103 @@ const EXT_TO_MIME = {
   '.svg': 'image/svg+xml',
   '.gif': 'image/gif',
 };
+
+function detectImageSignature(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return { ext: '.jpg', type: 'JPEG', mime: 'image/jpeg' };
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return { ext: '.png', type: 'PNG', mime: 'image/png' };
+  }
+  // GIF: GIF87a or GIF89a
+  const gifHead = buf.subarray(0, 6).toString('ascii');
+  if (gifHead === 'GIF87a' || gifHead === 'GIF89a') {
+    return { ext: '.gif', type: 'JPEG', mime: 'image/gif' };
+  }
+  // WEBP: RIFF....WEBP
+  if (
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return { ext: '.webp', type: 'WEBP', mime: 'image/webp' };
+  }
+  return null;
+}
+
+function isValidSafeAssetUrl(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return true;
+  if (val.startsWith('/') && !val.startsWith('//')) return true;
+  try {
+    const parsed = new URL(val);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function sanitizeRichHtml(rawHtml) {
+  if (typeof rawHtml !== 'string' || !rawHtml) return '';
+  let clean = rawHtml;
+  // Remove dangerous elements along with their inner content
+  clean = clean.replace(
+    /<\s*(script|style|iframe|object|embed|svg|math|form|textarea|select|button|template|noscript)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi,
+    '',
+  );
+  // Remove self-closing or unclosed dangerous tags
+  clean = clean.replace(
+    /<\s*\/?\s*(script|style|iframe|object|embed|svg|math|form|input|meta|link|base|applet|frame|frameset|template)\b[^>]*\/?>/gi,
+    '',
+  );
+  // Strip inline event handlers (on*="...", on*='...', on*=unquoted) and srcdoc
+  clean = clean.replace(
+    /\s+(?:on[a-z0-9_-]+|srcdoc)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi,
+    '',
+  );
+  // Neutralize dangerous protocols in href / src / action / xlink:href
+  clean = clean.replace(
+    /\s+(href|src|action|formaction|xlink:href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
+    (match, attr, dQuoted, sQuoted, bare) => {
+      const rawUrl = (dQuoted ?? sQuoted ?? bare ?? '').trim();
+      const normalized = rawUrl.replace(/[\u0000-\u0020]+/g, '').toLowerCase();
+      if (
+        normalized.startsWith('javascript:') ||
+        normalized.startsWith('vbscript:') ||
+        normalized.startsWith('data:text/html') ||
+        normalized.startsWith('data:image/svg')
+      ) {
+        return '';
+      }
+      return match;
+    },
+  );
+  return clean;
+}
+
+function deepSanitizeObject(value, depth = 0) {
+  if (depth > 8 || value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) {
+    return value.map((item) => deepSanitizeObject(item, depth + 1));
+  }
+  const clean = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    clean[k] = deepSanitizeObject(v, depth + 1);
+  }
+  return clean;
+}
 
 function slugify(input) {
   return String(input || '')
@@ -204,16 +300,31 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       tags: cloneSeed(DEFAULT_TAGS),
       settings: mergeAppSettings(null),
     };
-    fs.writeFileSync(cmsDbPath, JSON.stringify(initial, null, 2));
+    fs.writeFileSync(cmsDbPath, JSON.stringify(initial, null, 2), { mode: 0o600 });
     return initial;
   }
 
   const cmsDb = loadCmsDb();
+  const uploadRateMap = new Map();
+
+  function consumeUploadRateLimit(userId) {
+    const now = Date.now();
+    const windowMs = 10 * 60 * 1000;
+    const prev = uploadRateMap.get(userId) || [];
+    const active = prev.filter((t) => now - t < windowMs);
+    if (active.length >= 30) {
+      uploadRateMap.set(userId, active);
+      return Math.max(1, Math.ceil(((active[0] ?? now) + windowMs - now) / 1000));
+    }
+    active.push(now);
+    uploadRateMap.set(userId, active);
+    return 0;
+  }
 
   function saveCmsDb() {
     const tmp = `${cmsDbPath}.tmp`;
     try {
-      fs.writeFileSync(tmp, JSON.stringify(cmsDb, null, 2));
+      fs.writeFileSync(tmp, JSON.stringify(cmsDb, null, 2), { mode: 0o600 });
       fs.renameSync(tmp, cmsDbPath);
     } catch (err) {
       try {
@@ -422,6 +533,16 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
   });
 
   app.post('/api/media/upload', requireAuth, requireCsrf, async (c) => {
+    const { auth } = c.var;
+    const retryAfter = consumeUploadRateLimit(auth.user.id);
+    if (retryAfter > 0) {
+      c.header('Retry-After', String(retryAfter));
+      return c.json(
+        { error: `Terlalu banyak unggahan dalam waktu singkat. Coba lagi dalam ${retryAfter} detik.` },
+        429,
+      );
+    }
+
     let formData;
     try {
       formData = await c.req.formData();
@@ -438,7 +559,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     const mimeMeta = ALLOWED_IMAGE_MIMES.get(mime);
     if (!mimeMeta) {
       return c.json(
-        { error: 'Format gambar tidak didukung. Gunakan JPEG, PNG, WEBP, GIF, atau SVG.' },
+        { error: 'Format gambar tidak didukung. Gunakan JPEG, PNG, WEBP, atau GIF.' },
         400,
       );
     }
@@ -451,13 +572,22 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       return c.json({ error: 'Ukuran gambar maksimal 5 MB.' }, 413);
     }
 
-    const rawName = path.basename(String(file.name || `gambar${mimeMeta.ext}`));
-    const safeDisplayName = rawName.replace(/[^\w.\-\s()]/g, '').trim() || `gambar${mimeMeta.ext}`;
-    const storedName = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${mimeMeta.ext}`;
+    const fileBuf = Buffer.from(arrayBuf);
+    const detected = detectImageSignature(fileBuf);
+    if (!detected) {
+      return c.json(
+        { error: 'Isi file bukan gambar JPEG, PNG, WEBP, atau GIF yang valid.' },
+        400,
+      );
+    }
+
+    const rawName = path.basename(String(file.name || `gambar${detected.ext}`));
+    const safeDisplayName = rawName.replace(/[^\w.\-\s()]/g, '').trim() || `gambar${detected.ext}`;
+    const storedName = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${detected.ext}`;
     const targetPath = path.join(uploadsDir, storedName);
 
     try {
-      fs.writeFileSync(targetPath, Buffer.from(arrayBuf));
+      fs.writeFileSync(targetPath, fileBuf);
     } catch (err) {
       console.error('[media-upload-write-error]', err);
       return c.json({ error: 'Gagal menyimpan file gambar di server.' }, 500);
@@ -469,7 +599,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       url: `/api/media/files/${storedName}`,
       storedName,
       provider: 'local',
-      type: mimeMeta.type,
+      type: detected.type,
       sizeLabel: formatBytes(arrayBuf.byteLength),
       addedAt: Date.now(),
     };
@@ -499,13 +629,18 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       return c.json({ error: 'Nama file tidak valid.' }, 400);
     }
 
-    const fullPath = path.join(uploadsDir, filename);
+    const resolvedBase = path.resolve(uploadsDir);
+    const fullPath = path.resolve(uploadsDir, filename);
+    if (!fullPath.startsWith(`${resolvedBase}${path.sep}`)) {
+      return c.json({ error: 'Nama file tidak valid.' }, 400);
+    }
     if (!fs.existsSync(fullPath)) {
       return c.json({ error: 'File tidak ditemukan.' }, 404);
     }
 
     const ext = path.extname(filename).toLowerCase();
-    const contentType = EXT_TO_MIME[ext] || 'application/octet-stream';
+    const isSvg = ext === '.svg';
+    const contentType = isSvg ? 'application/octet-stream' : EXT_TO_MIME[ext] || 'application/octet-stream';
     const data = fs.readFileSync(fullPath);
 
     return new Response(data, {
@@ -514,6 +649,8 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
         'Content-Type': contentType,
         'Cache-Control': 'public, max-age=31536000, immutable',
         'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        ...(isSvg ? { 'Content-Disposition': `attachment; filename="${filename}"` } : {}),
       },
     });
   });
@@ -648,8 +785,11 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     if (body.seo && typeof body.seo === 'object' && !isValidOptionalHttpUrl(body.seo.canonicalUrl)) {
       return c.json({ error: 'Canonical URL harus diawali dengan http:// atau https://.' }, 400);
     }
+    if (typeof body.featuredImage === 'string' && !isValidSafeAssetUrl(body.featuredImage)) {
+      return c.json({ error: 'URL gambar unggulan tidak valid.' }, 400);
+    }
 
-    const content = typeof body.content === 'string' ? body.content : '';
+    const content = sanitizeRichHtml(typeof body.content === 'string' ? body.content : '');
     const plainFallback = stripHtml(content).slice(0, 140);
     const excerpt =
       String(body.excerpt || '').trim() ||
@@ -703,7 +843,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       return c.json({ error: 'Postingan tidak ditemukan.' }, 404);
     }
 
-    if (role === 'Author' && existing.authorId && existing.authorId !== auth.user.id) {
+    if (role === 'Author' && (!existing.authorId || existing.authorId !== auth.user.id)) {
       return c.json({ error: 'Penulis hanya dapat mengubah postingan miliknya sendiri.' }, 403);
     }
 
@@ -725,8 +865,12 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     if (body.seo && typeof body.seo === 'object' && !isValidOptionalHttpUrl(body.seo.canonicalUrl)) {
       return c.json({ error: 'Canonical URL harus diawali dengan http:// atau https://.' }, 400);
     }
+    if (typeof body.featuredImage === 'string' && !isValidSafeAssetUrl(body.featuredImage)) {
+      return c.json({ error: 'URL gambar unggulan tidak valid.' }, 400);
+    }
 
-    const nextContent = typeof body.content === 'string' ? body.content : existing.content ?? '';
+    const nextContent =
+      typeof body.content === 'string' ? sanitizeRichHtml(body.content) : existing.content ?? '';
     const nextExcerpt =
       typeof body.excerpt === 'string' && body.excerpt.trim()
         ? body.excerpt.trim()
@@ -789,7 +933,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       return c.json({ error: 'Postingan tidak ditemukan.' }, 404);
     }
 
-    if (role === 'Author' && existing.authorId && existing.authorId !== auth.user.id) {
+    if (role === 'Author' && (!existing.authorId || existing.authorId !== auth.user.id)) {
       return c.json({ error: 'Penulis hanya dapat menghapus postingan miliknya sendiri.' }, 403);
     }
 
@@ -821,7 +965,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       .filter((p) => {
         if (!p.deletedAt) return false;
         if (role === 'Author') {
-          return !p.authorId || p.authorId === auth.user.id;
+          return Boolean(p.authorId && p.authorId === auth.user.id);
         }
         return true;
       })
@@ -868,7 +1012,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     if (!existing) {
       return c.json({ error: 'Postingan di tempat sampah tidak ditemukan.' }, 404);
     }
-    if (role === 'Author' && existing.authorId && existing.authorId !== auth.user.id) {
+    if (role === 'Author' && (!existing.authorId || existing.authorId !== auth.user.id)) {
       return c.json({ error: 'Penulis hanya dapat memulihkan postingan miliknya sendiri.' }, 403);
     }
 
@@ -885,7 +1029,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     if (!existing) {
       return c.json({ error: 'Postingan di tempat sampah tidak ditemukan.' }, 404);
     }
-    if (role === 'Author' && existing.authorId && existing.authorId !== auth.user.id) {
+    if (role === 'Author' && (!existing.authorId || existing.authorId !== auth.user.id)) {
       return c.json({ error: 'Penulis hanya dapat menghapus permanen postingan miliknya sendiri.' }, 403);
     }
 
@@ -1061,7 +1205,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
 
     if (role === 'Author') {
       cmsDb.posts = cmsDb.posts.filter(
-        (p) => !(p.deletedAt && (!p.authorId || p.authorId === auth.user.id)),
+        (p) => !(p.deletedAt && p.authorId && p.authorId === auth.user.id),
       );
       saveCmsDb();
       return c.json({ ok: true });
@@ -1862,7 +2006,9 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
 
   app.get('/api/posts/:slug/schema.json', (c) => {
     const slug = c.req.param('slug');
-    const post = cmsDb.posts.find((p) => !p.deletedAt && (p.slug === slug || p.id === slug));
+    const post = cmsDb.posts.find(
+      (p) => !p.deletedAt && p.status === 'Published' && !p.seo?.noIndex && (p.slug === slug || p.id === slug),
+    );
     if (!post) {
       return c.json({ error: 'Postingan tidak ditemukan.' }, 404);
     }
@@ -2158,7 +2304,25 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
   }
 
   app.get('/api/settings', requireAuth, (c) => {
-    return c.json(buildSettingsPayload());
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin', 'Editor'].includes(role)) {
+      return c.json({ error: 'Anda tidak memiliki izin mengakses pengaturan workspace.' }, 403);
+    }
+    const payload = buildSettingsPayload();
+    if (!['Owner', 'Admin'].includes(role)) {
+      return c.json({
+        ...payload,
+        settings: {
+          ...payload.settings,
+          cloudflare: {
+            ...DEFAULT_APP_SETTINGS.cloudflare,
+            databaseName: '',
+          },
+        },
+      });
+    }
+    return c.json(payload);
   });
 
   app.patch('/api/settings/invoice', requireAuth, requireCsrf, async (c) => {
@@ -2309,12 +2473,14 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       return c.json({ error: 'Ukuran file backup terlalu besar (maksimal 10 MB).' }, 413);
     }
 
-    let backup;
+    let rawBackup;
     try {
-      backup = JSON.parse(rawText);
+      rawBackup = JSON.parse(rawText);
     } catch {
       return c.json({ error: 'Format file backup JSON tidak valid.' }, 400);
     }
+
+    const backup = deepSanitizeObject(rawBackup);
 
     if (
       !backup ||
@@ -2334,10 +2500,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       );
     }
 
-    delete backup.__proto__;
-    delete backup.constructor;
-    delete backup.prototype;
-
+    const MAX_RESTORE_RECORDS = 10_000;
     const prevSnapshot = {
       posts: cmsDb.posts,
       services: cmsDb.services,
@@ -2347,11 +2510,53 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       settings: cmsDb.settings,
     };
 
-    cmsDb.posts = backup.posts.filter((x) => x && typeof x === 'object');
-    cmsDb.services = backup.services.filter((x) => x && typeof x === 'object');
-    cmsDb.orders = backup.orders.filter((x) => x && typeof x === 'object');
-    cmsDb.tags = backup.tags.filter((x) => x && typeof x === 'object');
-    cmsDb.media = backup.media.filter((x) => x && typeof x === 'object');
+    cmsDb.posts = backup.posts
+      .slice(0, MAX_RESTORE_RECORDS)
+      .filter((x) => x && typeof x === 'object' && typeof x.id === 'string' && typeof x.title === 'string')
+      .map((p) => ({
+        ...p,
+        content: typeof p.content === 'string' ? sanitizeRichHtml(p.content) : '',
+        featuredImage:
+          typeof p.featuredImage === 'string' && isValidSafeAssetUrl(p.featuredImage)
+            ? p.featuredImage
+            : undefined,
+        seo: sanitizeSeo(p.seo, p.excerpt),
+      }));
+
+    cmsDb.services = backup.services
+      .slice(0, MAX_RESTORE_RECORDS)
+      .filter((x) => x && typeof x === 'object' && typeof x.id === 'string' && typeof x.name === 'string');
+
+    cmsDb.orders = backup.orders
+      .slice(0, MAX_RESTORE_RECORDS)
+      .filter((x) => x && typeof x === 'object' && typeof x.id === 'string' && typeof x.clientName === 'string')
+      .map((o) => ({
+        ...o,
+        previewUrl:
+          typeof o.previewUrl === 'string' && isValidOptionalHttpUrl(o.previewUrl)
+            ? o.previewUrl
+            : '',
+      }));
+
+    cmsDb.tags = backup.tags
+      .slice(0, MAX_RESTORE_RECORDS)
+      .filter((x) => x && typeof x === 'object' && typeof x.id === 'string' && typeof x.name === 'string')
+      .map((t) => ({
+        ...t,
+        color: sanitizeTagColor(t.color),
+      }));
+
+    cmsDb.media = backup.media
+      .slice(0, MAX_RESTORE_RECORDS)
+      .filter(
+        (x) =>
+          x &&
+          typeof x === 'object' &&
+          typeof x.id === 'string' &&
+          typeof x.url === 'string' &&
+          isValidSafeAssetUrl(x.url),
+      );
+
     if (backup.settings && typeof backup.settings === 'object') {
       cmsDb.settings = mergeAppSettings(backup.settings);
     }

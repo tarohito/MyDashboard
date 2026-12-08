@@ -16,6 +16,17 @@ const DB_PATH = path.join(DATA_DIR, 'auth-db.json');
 
 const PORT = Number(process.env.AUTH_PORT || 8787);
 const HOST = process.env.AUTH_HOST || '127.0.0.1';
+const IS_PROD = process.env.NODE_ENV === 'production';
+const TRUST_PROXY =
+  process.env.TRUST_PROXY === 'true' || process.env.TRUST_PROXY === '1';
+const ENABLE_DEMO_LOGIN =
+  process.env.ENABLE_DEMO_LOGIN !== undefined
+    ? process.env.ENABLE_DEMO_LOGIN === 'true' || process.env.ENABLE_DEMO_LOGIN === '1'
+    : !IS_PROD;
+const ALLOW_PUBLIC_REGISTER =
+  process.env.ALLOW_PUBLIC_REGISTER !== undefined
+    ? process.env.ALLOW_PUBLIC_REGISTER === 'true' || process.env.ALLOW_PUBLIC_REGISTER === '1'
+    : !IS_PROD;
 
 const MAX_BODY_BYTES = 8 * 1024; // 8 KB strict anti-DoS cap
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours absolute
@@ -37,6 +48,60 @@ const COMMON_WEAK_PASSWORDS = new Set([
 ]);
 
 // --- Cryptographic Helpers ---
+function loadAtRestEncryptionKey() {
+  if (process.env.AUTH_ENCRYPTION_KEY && process.env.AUTH_ENCRYPTION_KEY.trim()) {
+    return crypto
+      .createHash('sha256')
+      .update(process.env.AUTH_ENCRYPTION_KEY.trim())
+      .digest();
+  }
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const keyPath = path.join(DATA_DIR, '.secret.key');
+  if (fs.existsSync(keyPath)) {
+    const raw = fs.readFileSync(keyPath, 'utf8').trim();
+    if (/^[0-9a-f]{64}$/i.test(raw)) {
+      return Buffer.from(raw, 'hex');
+    }
+  }
+  const generated = crypto.randomBytes(32);
+  fs.writeFileSync(keyPath, generated.toString('hex'), { mode: 0o600 });
+  return generated;
+}
+
+const AT_REST_KEY = loadAtRestEncryptionKey();
+
+function encryptSecretAtRest(plaintext) {
+  if (!plaintext) return null;
+  if (String(plaintext).startsWith('enc$v1$')) return String(plaintext);
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', AT_REST_KEY, iv);
+  const encrypted = Buffer.concat([
+    cipher.update(String(plaintext), 'utf8'),
+    cipher.final(),
+  ]);
+  const tag = cipher.getAuthTag();
+  return `enc$v1$${iv.toString('hex')}$${tag.toString('hex')}$${encrypted.toString('hex')}`;
+}
+
+function decryptSecretAtRest(stored) {
+  if (!stored || typeof stored !== 'string') return null;
+  if (!stored.startsWith('enc$v1$')) {
+    return stored; // Backwards-compatible read of legacy plaintext secret
+  }
+  const parts = stored.split('$');
+  if (parts.length !== 5) return null;
+  try {
+    const iv = Buffer.from(parts[2], 'hex');
+    const tag = Buffer.from(parts[3], 'hex');
+    const ciphertext = Buffer.from(parts[4], 'hex');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', AT_REST_KEY, iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+  } catch {
+    return null;
+  }
+}
+
 function scryptAsync(password, saltHex) {
   return new Promise((resolve, reject) => {
     crypto.scrypt(
@@ -84,7 +149,7 @@ function safeEqualStrings(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-// --- RFC 6238 TOTP (Base32 + HMAC-SHA1) ---
+// --- RFC 6238 TOTP (Base32 + HMAC-SHA1 + Anti-Replay) ---
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
 function generateBase32Secret(bytes = 20) {
@@ -128,20 +193,27 @@ function computeTotpAt(secret, counter) {
   return String(code % 1_000_000).padStart(6, '0');
 }
 
-function verifyTotpCode(secret, inputCode) {
+function verifyTotpCode(storedSecret, inputCode, lastUsedStep = -1) {
+  const plainSecret = decryptSecretAtRest(storedSecret);
+  if (!plainSecret) return null;
   const cleanCode = String(inputCode || '').replace(/\s+/g, '');
-  if (!/^\d{6}$/.test(cleanCode)) return false;
-  const step = Math.floor(Date.now() / 1000 / 30);
+  if (!/^\d{6}$/.test(cleanCode)) return null;
+  const currentStep = Math.floor(Date.now() / 1000 / 30);
   for (const delta of [-1, 0, 1]) {
-    if (safeEqualStrings(computeTotpAt(secret, step + delta), cleanCode)) {
-      return true;
+    const candidateStep = currentStep + delta;
+    if (typeof lastUsedStep === 'number' && candidateStep <= lastUsedStep) {
+      continue;
+    }
+    if (safeEqualStrings(computeTotpAt(plainSecret, candidateStep), cleanCode)) {
+      return candidateStep;
     }
   }
-  return false;
+  return null;
 }
 
 // --- Persistent Auth Store ---
 async function buildSeededTeamUsers(existingUsers) {
+  if (IS_PROD) return existingUsers;
   const existingEmails = new Set(
     existingUsers.map((u) => String(u.email || '').toLowerCase()),
   );
@@ -158,8 +230,9 @@ async function buildSeededTeamUsers(existingUsers) {
       role,
       passwordHash: teamPasswordHash,
       totpEnabled: Boolean(totpEnabled),
-      totpSecret: totpEnabled ? generateBase32Secret() : null,
+      totpSecret: totpEnabled ? encryptSecretAtRest(generateBase32Secret()) : null,
       pendingTotpSecret: null,
+      lastTotpStep: -1,
       createdAt: now - (i + 1) * 3 * 24 * 60 * 60 * 1000,
     });
   }
@@ -176,10 +249,25 @@ async function initDb() {
       const pendingChallenges = Array.isArray(parsed.pendingChallenges)
         ? parsed.pendingChallenges
         : [];
-      if (parsed.seedVersion !== CMS_SEED_VERSION) {
+      // Upgrade any legacy plaintext TOTP secrets to encrypted-at-rest format
+      let upgradedSecrets = false;
+      for (const u of baseUsers) {
+        if (u.totpSecret && !String(u.totpSecret).startsWith('enc$v1$')) {
+          u.totpSecret = encryptSecretAtRest(u.totpSecret);
+          upgradedSecrets = true;
+        }
+        if (u.pendingTotpSecret && !String(u.pendingTotpSecret).startsWith('enc$v1$')) {
+          u.pendingTotpSecret = encryptSecretAtRest(u.pendingTotpSecret);
+          upgradedSecrets = true;
+        }
+      }
+      if (parsed.seedVersion !== CMS_SEED_VERSION || upgradedSecrets) {
         const upgraded = {
           seedVersion: CMS_SEED_VERSION,
-          users: await buildSeededTeamUsers(baseUsers),
+          users:
+            parsed.seedVersion !== CMS_SEED_VERSION
+              ? await buildSeededTeamUsers(baseUsers)
+              : baseUsers,
           sessions,
           pendingChallenges,
         };
@@ -197,16 +285,34 @@ async function initDb() {
     }
   }
 
-  const demoPasswordHash = await hashPassword('Studio#2026!Secure');
+  const initialEmail =
+    String(process.env.INITIAL_OWNER_EMAIL || 'admin@mydashboard.id')
+      .trim()
+      .toLowerCase();
+  const initialPassword =
+    process.env.INITIAL_OWNER_PASSWORD && process.env.INITIAL_OWNER_PASSWORD.length >= 8
+      ? process.env.INITIAL_OWNER_PASSWORD
+      : IS_PROD
+        ? crypto.randomBytes(18).toString('base64url')
+        : 'Studio#2026!Secure';
+
+  if (IS_PROD && !process.env.INITIAL_OWNER_PASSWORD) {
+    console.warn(
+      `[hono-auth] Generated one-time Owner password for ${initialEmail}: ${initialPassword} (set INITIAL_OWNER_PASSWORD in production)`,
+    );
+  }
+
+  const demoPasswordHash = await hashPassword(initialPassword);
   const owner = {
     id: 'usr_studio_tarohito',
     name: 'Studio Tarohito',
-    email: 'admin@mydashboard.id',
+    email: initialEmail,
     role: 'Owner',
     passwordHash: demoPasswordHash,
     totpEnabled: false,
     totpSecret: null,
     pendingTotpSecret: null,
+    lastTotpStep: -1,
     createdAt: Date.now(),
   };
   const initial = {
@@ -244,14 +350,23 @@ function saveDb() {
 
 // --- Rate Limiter ---
 const loginFailures = new Map();
+const actionBuckets = new Map();
 
 function getRateKey(ip, email) {
   return `${ip}::${email || '*'}`;
 }
 
+function getAccountRateKey(email) {
+  return `acct::${email}`;
+}
+
 function checkRateLimit(ip, email) {
   const now = Date.now();
-  for (const key of [getRateKey(ip, email), getRateKey(ip, '*')]) {
+  const keys = [getRateKey(ip, email), getRateKey(ip, '*')];
+  if (email && email !== '*') {
+    keys.push(getAccountRateKey(email));
+  }
+  for (const key of keys) {
     const entry = loginFailures.get(key);
     if (!entry) continue;
     if (entry.lockedUntil && entry.lockedUntil > now) {
@@ -267,10 +382,15 @@ function checkRateLimit(ip, email) {
 
 function recordFailure(ip, email) {
   const now = Date.now();
-  for (const [key, limit] of [
+  const targets = [
     [getRateKey(ip, email), MAX_LOGIN_FAILS],
     [getRateKey(ip, '*'), MAX_LOGIN_FAILS * 3],
-  ]) {
+  ];
+  if (email && email !== '*') {
+    // Also throttle distributed brute-force attempts against a single account across IPs
+    targets.push([getAccountRateKey(email), MAX_LOGIN_FAILS * 2]);
+  }
+  for (const [key, limit] of targets) {
     const entry = loginFailures.get(key) || { timestamps: [], lockedUntil: 0 };
     entry.timestamps = entry.timestamps.filter((t) => now - t < RATE_WINDOW_MS);
     entry.timestamps.push(now);
@@ -283,21 +403,42 @@ function recordFailure(ip, email) {
 
 function clearFailure(ip, email) {
   loginFailures.delete(getRateKey(ip, email));
+  if (email && email !== '*') {
+    loginFailures.delete(getAccountRateKey(email));
+  }
+}
+
+function consumeActionRateLimit(bucketKey, maxHits, windowMs = RATE_WINDOW_MS) {
+  const now = Date.now();
+  const prev = actionBuckets.get(bucketKey) || [];
+  const active = prev.filter((t) => now - t < windowMs);
+  if (active.length >= maxHits) {
+    actionBuckets.set(bucketKey, active);
+    const oldest = active[0] ?? now;
+    return Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
+  }
+  active.push(now);
+  actionBuckets.set(bucketKey, active);
+  return 0;
 }
 
 // --- Request & Validation Helpers ---
 function getClientIp(c) {
-  const fwd = c.req.header('x-forwarded-for');
-  if (fwd && fwd.trim()) return fwd.split(',')[0].trim();
+  if (TRUST_PROXY) {
+    const cfIp = c.req.header('cf-connecting-ip');
+    if (cfIp && cfIp.trim()) return cfIp.trim();
+    const fwd = c.req.header('x-forwarded-for');
+    if (fwd && fwd.trim()) return fwd.split(',')[0].trim();
+  }
   const rawAddr = c.env?.incoming?.socket?.remoteAddress;
   return rawAddr || '127.0.0.1';
 }
 
 function isHttpsRequest(c) {
-  return (
-    c.req.header('x-forwarded-proto') === 'https' ||
-    Boolean(c.env?.incoming?.socket?.encrypted)
-  );
+  if (TRUST_PROXY && c.req.header('x-forwarded-proto') === 'https') {
+    return true;
+  }
+  return Boolean(c.env?.incoming?.socket?.encrypted);
 }
 
 function setSessionCookie(c, rawSid, maxAgeSeconds) {
@@ -339,11 +480,13 @@ function isSameOrigin(c) {
   const host = c.req.header('host');
   if (host) candidateHosts.add(host.trim().toLowerCase());
 
-  const fwdHost = c.req.header('x-forwarded-host');
-  if (fwdHost) {
-    for (const part of fwdHost.split(',')) {
-      const trimmed = part.trim().toLowerCase();
-      if (trimmed) candidateHosts.add(trimmed);
+  if (TRUST_PROXY) {
+    const fwdHost = c.req.header('x-forwarded-host');
+    if (fwdHost) {
+      for (const part of fwdHost.split(',')) {
+        const trimmed = part.trim().toLowerCase();
+        if (trimmed) candidateHosts.add(trimmed);
+      }
     }
   }
 
@@ -489,6 +632,16 @@ app.use(
   }),
 );
 
+app.use('*', async (c, next) => {
+  await next();
+  if (!c.res.headers.has('Content-Security-Policy')) {
+    c.header(
+      'Content-Security-Policy',
+      "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+    );
+  }
+});
+
 app.use('/api/auth/*', async (c, next) => {
   await next();
   c.header('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -535,6 +688,13 @@ const requireRole = (allowedRoles) => async (c, next) => {
 // --- Routes ---
 app.get('/api/health', (c) => c.json({ ok: true }));
 
+app.get('/api/auth/config', (c) =>
+  c.json({
+    demoLoginEnabled: ENABLE_DEMO_LOGIN,
+    publicRegisterEnabled: ALLOW_PUBLIC_REGISTER,
+  }),
+);
+
 app.get('/api/auth/me', requireAuth, (c) => {
   const { auth } = c.var;
   const activeSessionsCount = db.sessions.filter(
@@ -565,7 +725,76 @@ app.patch('/api/auth/profile', requireAuth, requireCsrf, async (c) => {
   return c.json({ user: sanitizeUser(auth.user) });
 });
 
+app.post('/api/auth/demo', requireOrigin, async (c) => {
+  if (!ENABLE_DEMO_LOGIN) {
+    return c.json({ error: 'Login akun demo dinonaktifkan pada lingkungan ini.' }, 403);
+  }
+
+  const ip = getClientIp(c);
+  const retryAfter = consumeActionRateLimit(`demo::${ip}`, 15, RATE_WINDOW_MS);
+  if (retryAfter > 0) {
+    c.header('Retry-After', String(retryAfter));
+    return c.json(
+      { error: `Terlalu banyak permintaan. Coba lagi dalam ${retryAfter} detik.`, retryAfter },
+      429,
+    );
+  }
+
+  const demoUser =
+    db.users.find((u) => u.id === 'usr_studio_tarohito') ||
+    db.users.find((u) => normalizeRole(u.role) === 'Owner');
+  if (!demoUser) {
+    return c.json({ error: 'Akun demo tidak tersedia.' }, 404);
+  }
+
+  const oldSid = getCookie(c, 'sid');
+  if (oldSid) {
+    const oldHash = hashSessionId(oldSid);
+    db.sessions = db.sessions.filter((s) => s.idHash !== oldHash);
+  }
+
+  if (demoUser.totpEnabled && demoUser.totpSecret) {
+    const challengeToken = crypto.randomBytes(24).toString('base64url');
+    db.pendingChallenges.push({
+      tokenHash: hashSessionId(challengeToken),
+      userId: demoUser.id,
+      expiresAt: Date.now() + 5 * 60 * 1000,
+    });
+    saveDb();
+    return c.json({
+      requiresTwoFactor: true,
+      challengeToken,
+    });
+  }
+
+  const { rawSid, session } = createSessionForUser(c, demoUser);
+  const activeSessionsCount = db.sessions.filter((s) => s.userId === demoUser.id).length;
+  setSessionCookie(c, rawSid, Math.floor(SESSION_TTL_MS / 1000));
+  return c.json({
+    user: sanitizeUser(demoUser),
+    csrfToken: session.csrfToken,
+    activeSessionsCount,
+  });
+});
+
 app.post('/api/auth/register', requireOrigin, async (c) => {
+  if (!ALLOW_PUBLIC_REGISTER) {
+    return c.json(
+      { error: 'Pendaftaran publik dinonaktifkan. Hubungi Admin atau Pemilik untuk undangan akun.' },
+      403,
+    );
+  }
+
+  const ip = getClientIp(c);
+  const retryAfter = consumeActionRateLimit(`register::${ip}`, 5, RATE_WINDOW_MS);
+  if (retryAfter > 0) {
+    c.header('Retry-After', String(retryAfter));
+    return c.json(
+      { error: `Terlalu banyak percobaan pendaftaran. Coba lagi dalam ${retryAfter} detik.`, retryAfter },
+      429,
+    );
+  }
+
   const parsed = await readSafeJson(c);
   if (parsed.error) return c.json({ error: parsed.error }, parsed.errorStatus);
   const body = parsed.data;
@@ -603,6 +832,7 @@ app.post('/api/auth/register', requireOrigin, async (c) => {
     totpEnabled: false,
     totpSecret: null,
     pendingTotpSecret: null,
+    lastTotpStep: -1,
     createdAt: Date.now(),
   };
   db.users.push(user);
@@ -725,12 +955,17 @@ app.post('/api/auth/verify-2fa', requireOrigin, async (c) => {
   }
 
   const user = db.users.find((u) => u.id === ch.userId);
-  if (!user || !user.totpSecret || !verifyTotpCode(user.totpSecret, code)) {
+  const matchedStep =
+    user && user.totpSecret
+      ? verifyTotpCode(user.totpSecret, code, user.lastTotpStep ?? -1)
+      : null;
+  if (!user || matchedStep === null) {
     recordFailure(ip, '2fa');
-    return c.json({ error: 'Kode autentikator 6-digit salah.' }, 401);
+    return c.json({ error: 'Kode autentikator 6-digit salah atau sudah digunakan.' }, 401);
   }
 
   clearFailure(ip, '2fa');
+  user.lastTotpStep = matchedStep;
   db.pendingChallenges = db.pendingChallenges.filter((item) => item.tokenHash !== chHash);
 
   const { rawSid, session } = createSessionForUser(c, user);
@@ -802,7 +1037,7 @@ app.delete('/api/auth/sessions/:id', requireAuth, requireCsrf, (c) => {
 app.post('/api/auth/2fa/setup', requireAuth, requireCsrf, (c) => {
   const { auth } = c.var;
   const secret = generateBase32Secret(20);
-  auth.user.pendingTotpSecret = secret;
+  auth.user.pendingTotpSecret = encryptSecretAtRest(secret);
   saveDb();
 
   const label = encodeURIComponent(`MyDashboard:${auth.user.email}`);
@@ -813,22 +1048,44 @@ app.post('/api/auth/2fa/setup', requireAuth, requireCsrf, (c) => {
 
 app.post('/api/auth/2fa/enable', requireAuth, requireCsrf, async (c) => {
   const { auth } = c.var;
+  const retryAfter = consumeActionRateLimit(`2fa-enable::${auth.user.id}`, 8, RATE_WINDOW_MS);
+  if (retryAfter > 0) {
+    c.header('Retry-After', String(retryAfter));
+    return c.json(
+      { error: `Terlalu banyak percobaan aktivasi 2FA. Coba lagi dalam ${retryAfter} detik.` },
+      429,
+    );
+  }
+
   const parsed = await readSafeJson(c);
   if (parsed.error) return c.json({ error: parsed.error }, parsed.errorStatus);
 
   const pending = auth.user.pendingTotpSecret;
-  if (!pending || !verifyTotpCode(pending, parsed.data.code)) {
+  const matchedStep = pending
+    ? verifyTotpCode(pending, parsed.data.code, auth.user.lastTotpStep ?? -1)
+    : null;
+  if (!pending || matchedStep === null) {
     return c.json({ error: 'Kode verifikasi 2FA tidak valid.' }, 400);
   }
-  auth.user.totpSecret = pending;
+  auth.user.totpSecret = encryptSecretAtRest(decryptSecretAtRest(pending));
   auth.user.pendingTotpSecret = null;
   auth.user.totpEnabled = true;
+  auth.user.lastTotpStep = matchedStep;
   saveDb();
   return c.json({ user: sanitizeUser(auth.user) });
 });
 
 app.post('/api/auth/2fa/disable', requireAuth, requireCsrf, async (c) => {
   const { auth } = c.var;
+  const retryAfter = consumeActionRateLimit(`2fa-disable::${auth.user.id}`, 5, RATE_WINDOW_MS);
+  if (retryAfter > 0) {
+    c.header('Retry-After', String(retryAfter));
+    return c.json(
+      { error: `Terlalu banyak percobaan. Coba lagi dalam ${retryAfter} detik.` },
+      429,
+    );
+  }
+
   const parsed = await readSafeJson(c);
   if (parsed.error) return c.json({ error: parsed.error }, parsed.errorStatus);
 
@@ -840,6 +1097,7 @@ app.post('/api/auth/2fa/disable', requireAuth, requireCsrf, async (c) => {
   auth.user.totpEnabled = false;
   auth.user.totpSecret = null;
   auth.user.pendingTotpSecret = null;
+  auth.user.lastTotpStep = -1;
   saveDb();
   return c.json({ user: sanitizeUser(auth.user) });
 });
@@ -908,6 +1166,7 @@ app.post(
       totpEnabled: false,
       totpSecret: null,
       pendingTotpSecret: null,
+      lastTotpStep: -1,
       createdAt: Date.now(),
     };
     db.users.push(newUser);
@@ -943,6 +1202,9 @@ app.patch(
     if (parsed.error) return c.json({ error: parsed.error }, parsed.errorStatus);
     const body = parsed.data;
 
+    let roleChanged = false;
+    let passwordChanged = false;
+
     if (typeof body.name === 'string') {
       const nextName = body.name.trim().slice(0, 80);
       if (nextName.length < 2) {
@@ -967,6 +1229,9 @@ app.patch(
           );
         }
       }
+      if (body.role !== targetRole) {
+        roleChanged = true;
+      }
       target.role = body.role;
     }
 
@@ -976,6 +1241,14 @@ app.patch(
         return c.json({ error: passErr }, 400);
       }
       target.passwordHash = await hashPassword(body.password);
+      passwordChanged = true;
+    }
+
+    // Revoke existing sessions whenever password or role changes
+    if (passwordChanged || roleChanged) {
+      db.sessions = db.sessions.filter(
+        (s) => s.userId !== target.id || (target.id === auth.user.id && s.id === auth.session.id),
+      );
     }
 
     saveDb();

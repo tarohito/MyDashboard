@@ -15,7 +15,7 @@ import type {
   TagItem,
 } from '../data/dashboardStore';
 import { notifyError } from '../data/errorStore';
-import { uploadMediaFile } from '../data/mediaLibrary';
+import { isSupportedImageFile, uploadMediaFile } from '../data/mediaLibrary';
 import { getErrorMessage } from '../services/apiError';
 import {
   focusFirstInvalidField,
@@ -370,8 +370,8 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
 
   const loadImageFile = async (file: File | undefined) => {
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      notifyError(`File "${file.name}" bukan gambar yang didukung.`, {
+    if (!isSupportedImageFile(file)) {
+      notifyError(`File "${file.name}" bukan gambar JPEG, PNG, WEBP, atau GIF yang didukung.`, {
         title: 'Format File Tidak Didukung',
       });
       return;

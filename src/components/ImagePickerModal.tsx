@@ -2,6 +2,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, type Comp
 import { Portal } from 'solid-js/web';
 import {
   clearMediaError,
+  isSupportedImageFile,
   mediaAssets,
   mediaError,
   mediaUploading,
@@ -130,7 +131,7 @@ export const ImagePickerModal: Component<ImagePickerModalProps> = (props) => {
   const normalizedExternalUrl = createMemo(() => {
     const raw = urlInput().trim();
     if (!raw) return '';
-    if (/^(https?:\/\/|data:image\/)/i.test(raw)) return raw;
+    if (/^https?:\/\//i.test(raw)) return raw;
     if (/^[a-z0-9.-]+\.[a-z]{2,}\/.+/i.test(raw)) return `https://${raw}`;
     return '';
   });
@@ -142,7 +143,7 @@ export const ImagePickerModal: Component<ImagePickerModalProps> = (props) => {
 
   const handleUploadFiles = async (files: FileList | null | undefined) => {
     if (!files || files.length === 0) return;
-    const imageFiles = Array.from(files).filter((f) => f.type.startsWith('image/'));
+    const imageFiles = Array.from(files).filter(isSupportedImageFile);
     if (imageFiles.length === 0) return;
 
     let firstUploaded: MediaAsset | null = null;
@@ -213,7 +214,7 @@ export const ImagePickerModal: Component<ImagePickerModalProps> = (props) => {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp,image/gif"
               multiple
               class="hidden"
               onChange={(e) => {

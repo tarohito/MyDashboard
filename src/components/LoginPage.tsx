@@ -1,6 +1,8 @@
-import { Match, Show, Switch, createSignal, type Component } from 'solid-js';
+import { Match, Show, Switch, createSignal, onMount, type Component } from 'solid-js';
 import { getErrorMessage } from '../services/apiError';
 import {
+  fetchAuthConfig,
+  loginWithDemoAccount,
   loginWithPassword,
   registerAccount,
   verifyTwoFactorLogin,
@@ -23,6 +25,8 @@ interface LoginPageProps {
 
 export const LoginPage: Component<LoginPageProps> = (props) => {
   const [mode, setMode] = createSignal<'login' | 'register' | '2fa'>('login');
+  const [demoLoginEnabled, setDemoLoginEnabled] = createSignal(false);
+  const [publicRegisterEnabled, setPublicRegisterEnabled] = createSignal(false);
   const [name, setName] = createSignal('');
   const [email, setEmail] = createSignal('');
   const [password, setPassword] = createSignal('');
@@ -37,6 +41,19 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
   const [emailError, setEmailError] = createSignal<string | null>(null);
   const [passwordError, setPasswordError] = createSignal<string | null>(null);
   const [totpError, setTotpError] = createSignal<string | null>(null);
+
+  onMount(() => {
+    void fetchAuthConfig()
+      .then((cfg) => {
+        setDemoLoginEnabled(Boolean(cfg.demoLoginEnabled));
+        setPublicRegisterEnabled(Boolean(cfg.publicRegisterEnabled));
+      })
+      .catch(() => {
+        // Fail closed: keep demo login and public registration hidden if config cannot be fetched
+        setDemoLoginEnabled(false);
+        setPublicRegisterEnabled(false);
+      });
+  });
 
   const clearAllErrors = () => {
     setErrorMsg(null);
@@ -139,10 +156,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
     clearAllErrors();
     setSubmitting(true);
     try {
-      const res = await loginWithPassword(
-        'admin@mydashboard.id',
-        'Studio#2026!Secure',
-      );
+      const res = await loginWithDemoAccount();
       if ('requiresTwoFactor' in res && res.requiresTwoFactor) {
         setChallengeToken(res.challengeToken);
         setTotpCode('');
@@ -369,31 +383,35 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                   <span>{submitting() ? 'Memproses...' : 'Masuk'}</span>
                 </button>
 
-                <button
-                  type="button"
-                  class="subview-back-btn login-demo-btn"
-                  disabled={submitting()}
-                  onClick={handleDemoLogin}
-                >
-                  Masuk dengan Akun Demo
-                </button>
+                <Show when={demoLoginEnabled()}>
+                  <button
+                    type="button"
+                    class="subview-back-btn login-demo-btn"
+                    disabled={submitting()}
+                    onClick={handleDemoLogin}
+                  >
+                    Masuk dengan Akun Demo
+                  </button>
+                </Show>
               </div>
             </form>
 
-            <p class="login-legal">
-              Belum punya akun?{' '}
-              <button
-                type="button"
-                class="login-legal-link"
-                onClick={() => {
-                  clearAllErrors();
-                  setPassword('');
-                  setMode('register');
-                }}
-              >
-                Daftar
-              </button>
-            </p>
+            <Show when={publicRegisterEnabled()}>
+              <p class="login-legal">
+                Belum punya akun?{' '}
+                <button
+                  type="button"
+                  class="login-legal-link"
+                  onClick={() => {
+                    clearAllErrors();
+                    setPassword('');
+                    setMode('register');
+                  }}
+                >
+                  Daftar
+                </button>
+              </p>
+            </Show>
           </Match>
 
           <Match when={mode() === 'register'}>

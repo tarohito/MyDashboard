@@ -77,6 +77,18 @@ function requestJson<T>(
   });
 }
 
+export interface AuthConfig {
+  demoLoginEnabled: boolean;
+  publicRegisterEnabled: boolean;
+}
+
+export function fetchAuthConfig(): Promise<AuthConfig> {
+  return requestJson<AuthConfig>('/api/auth/config', {
+    method: 'GET',
+    skipAuthHandler: true,
+  });
+}
+
 export function fetchCurrentSession(): Promise<AuthSessionState> {
   return requestJson<AuthSessionState>('/api/auth/me', {
     method: 'GET',
@@ -102,6 +114,14 @@ export function loginWithPassword(
   return requestJson<LoginResponse>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
+    skipAuthHandler: true,
+  });
+}
+
+export function loginWithDemoAccount(): Promise<LoginResponse> {
+  return requestJson<LoginResponse>('/api/auth/demo', {
+    method: 'POST',
+    body: JSON.stringify({}),
     skipAuthHandler: true,
   });
 }

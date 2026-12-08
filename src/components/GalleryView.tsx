@@ -221,7 +221,7 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp,image/gif"
         multiple
         class="hidden"
         onChange={(e) => {

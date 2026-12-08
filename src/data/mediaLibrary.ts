@@ -30,10 +30,20 @@ const [mediaError, setMediaError] = createSignal<string | null>(null);
 
 export const MAX_MEDIA_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
 
-const IMAGE_EXT_REGEX = /\.(jpe?g|png|webp|gif|svg)$/i;
+const ALLOWED_RASTER_MIMES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+]);
+const IMAGE_EXT_REGEX = /\.(jpe?g|png|webp|gif)$/i;
 
 export function isSupportedImageFile(file: File): boolean {
-  if (file.type && file.type.toLowerCase().startsWith('image/')) return true;
+  const mime = (file.type || '').toLowerCase();
+  if (mime) {
+    return ALLOWED_RASTER_MIMES.has(mime);
+  }
   return IMAGE_EXT_REGEX.test(file.name || '');
 }
 
