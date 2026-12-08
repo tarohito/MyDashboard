@@ -591,7 +591,7 @@ export const TiptapEditor: Component<TiptapEditorProps> = (props) => {
       <div ref={toolbarRef} class="sticky top-0 z-20 bg-[var(--canvas-bg)] pt-2 pb-1.5 space-y-2">
         {/* Formatting Toolbar */}
         <div
-          class="flex flex-wrap items-center gap-1 p-1.5 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-card)]"
+          class="flex flex-wrap items-center gap-1 p-1.5 rounded-[var(--radius-panel)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]"
         role="toolbar"
         aria-label="Format konten"
         onMouseDown={(e) => {

@@ -170,8 +170,8 @@
   align-items: flex-start;
   gap: 12px;
   background-color: var(--surface-card);
-  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-card);
   padding: 14px 14px 16px;
 }
 
