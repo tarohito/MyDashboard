@@ -108,11 +108,10 @@ function nextLineId(): string {
 
 export const OrderEditor: Component<OrderEditorProps> = (props) => {
   const initial = props.initialOrder;
-  const presetSvc = !initial
-    ? (props.preselectedServiceId
-        ? props.services.find((s) => s.id === props.preselectedServiceId)
-        : props.services.find((s) => s.active) || props.services[0])
-    : undefined;
+  const presetSvc =
+    !initial && props.preselectedServiceId
+      ? props.services.find((s) => s.id === props.preselectedServiceId)
+      : undefined;
 
   const initialEditableLines: EditableServiceLine[] = initial
     ? getOrderServiceLines(initial).map((it) => ({
@@ -124,17 +123,19 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
         unitPrice: formatThousandsId(it.unitPrice ?? 0),
         notes: it.notes ?? '',
       }))
-    : [
-        {
-          id: nextLineId(),
-          serviceId: presetSvc?.id ?? '',
-          name: presetSvc?.name ?? '',
-          category: presetSvc?.category ?? '',
-          qty: '1',
-          unitPrice: formatThousandsId(presetSvc?.price ?? 3500000),
-          notes: '',
-        },
-      ];
+    : presetSvc
+      ? [
+          {
+            id: nextLineId(),
+            serviceId: presetSvc.id,
+            name: presetSvc.name,
+            category: presetSvc.category,
+            qty: '1',
+            unitPrice: formatThousandsId(presetSvc.price),
+            notes: '',
+          },
+        ]
+      : [];
 
   const [lines, setLines] = createStore<EditableServiceLine[]>(initialEditableLines);
 
@@ -295,7 +296,6 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
   };
 
   const handleRemoveLine = (index: number) => {
-    if (lines.length <= 1) return;
     setLines((prev) => prev.filter((_, i) => i !== index));
     syncTotalFromLines();
   };
@@ -326,21 +326,27 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
 
     let firstInvalidLineIdx = -1;
     let firstLineErr: string | null = null;
-    for (let i = 0; i < lines.length; i += 1) {
-      const err = validateRequiredText(lines[i].name, `Nama produk / jasa #${i + 1}`, {
-        minLength: 2,
-        maxLength: 140,
-      });
-      if (err) {
-        firstInvalidLineIdx = i;
-        firstLineErr = err;
-        break;
+    if (lines.length === 0) {
+      firstLineErr = 'Tambahkan minimal 1 produk / jasa untuk pesanan ini.';
+    } else {
+      for (let i = 0; i < lines.length; i += 1) {
+        const err = validateRequiredText(lines[i].name, `Nama produk / jasa #${i + 1}`, {
+          minLength: 2,
+          maxLength: 140,
+        });
+        if (err) {
+          firstInvalidLineIdx = i;
+          firstLineErr = err;
+          break;
+        }
       }
     }
     setItemsError(firstLineErr);
 
     const invalidChecks: [string, string | null][] = [];
-    if (firstInvalidLineIdx >= 0) {
+    if (lines.length === 0) {
+      invalidChecks.push(['editor-order-add-line-btn', firstLineErr]);
+    } else if (firstInvalidLineIdx >= 0) {
       invalidChecks.push([`editor-order-line-name-${firstInvalidLineIdx}`, firstLineErr]);
     }
     invalidChecks.push(['editor-order-client-name', cErr]);
@@ -537,38 +543,64 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  class="subview-back-btn !h-8 !px-3 !text-[12.5px]"
-                  onClick={handleAddLine}
-                >
-                  <PlusIcon size={14} />
-                  <span>Tambah Produk / Jasa</span>
-                </button>
+                <Show when={lines.length > 0}>
+                  <button
+                    id="editor-order-add-line-btn"
+                    type="button"
+                    class="subview-back-btn !h-8 !px-3 !text-[12.5px]"
+                    onClick={handleAddLine}
+                  >
+                    <PlusIcon size={14} />
+                    <span>Tambah Produk / Jasa</span>
+                  </button>
+                </Show>
               </div>
 
-              <div class="space-y-3.5">
-                <For each={lines}>
-                  {(line, index) => (
-                    <div class="rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] p-4 sm:p-4.5 space-y-3.5">
-                      {/* Header Baris Produk / Jasa */}
-                      <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
-                        <div class="flex items-center gap-2 min-w-0">
-                          <span class="font-mono text-[11.5px] font-semibold text-[var(--text-muted)]">
-                            #{index() + 1}
-                          </span>
-                          <Show when={line.category}>
-                            <span class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300">
-                              {line.category}
+              <Show
+                when={lines.length > 0}
+                fallback={
+                  <div class="rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] px-5 py-8 text-center flex flex-col items-center gap-3">
+                    <div class="space-y-1">
+                      <p class="text-[13.5px] font-semibold text-[var(--text-primary)] m-0">
+                        Belum ada produk / jasa
+                      </p>
+                      <p class="text-[12.5px] text-[var(--text-muted)] m-0">
+                        Tambahkan satu atau beberapa produk / jasa dari katalog maupun isi manual.
+                      </p>
+                    </div>
+                    <button
+                      id="editor-order-add-line-btn"
+                      type="button"
+                      class="subview-back-btn !h-8 !px-3.5 !text-[12.5px]"
+                      onClick={handleAddLine}
+                    >
+                      <PlusIcon size={14} />
+                      <span>Tambah Produk / Jasa</span>
+                    </button>
+                  </div>
+                }
+              >
+                <div class="space-y-3.5">
+                  <For each={lines}>
+                    {(line, index) => (
+                      <div class="rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] p-4 sm:p-4.5 space-y-3.5">
+                        {/* Header Baris Produk / Jasa */}
+                        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
+                          <div class="flex items-center gap-2 min-w-0">
+                            <span class="font-mono text-[11.5px] font-semibold text-[var(--text-muted)]">
+                              #{index() + 1}
                             </span>
-                          </Show>
-                        </div>
+                            <Show when={line.category}>
+                              <span class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300">
+                                {line.category}
+                              </span>
+                            </Show>
+                          </div>
 
-                        <div class="flex items-center gap-2 shrink-0">
-                          <span class="text-[13px] font-bold text-[var(--text-primary)] tabular-nums">
-                            {formatCurrencyId(lineSubtotal(line))}
-                          </span>
-                          <Show when={lines.length > 1}>
+                          <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-[13px] font-bold text-[var(--text-primary)] tabular-nums">
+                              {formatCurrencyId(lineSubtotal(line))}
+                            </span>
                             <button
                               type="button"
                               class="icon-action-btn is-danger !w-7 !h-7"
@@ -578,118 +610,120 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                             >
                               <TrashIcon size={14} />
                             </button>
-                          </Show>
-                        </div>
-                      </div>
-
-                      {/* Baris 1: Katalog & Nama Produk / Jasa */}
-                      <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                        <div class="form-field">
-                          <span>Katalog Produk / Jasa</span>
-                          <SelectDropdown<string>
-                            ariaLabel={`Pilih katalog produk / jasa untuk item ${index() + 1}`}
-                            value={line.serviceId}
-                            options={serviceSelectOptions()}
-                            onChange={(val) => handleSelectCatalogForLine(index(), val)}
-                          />
+                          </div>
                         </div>
 
-                        <div class="form-field">
-                          <label for={`editor-order-line-name-${index()}`}>
-                            Nama Produk / Jasa <span aria-hidden="true" class="text-red-500">*</span>
-                          </label>
-                          <input
-                            id={`editor-order-line-name-${index()}`}
-                            type="text"
-                            class="domain-input"
-                            required
-                            placeholder="Contoh: Website Company Profile"
-                            value={line.name}
-                            onInput={(e) => {
-                              setLines(index(), 'name', e.currentTarget.value);
-                              if (itemsError()) setItemsError(null);
-                            }}
-                          />
-                        </div>
-                      </div>
+                        {/* Baris 1: Katalog & Nama Produk / Jasa */}
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                          <div class="form-field">
+                            <span>Katalog Produk / Jasa</span>
+                            <SelectDropdown<string>
+                              ariaLabel={`Pilih katalog produk / jasa untuk item ${index() + 1}`}
+                              value={line.serviceId}
+                              options={serviceSelectOptions()}
+                              onChange={(val) => handleSelectCatalogForLine(index(), val)}
+                            />
+                          </div>
 
-                      {/* Baris 2: Qty (proporsional 92px) + Harga Satuan (luas) */}
-                      <div class="grid grid-cols-1 sm:grid-cols-[96px_1fr] gap-3.5">
-                        <div class="form-field">
-                          <label for={`editor-order-line-qty-${index()}`}>Qty</label>
-                          <input
-                            id={`editor-order-line-qty-${index()}`}
-                            type="number"
-                            min="1"
-                            max="99"
-                            class="domain-input tabular-nums"
-                            value={line.qty}
-                            onInput={(e) => {
-                              setLines(index(), 'qty', e.currentTarget.value);
-                              syncTotalFromLines();
-                            }}
-                          />
-                        </div>
-
-                        <div class="form-field">
-                          <label for={`editor-order-line-price-${index()}`}>Harga Satuan</label>
-                          <div class="relative">
-                            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12.5px] font-medium text-[var(--text-muted)] select-none">
-                              Rp
-                            </span>
+                          <div class="form-field">
+                            <label for={`editor-order-line-name-${index()}`}>
+                              Nama Produk / Jasa <span aria-hidden="true" class="text-red-500">*</span>
+                            </label>
                             <input
-                              id={`editor-order-line-price-${index()}`}
+                              id={`editor-order-line-name-${index()}`}
                               type="text"
-                              inputMode="numeric"
-                              autocomplete="off"
-                              placeholder="0"
-                              class="domain-input !pl-9 tabular-nums"
-                              value={line.unitPrice}
-                              onInput={(e) =>
-                                handleThousandsInput(e.currentTarget, (formatted) => {
-                                  setLines(index(), 'unitPrice', formatted);
-                                  syncTotalFromLines();
-                                })
-                              }
+                              class="domain-input"
+                              required
+                              placeholder="Contoh: Website Company Profile"
+                              value={line.name}
+                              onInput={(e) => {
+                                setLines(index(), 'name', e.currentTarget.value);
+                                if (itemsError()) setItemsError(null);
+                              }}
                             />
                           </div>
                         </div>
-                      </div>
 
-                      {/* Baris 3: Catatan Item penuh */}
-                      <div class="form-field">
-                        <label
-                          for={`editor-order-line-notes-${index()}`}
-                          class="flex items-baseline gap-1.5"
-                        >
-                          <span>Catatan Item</span>
-                          <span class="text-[11px] font-normal text-[var(--text-muted)]">opsional</span>
-                        </label>
-                        <input
-                          id={`editor-order-line-notes-${index()}`}
-                          type="text"
-                          class="domain-input"
-                          placeholder="Mis. 5 halaman responsif, integrasi WhatsApp & formulir kontak"
-                          value={line.notes}
-                          onInput={(e) => setLines(index(), 'notes', e.currentTarget.value)}
-                        />
+                        {/* Baris 2: Qty (proporsional 92px) + Harga Satuan (luas) */}
+                        <div class="grid grid-cols-1 sm:grid-cols-[96px_1fr] gap-3.5">
+                          <div class="form-field">
+                            <label for={`editor-order-line-qty-${index()}`}>Qty</label>
+                            <input
+                              id={`editor-order-line-qty-${index()}`}
+                              type="number"
+                              min="1"
+                              max="99"
+                              class="domain-input tabular-nums"
+                              value={line.qty}
+                              onInput={(e) => {
+                                setLines(index(), 'qty', e.currentTarget.value);
+                                syncTotalFromLines();
+                              }}
+                            />
+                          </div>
+
+                          <div class="form-field">
+                            <label for={`editor-order-line-price-${index()}`}>Harga Satuan</label>
+                            <div class="relative">
+                              <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12.5px] font-medium text-[var(--text-muted)] select-none">
+                                Rp
+                              </span>
+                              <input
+                                id={`editor-order-line-price-${index()}`}
+                                type="text"
+                                inputMode="numeric"
+                                autocomplete="off"
+                                placeholder="0"
+                                class="domain-input !pl-9 tabular-nums"
+                                value={line.unitPrice}
+                                onInput={(e) =>
+                                  handleThousandsInput(e.currentTarget, (formatted) => {
+                                    setLines(index(), 'unitPrice', formatted);
+                                    syncTotalFromLines();
+                                  })
+                                }
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Baris 3: Catatan Item penuh */}
+                        <div class="form-field">
+                          <label
+                            for={`editor-order-line-notes-${index()}`}
+                            class="flex items-baseline gap-1.5"
+                          >
+                            <span>Catatan Item</span>
+                            <span class="text-[11px] font-normal text-[var(--text-muted)]">opsional</span>
+                          </label>
+                          <input
+                            id={`editor-order-line-notes-${index()}`}
+                            type="text"
+                            class="domain-input"
+                            placeholder="Mis. 5 halaman responsif, integrasi WhatsApp & formulir kontak"
+                            value={line.notes}
+                            onInput={(e) => setLines(index(), 'notes', e.currentTarget.value)}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </For>
-              </div>
+                    )}
+                  </For>
+                </div>
+              </Show>
 
               <FieldError id="editor-order-items-error" message={itemsError()} />
 
               {/* Footer Subtotal Produk / Jasa */}
-              <div class="flex items-center justify-between gap-3 pt-3 border-t border-[var(--border-subtle)] text-[13px]">
-                <span class="text-[var(--text-muted)]">
-                  Subtotal ({lines.length} produk / jasa)
-                </span>
-                <strong class="text-[15px] font-bold text-[var(--text-primary)] tabular-nums">
-                  {formatCurrencyId(linesSubtotal())}
-                </strong>
-              </div>
+              <Show when={lines.length > 0}>
+                <div class="flex items-center justify-between gap-3 pt-3 border-t border-[var(--border-subtle)] text-[13px]">
+                  <span class="text-[var(--text-muted)]">
+                    Subtotal ({lines.length} produk / jasa)
+                  </span>
+                  <strong class="text-[15px] font-bold text-[var(--text-primary)] tabular-nums">
+                    {formatCurrencyId(linesSubtotal())}
+                  </strong>
+                </div>
+              </Show>
             </section>
 
             {/* Bagian 2: Informasi Klien (Grid 2x2 Simetris) */}
