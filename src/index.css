@@ -10,20 +10,20 @@
   --shell-border: rgba(255, 255, 255, 0.16);
 
   /* Layer 1: Canvas & Sidebar */
-  --canvas-bg: #f6f7fa;
-  --sidebar-bg: #f0f2f6;
-  --menu-item-hover: #eaedf4;
-  --menu-item-selected: #f1f3f8;
+  --canvas-bg: #f3f4f8;
+  --sidebar-bg: #ebedf3;
+  --menu-item-hover: #e4e7f0;
+  --menu-item-selected: #eceff6;
   --menu-item-text: #363945;
   --menu-item-icon: #4b4f5e;
   --nav-active-bg: #ffffff;
 
-  /* Layer 2: Primary Cards & Active Nav */
+  /* Layer 2: Primary Cards & Active Nav (no outline on contrasting --canvas-bg) */
   --surface-card: #ffffff;
 
-  /* Layer 3: Nested Items, Table Headers & Controls */
-  --surface-subtle: #f8f9fc;
-  --surface-hover: #f8f9fc;
+  /* Layer 3: Recessed Nested Surfaces (no outline inside contrasting --surface-card) */
+  --surface-subtle: #f3f4f8;
+  --surface-hover: #f6f7fb;
   --surface-input: #ffffff;
 
   /* Layer 4: Elevated Popovers, Dropdowns & Modals */
@@ -47,7 +47,7 @@
   --illustration-stroke: #c4c9e8;
 
   --shadow-active-nav: 0 1px 3px rgba(17, 24, 39, 0.08);
-  --shadow-card: 0 1px 2px rgba(17, 24, 39, 0.04);
+  --shadow-card: 0 1px 3px rgba(17, 24, 39, 0.05);
   --shadow-floating: 0 10px 30px rgba(17, 24, 39, 0.1);
   --shadow-popover: 0 16px 40px rgba(17, 24, 39, 0.15);
 
@@ -89,10 +89,10 @@
   --menu-item-icon: #a1a1aa;
   --nav-active-bg: #303031;
 
-  /* Layer 2: Primary Cards (#18181a with crisp #303031 border) */
+  /* Layer 2: Primary Cards (#18181a on #101011 canvas — no outline needed) */
   --surface-card: #18181a;
 
-  /* Layer 3: Recessed Nested Surfaces (#101011 wells inside #18181a cards) & Card Hover */
+  /* Layer 3: Recessed Nested Surfaces (#101011 inside #18181a cards — no outline needed) */
   --surface-subtle: #101011;
   --surface-hover: #202023;
   --surface-input: #101011;

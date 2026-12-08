@@ -220,7 +220,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
       <Show
         when={filteredServices().length > 0}
         fallback={
-          <section class="bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] p-5">
+          <section class="bg-[var(--surface-card)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] p-5">
             <EmptyState
               variant={searchQuery().trim() || categoryFilter() !== 'ALL' ? 'search' : 'services'}
               title={
@@ -257,7 +257,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
                 props.store.orders().filter((o) => o.serviceId === svc.id).length;
 
               return (
-                <article class="flex flex-col gap-3 p-5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]">
+                <article class="flex flex-col gap-3 p-5 rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]">
                   <div class="flex items-center justify-between gap-2">
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300">
                       {svc.category}
@@ -342,7 +342,7 @@ export const ServicesView: Component<ServicesViewProps> = (props) => {
           </For>
         </div>
 
-        <div class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-5 pb-4 pt-1">
+        <div class="rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] px-5 pb-4 pt-1">
           <Pagination
             page={page()}
             pageSize={pageSize()}

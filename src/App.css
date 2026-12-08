@@ -639,7 +639,7 @@ html.is-dragging-nav * {
   position: relative;
   display: flex;
   flex-direction: column;
-  background-color: var(--surface-card);
+  background-color: var(--canvas-bg);
 }
 
 .main-scroll {
@@ -2265,10 +2265,6 @@ td .select-dropdown-wrap {
 }
 
 /* Dark Theme Semantic Overrides */
-:root[data-theme='dark'] .main-stage {
-  background-color: var(--canvas-bg);
-}
-
 :root[data-theme='dark'] .dropdown-action-btn.is-danger:hover {
   background-color: rgba(239, 68, 68, 0.14);
   color: #f87171;

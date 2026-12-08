@@ -345,7 +345,7 @@ export const TrashView: Component<TrashViewProps> = (props) => {
       </nav>
 
       <section
-        class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 space-y-4"
+        class="rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 space-y-4"
         aria-label="Daftar Tempat Sampah"
       >
         {/* Search & Empty Trash Bar */}

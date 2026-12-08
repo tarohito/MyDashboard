@@ -666,7 +666,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
               >
                 {(imgUrl) => (
                   <div class="space-y-2.5">
-                    <div class="relative overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] transition-all duration-150 hover:border-[var(--brand-primary)] hover:ring-2 hover:ring-[var(--brand-primary)]/20">
+                    <div class="relative overflow-hidden rounded-[var(--radius-card)] border border-transparent bg-[var(--surface-card)] shadow-[var(--shadow-card)] transition-all duration-150 hover:border-[var(--brand-primary)] hover:ring-2 hover:ring-[var(--brand-primary)]/20">
                       <img
                         src={imgUrl()}
                         alt={featuredImageAlt() || 'Pratinjau gambar utama'}

@@ -233,7 +233,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
   return (
     <div class="space-y-5">
       {/* Ringkasan Finansial (posisi & gaya seragam dengan kartu KPI Dasbor) */}
-      <div class="grid grid-cols-1 sm:grid-cols-3 overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+      <div class="grid grid-cols-1 sm:grid-cols-3 overflow-hidden rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
         <button
           type="button"
           class="relative flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)] cursor-pointer"
@@ -378,7 +378,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
 
         {/* Daftar Pesanan & Transaksi */}
         <section
-          class="bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] p-5 space-y-4"
+          class="bg-[var(--surface-card)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] p-5 space-y-4"
           aria-label="Daftar Pesanan dan Transaksi"
         >
           <Show when={props.store.ordersSyncError()}>

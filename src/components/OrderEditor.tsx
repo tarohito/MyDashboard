@@ -534,7 +534,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
         >
           <div class="max-w-[760px] mx-auto space-y-6">
             {/* Bagian 1: Daftar Produk / Jasa */}
-            <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 sm:p-6 space-y-4">
+            <section class="rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 sm:p-6 space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-[var(--border-subtle)]">
                 <div class="flex items-center gap-2.5">
                   <h2 class="text-[15px] font-semibold text-[var(--text-primary)]">
@@ -720,7 +720,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
             </section>
 
             {/* Bagian 2: Informasi Klien (Grid 2x2 Simetris) */}
-            <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 sm:p-6 space-y-4">
+            <section class="rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 sm:p-6 space-y-4">
               <div class="pb-3.5 border-b border-[var(--border-subtle)]">
                 <h2 class="text-[15px] font-semibold text-[var(--text-primary)]">
                   Informasi Klien
@@ -793,7 +793,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
             </section>
 
             {/* Bagian 3: Referensi & Brief Proyek */}
-            <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 sm:p-6 space-y-4">
+            <section class="rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 sm:p-6 space-y-4">
               <div class="pb-3.5 border-b border-[var(--border-subtle)]">
                 <h2 class="text-[15px] font-semibold text-[var(--text-primary)]">
                   Referensi &amp; Brief Proyek

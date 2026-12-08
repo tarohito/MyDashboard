@@ -57,7 +57,7 @@ export const AppErrorBoundary: ParentComponent<AppErrorBoundaryProps> = (props) 
                 : 'w-full flex items-center justify-center p-6 sm:p-10'
             }
           >
-            <div class="w-full max-w-lg rounded-[var(--radius-card)] bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-sm p-6 sm:p-7 space-y-5">
+            <div class="w-full max-w-lg rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-6 sm:p-7 space-y-5">
               <div class="flex items-start gap-3.5">
                 <div
                   class="w-10 h-10 rounded-full shrink-0 bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400 inline-flex items-center justify-center"

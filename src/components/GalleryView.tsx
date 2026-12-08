@@ -171,7 +171,7 @@ export const GalleryView: Component<GalleryViewProps> = (props) => {
       />
 
       {/* Toolbar Card */}
-      <div class="bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-[var(--radius-card)] p-4 sm:p-5 space-y-4">
+      <div class="bg-[var(--surface-card)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
             <label class="search-box !max-w-[320px]">

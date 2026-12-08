@@ -359,7 +359,7 @@ export const UsersView: Component<UsersViewProps> = (props) => {
 
   return (
     <section
-      class="bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] p-5 space-y-4"
+      class="bg-[var(--surface-card)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] p-5 space-y-4"
       aria-label="Manajemen Pengguna"
     >
       <Show when={errorMsg()}>

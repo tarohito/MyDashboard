@@ -140,7 +140,7 @@ function badgeToneClass(tone: 'success' | 'brand' | 'neutral'): string {
 }
 
 const cardSurfaceClass =
-  'bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] p-5';
+  'bg-[var(--surface-card)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] p-5';
 
 const itemRowClass =
   'flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)]';
@@ -734,7 +734,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
             {/* Editorial Blog Hero Banner */}
             <section
               aria-label="Ringkasan publikasi blog"
-              class="relative overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]"
+              class="relative overflow-hidden rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]"
             >
               {/* Smooth right-to-left linear gradient wash */}
               <div
@@ -860,7 +860,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
               </div>
             </section>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)]">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 overflow-hidden rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)]">
               <button
                 type="button"
                 class="flex flex-col items-start justify-between text-left gap-3 p-5 transition-colors duration-150 hover:bg-[var(--surface-hover)]"
@@ -1104,7 +1104,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
         {/* 2. LIHAT SITUS */}
         <Match when={props.activeNav === 'view-site'}>
           <section
-            class="flex-1 flex flex-col min-h-[580px] rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] overflow-hidden"
+            class="flex-1 flex flex-col min-h-[580px] rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] overflow-hidden"
             aria-label="Pratinjau Situs Publik"
           >
             {/* Preview Browser Toolbar */}
@@ -1656,7 +1656,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                       });
                     };
                     return (
-                      <article class="flex flex-col gap-3 p-5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]">
+                      <article class="flex flex-col gap-3 p-5 rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]">
                         <div class="flex items-center justify-between gap-2">
                           <div class="inline-flex items-center gap-2">
                             <span
@@ -1718,7 +1718,7 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 </For>
               </div>
 
-              <div class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-5 pb-4 pt-1">
+              <div class="rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] px-5 pb-4 pt-1">
                 <Pagination
                   page={tagsPage()}
                   pageSize={tagsPageSize()}

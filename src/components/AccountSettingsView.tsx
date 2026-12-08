@@ -503,7 +503,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
               </h1>
 
               {/* Card: Informasi pribadi */}
-              <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] overflow-hidden">
+              <section class="rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] overflow-hidden">
                 <div class="flex items-center gap-2.5 px-5 py-4 border-b border-[var(--border-subtle)]">
                   <UserIcon size={18} class="text-[var(--text-primary)]" />
                   <h2 class="text-[15px] font-semibold text-[var(--text-primary)]">
@@ -548,7 +548,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
               </section>
 
               {/* Card: Pengaturan akun */}
-              <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] overflow-hidden">
+              <section class="rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] overflow-hidden">
                 <div class="flex items-center gap-2.5 px-5 py-4 border-b border-[var(--border-subtle)]">
                   <UserIcon size={18} class="text-[var(--text-primary)]" />
                   <h2 class="text-[15px] font-semibold text-[var(--text-primary)]">
@@ -582,7 +582,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
                 Berbagi akun
               </h1>
 
-              <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 space-y-4">
+              <section class="rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                   <div class="space-y-1">
                     <h2 class="text-[15px] font-semibold text-[var(--text-primary)]">
@@ -620,7 +620,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
                 Keamanan
               </h1>
 
-              <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 space-y-4">
+              <section class="rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                   <div class="space-y-1">
                     <h2 class="text-[15px] font-semibold text-[var(--text-primary)]">
@@ -643,7 +643,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
                 </div>
               </section>
 
-              <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 space-y-4">
+              <section class="rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                   <div class="space-y-1">
                     <h2 class="text-[15px] font-semibold text-[var(--text-primary)]">
@@ -724,7 +724,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
                 Aktivitas Akun
               </h1>
 
-              <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 space-y-3">
+              <section class="rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 space-y-3">
                 <For
                   each={[
                     {
@@ -767,7 +767,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
                 Pengaturan Notifikasi
               </h1>
 
-              <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] divide-y divide-[var(--border-subtle)]">
+              <section class="rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] divide-y divide-[var(--border-subtle)]">
                 <For
                   each={[
                     {
@@ -827,7 +827,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
                 Memori AI
               </h1>
 
-              <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 space-y-4">
+              <section class="rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 space-y-4">
                 <div class="space-y-1">
                   <h2 class="text-[15px] font-semibold text-[var(--text-primary)]">
                     Preferensi Gaya Penulisan &amp; Konteks
@@ -883,7 +883,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
                 SSH key
               </h1>
 
-              <section class="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 space-y-4">
+              <section class="rounded-[var(--radius-card)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 space-y-4">
                 <form class="space-y-3" onSubmit={addSshKey} novalidate>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="space-y-1.5">
