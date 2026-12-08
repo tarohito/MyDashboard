@@ -116,17 +116,12 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
   const [pendingTrashOrder, setPendingTrashOrder] = createSignal<OrderItem | null>(null);
 
   const handlePrintInvoice = (order: OrderItem) => {
-    const opened = openInvoicePrintTab(
+    openInvoicePrintTab(
       order,
       props.store.services(),
       rolabLogo,
       appSettings().invoice,
     );
-    if (!opened) {
-      notifyError('Pop-up diblokir browser. Izinkan pop-up untuk membuka tab Cetak Invoice.', {
-        title: 'Gagal Membuka Tab Cetak',
-      });
-    }
   };
 
   const handleSaveInvoicePdf = async (order: OrderItem) => {

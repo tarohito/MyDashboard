@@ -164,8 +164,8 @@ export const ActionMenu: Component<ActionMenuProps> = (props) => {
                     }`}
                     onClick={(e) => {
                       e.stopPropagation();
-                      closeImmediately();
                       item.onClick();
+                      closeImmediately();
                     }}
                   >
                     <Show when={item.icon}>

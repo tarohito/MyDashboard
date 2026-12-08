@@ -577,6 +577,8 @@ function buildInvoicePrintHtml(
 /**
  * Langsung membuka tab baru berisi lembar invoice A4 siap cetak dan
  * otomatis memicu dialog cetak bawaan browser (tanpa modal perantara).
+ * Jika pop-up diblokir browser, otomatis fallback ke iframe A4 terisolasi
+ * sehingga dialog cetak bawaan browser tetap langsung terbuka tanpa error.
  */
 export function openInvoicePrintTab(
   order: OrderItem,
@@ -584,25 +586,54 @@ export function openInvoicePrintTab(
   logoUrl = '',
   invoiceSettings: InvoiceSettings = appSettings().invoice,
 ): boolean {
-  if (typeof window === 'undefined') return false;
-
-  const printWin = window.open('', '_blank');
-  if (!printWin) return false;
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
 
   const html = buildInvoicePrintHtml(order, services, logoUrl, invoiceSettings);
-  try {
-    printWin.document.open();
-    printWin.document.write(html);
-    printWin.document.close();
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const blobUrl = URL.createObjectURL(blob);
+
+  // 1. Coba buka langsung di tab baru memakai Blob URL (aman untuk Safari/Chrome/Firefox)
+  const printWin = window.open(blobUrl, '_blank');
+  if (printWin) {
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
     return true;
-  } catch {
-    try {
-      printWin.close();
-    } catch {
-      // ignore
-    }
-    return false;
   }
+
+  // 2. Fallback otomatis bila pop-up diblokir: muat di iframe A4 offscreen
+  //    (dimensi nyata 210mm x 297mm, opacity penuh) agar dialog cetak bawaan tetap muncul
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.style.position = 'fixed';
+  iframe.style.left = '-10000px';
+  iframe.style.top = '0';
+  iframe.style.width = '210mm';
+  iframe.style.height = '297mm';
+  iframe.style.border = '0';
+  iframe.style.pointerEvents = 'none';
+
+  const cleanup = () => {
+    if (iframe.parentNode) {
+      iframe.parentNode.removeChild(iframe);
+    }
+    URL.revokeObjectURL(blobUrl);
+  };
+
+  iframe.addEventListener(
+    'load',
+    () => {
+      try {
+        iframe.contentWindow?.addEventListener('afterprint', cleanup, { once: true });
+      } catch {
+        // ignore cross-context listener errors
+      }
+    },
+    { once: true },
+  );
+
+  iframe.src = blobUrl;
+  document.body.appendChild(iframe);
+  window.setTimeout(cleanup, 60000);
+  return true;
 }
 
 async function rasterizeLogoToPng(logoUrl: string): Promise<string | null> {
