@@ -645,7 +645,7 @@ export const UsersView: Component<UsersViewProps> = (props) => {
                 <div class="space-y-1.5">
                   <label
                     for="user-form-name"
-                    class="block text-xs font-semibold text-[var(--text-secondary)]"
+                    class="inline-block w-fit cursor-pointer text-xs font-semibold text-[var(--text-secondary)]"
                   >
                     Nama Lengkap <span aria-hidden="true" class="text-red-500">*</span>
                   </label>
@@ -682,7 +682,7 @@ export const UsersView: Component<UsersViewProps> = (props) => {
                 <div class="space-y-1.5">
                   <label
                     for="user-form-email"
-                    class="block text-xs font-semibold text-[var(--text-secondary)]"
+                    class="inline-block w-fit cursor-pointer text-xs font-semibold text-[var(--text-secondary)]"
                   >
                     Email <span aria-hidden="true" class="text-red-500">*</span>
                   </label>
@@ -736,7 +736,7 @@ export const UsersView: Component<UsersViewProps> = (props) => {
                 <div class="space-y-1.5">
                   <label
                     for="user-form-password"
-                    class="block text-xs font-semibold text-[var(--text-secondary)]"
+                    class="inline-block w-fit cursor-pointer text-xs font-semibold text-[var(--text-secondary)]"
                   >
                     {editingUser() ? (
                       'Kata Sandi Baru (Opsional)'

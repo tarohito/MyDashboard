@@ -1982,7 +1982,9 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
                 {/* Deskripsi */}
                 <div class="form-field">
                   <div class="flex items-center justify-between gap-2">
-                    <label for="tag-modal-desc">Deskripsi</label>
+                    <label for="tag-modal-desc" class="inline-block w-fit cursor-pointer">
+                      Deskripsi
+                    </label>
                     <span
                       class={`text-[11px] font-medium tabular-nums ${
                         tagDescription().trim().length > 240

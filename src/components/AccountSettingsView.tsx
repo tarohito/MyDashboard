@@ -883,7 +883,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
                   <div class="space-y-1.5">
                     <label
                       for="account-ai-memory"
-                      class="block text-xs font-semibold text-[var(--text-secondary)]"
+                      class="inline-block w-fit cursor-pointer text-xs font-semibold text-[var(--text-secondary)]"
                     >
                       Catatan Gaya Penulisan (maks. 2.000 karakter)
                     </label>
@@ -931,7 +931,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
                     <div class="space-y-1.5">
                       <label
                         for="ssh-key-label"
-                        class="block text-xs font-semibold text-[var(--text-secondary)]"
+                        class="inline-block w-fit cursor-pointer text-xs font-semibold text-[var(--text-secondary)]"
                       >
                         Label Kunci <span aria-hidden="true" class="text-red-500">*</span>
                       </label>
@@ -965,7 +965,7 @@ export const AccountSettingsView: Component<AccountSettingsViewProps> = (props) 
                     <div class="space-y-1.5">
                       <label
                         for="ssh-public-key"
-                        class="block text-xs font-semibold text-[var(--text-secondary)]"
+                        class="inline-block w-fit cursor-pointer text-xs font-semibold text-[var(--text-secondary)]"
                       >
                         Kunci Publik SSH <span aria-hidden="true" class="text-red-500">*</span>
                       </label>

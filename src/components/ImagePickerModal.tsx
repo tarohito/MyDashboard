@@ -569,7 +569,7 @@ export const ImagePickerModal: Component<ImagePickerModalProps> = (props) => {
                 <div class="space-y-1.5">
                   <label
                     for="image-picker-url-input"
-                    class="block text-[13px] font-medium text-[var(--text-primary)]"
+                    class="inline-block w-fit cursor-pointer text-[13px] font-medium text-[var(--text-primary)]"
                   >
                     URL Gambar
                   </label>
@@ -589,7 +589,7 @@ export const ImagePickerModal: Component<ImagePickerModalProps> = (props) => {
                 <div class="space-y-1.5">
                   <label
                     for="image-picker-alt-input"
-                    class="block text-[13px] font-medium text-[var(--text-primary)]"
+                    class="inline-block w-fit cursor-pointer text-[13px] font-medium text-[var(--text-primary)]"
                   >
                     Alt Text <span class="text-[var(--text-muted)] font-normal">(opsional, untuk SEO)</span>
                   </label>

@@ -698,7 +698,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                         <div class="form-field">
                           <label
                             for={`editor-order-line-notes-${index()}`}
-                            class="flex items-baseline gap-1.5"
+                            class="inline-flex items-baseline gap-1.5"
                           >
                             <span>Catatan Item</span>
                             <span class="text-[11px] font-normal text-[var(--text-muted)]">opsional</span>
@@ -766,7 +766,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                 </div>
 
                 <div class="form-field">
-                  <label for="editor-order-company" class="flex items-baseline gap-1.5">
+                  <label for="editor-order-company" class="inline-flex items-baseline gap-1.5">
                     <span>Perusahaan / Brand</span>
                     <span class="text-[11px] font-normal text-[var(--text-muted)]">opsional</span>
                   </label>
@@ -827,7 +827,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="form-field">
-                  <label for="editor-order-po" class="flex items-baseline gap-1.5">
+                  <label for="editor-order-po" class="inline-flex items-baseline gap-1.5">
                     <span>Nomor PO Klien</span>
                     <span class="text-[11px] font-normal text-[var(--text-muted)]">opsional</span>
                   </label>
@@ -842,7 +842,7 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                 </div>
 
                 <div class="form-field">
-                  <label for="editor-order-preview" class="flex items-baseline gap-1.5">
+                  <label for="editor-order-preview" class="inline-flex items-baseline gap-1.5">
                     <span>Tautan Figma / Staging</span>
                     <span class="text-[11px] font-normal text-[var(--text-muted)]">opsional</span>
                   </label>

@@ -1594,6 +1594,13 @@ td .select-dropdown-wrap {
   color: var(--text-primary);
 }
 
+.form-field > label {
+  width: fit-content;
+  max-width: 100%;
+  align-self: flex-start;
+  cursor: pointer;
+}
+
 .modal-actions {
   display: flex;
   align-items: center;

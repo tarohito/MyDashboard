@@ -611,7 +611,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
             <div class="space-y-2">
               <label
                 for="editor-post-title"
-                class="block text-[13px] font-semibold text-[var(--text-primary)]"
+                class="inline-block w-fit cursor-pointer text-[13px] font-semibold text-[var(--text-primary)]"
               >
                 Judul <span aria-hidden="true" class="text-red-500">*</span>
               </label>
@@ -784,7 +784,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
             <div class="space-y-2">
               <label
                 for="editor-post-excerpt"
-                class="block text-[13px] font-semibold text-[var(--text-primary)]"
+                class="inline-block w-fit cursor-pointer text-[13px] font-semibold text-[var(--text-primary)]"
               >
                 Ringkasan
               </label>
@@ -874,9 +874,10 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
             <div class="p-5 border-b border-[var(--border-subtle)] space-y-3.5">
               <h2 class="text-[14px] font-semibold text-[var(--text-primary)]">URL Slug</h2>
 
-              <label class="form-field">
-                <span>Slug</span>
+              <div class="form-field">
+                <label for="editor-post-slug">Slug</label>
                 <input
+                  id="editor-post-slug"
                   type="text"
                   class="domain-input font-mono text-[12.5px]"
                   placeholder="judul-artikel-anda"
@@ -886,7 +887,7 @@ export const PostEditor: Component<PostEditorProps> = (props) => {
                     setSlug(slugify(e.currentTarget.value));
                   }}
                 />
-              </label>
+              </div>
             </div>
 
             {/* Section 3: Penulis */}

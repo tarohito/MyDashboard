@@ -182,12 +182,16 @@ export const SeoInspectorSection: Component<SeoInspectorSectionProps> = (props) 
           {/* Focus Keyword */}
           <div class="space-y-1.5">
             <div class="flex items-center gap-1.5">
-              <label class="text-[12.5px] font-medium text-[var(--text-secondary)]">
+              <label
+                for="seo-focus-keyword"
+                class="inline-block w-fit cursor-pointer text-[12.5px] font-medium text-[var(--text-secondary)]"
+              >
                 Focus Keyword
               </label>
               <InfoTooltip text="Frasa utama yang ditargetkan agar artikel muncul di Google, Bing, dan hasil AI Search." />
             </div>
             <input
+              id="seo-focus-keyword"
               type="text"
               class="domain-input"
               placeholder="Contoh: panduan desain web"
@@ -199,7 +203,10 @@ export const SeoInspectorSection: Component<SeoInspectorSectionProps> = (props) 
           {/* Meta Title */}
           <div class="space-y-1.5">
             <div class="flex items-center justify-between gap-2">
-              <label class="text-[12.5px] font-medium text-[var(--text-secondary)]">
+              <label
+                for="seo-meta-title"
+                class="inline-block w-fit cursor-pointer text-[12.5px] font-medium text-[var(--text-secondary)]"
+              >
                 Meta Title
               </label>
               <span
@@ -215,6 +222,7 @@ export const SeoInspectorSection: Component<SeoInspectorSectionProps> = (props) 
               </span>
             </div>
             <input
+              id="seo-meta-title"
               type="text"
               class="domain-input"
               placeholder={props.title.trim() || 'Otomatis mengikuti judul artikel'}
@@ -226,7 +234,10 @@ export const SeoInspectorSection: Component<SeoInspectorSectionProps> = (props) 
           {/* Meta Description */}
           <div class="space-y-1.5">
             <div class="flex items-center justify-between gap-2">
-              <label class="text-[12.5px] font-medium text-[var(--text-secondary)]">
+              <label
+                for="seo-meta-description"
+                class="inline-block w-fit cursor-pointer text-[12.5px] font-medium text-[var(--text-secondary)]"
+              >
                 Meta Description
               </label>
               <span
@@ -242,6 +253,7 @@ export const SeoInspectorSection: Component<SeoInspectorSectionProps> = (props) 
               </span>
             </div>
             <textarea
+              id="seo-meta-description"
               rows={3}
               class="w-full p-3 rounded-[var(--radius-control)] border border-[var(--border-input)] bg-[var(--surface-input)] text-[13px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
               placeholder={
@@ -306,10 +318,14 @@ export const SeoInspectorSection: Component<SeoInspectorSectionProps> = (props) 
             <Show when={showAdvanced()}>
               <div class="space-y-3 pt-1">
                 <div class="space-y-1.5">
-                  <label class="text-[12.5px] font-medium text-[var(--text-secondary)]">
+                  <label
+                    for="seo-canonical-url"
+                    class="inline-block w-fit cursor-pointer text-[12.5px] font-medium text-[var(--text-secondary)]"
+                  >
                     Canonical URL (opsional)
                   </label>
                   <input
+                    id="seo-canonical-url"
                     type="url"
                     class="domain-input"
                     placeholder={effectiveUrl()}
