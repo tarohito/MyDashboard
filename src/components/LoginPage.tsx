@@ -168,7 +168,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                 <div class="masonry-tile tile-dark-quote">
                   <span class="tile-badge">ARTIKEL</span>
                   <p class="tile-quote">
-                    “Membangun sistem konten dan portofolio yang ringan dengan SolidJS.”
+                    “Kelola konten, portofolio, dan pesanan klien secara cepat dalam satu ruang kerja.”
                   </p>
                   <span class="tile-meta">STUDIO TAROHITO</span>
                 </div>
@@ -200,7 +200,7 @@ export const LoginPage: Component<LoginPageProps> = (props) => {
                 </div>
                 <div class="masonry-tile tile-brand-purple">
                   <BrandLogoIcon size={40} />
-                  <span class="tile-purple-label">SolidJS UI</span>
+                  <span class="tile-purple-label">Rolab Workspace</span>
                 </div>
                 <div class="masonry-tile tile-dark-card">
                   <span class="tile-meta">PRODUK / JASA</span>
