@@ -38,8 +38,6 @@ export interface CloudinarySettingsView {
   hasApiSecret: boolean;
   apiSecretHint: string;
   configuredViaEnv: boolean;
-  includeManifestInBackup: boolean;
-  lastBackupAt: string | null;
 }
 
 export interface AppSettings {
@@ -108,8 +106,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     hasApiSecret: false,
     apiSecretHint: '',
     configuredViaEnv: false,
-    includeManifestInBackup: true,
-    lastBackupAt: null,
   },
 };
 

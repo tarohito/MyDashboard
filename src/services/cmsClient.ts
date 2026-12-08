@@ -394,7 +394,6 @@ export interface UpdateCloudinaryPayload {
   apiSecret?: string;
   clearApiSecret?: boolean;
   folder: string;
-  includeManifestInBackup: boolean;
 }
 
 export interface CloudinaryTestResponse {
@@ -509,13 +508,5 @@ export async function restoreDatabaseBackupApi(
     body: rawJsonText,
     timeoutMs: 30000,
   });
-}
-
-export async function downloadCloudinaryManifestApi(): Promise<string> {
-  const stamp = new Date().toISOString().slice(0, 10);
-  return triggerAuthenticatedDownload(
-    '/api/settings/cloudinary/backup',
-    `cloudinary-media-manifest-${stamp}.json`,
-  );
 }
 

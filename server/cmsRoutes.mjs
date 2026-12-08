@@ -156,8 +156,6 @@ const DEFAULT_APP_SETTINGS = {
     apiKey: '',
     apiSecret: '',
     folder: 'mydashboard',
-    includeManifestInBackup: true,
-    lastBackupAt: null,
   },
 };
 
@@ -1934,8 +1932,6 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
           hasApiSecret: Boolean(rawSecret),
           apiSecretHint,
           configuredViaEnv: envHasCloud && !settings.cloudinary.apiSecret,
-          includeManifestInBackup: settings.cloudinary.includeManifestInBackup !== false,
-          lastBackupAt: settings.cloudinary.lastBackupAt || null,
         },
       },
       stats: {
@@ -2107,7 +2103,6 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       cloudinary: {
         cloudName: cmsDb.settings?.cloudinary?.cloudName || '',
         folder: cmsDb.settings?.cloudinary?.folder || 'mydashboard',
-        includeManifestInBackup: cmsDb.settings?.cloudinary?.includeManifestInBackup !== false,
       },
     };
     out.push(
@@ -2229,10 +2224,6 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       apiKey: String(body.apiKey ?? cmsDb.settings.cloudinary.apiKey).trim().slice(0, 120),
       apiSecret: nextSecret,
       folder: nextFolder || 'mydashboard',
-      includeManifestInBackup:
-        typeof body.includeManifestInBackup === 'boolean'
-          ? body.includeManifestInBackup
-          : cmsDb.settings.cloudinary.includeManifestInBackup,
     };
     saveCmsDb();
     return c.json(buildSettingsPayload());
@@ -2311,7 +2302,6 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
         cloudinary: {
           cloudName: cmsDb.settings.cloudinary.cloudName,
           folder: cmsDb.settings.cloudinary.folder,
-          includeManifestInBackup: cmsDb.settings.cloudinary.includeManifestInBackup,
         },
       },
     };
@@ -2387,56 +2377,6 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     return c.json({
       ok: true,
       ...buildSettingsPayload(),
-    });
-  });
-
-  app.get('/api/settings/cloudinary/backup', requireAuth, (c) => {
-    const { auth } = c.var;
-    const role = normalizeRole(auth.user.role);
-    if (!['Owner', 'Admin'].includes(role)) {
-      return c.json({ error: 'Hanya Pemilik atau Admin yang dapat mengekspor manifest Cloudinary.' }, 403);
-    }
-
-    const effective = getEffectiveCloudinaryEnv();
-    const stamp = new Date().toISOString().slice(0, 10);
-    const activeMedia = cmsDb.media.filter((m) => !m.deletedAt);
-    const cloudinaryAssets = activeMedia.filter(
-      (m) => m.provider === 'cloudinary' || /^https:\/\/res\.cloudinary\.com\//i.test(m.url || ''),
-    );
-
-    cmsDb.settings = mergeAppSettings(cmsDb.settings);
-    cmsDb.settings.cloudinary.lastBackupAt = new Date().toISOString();
-    saveCmsDb();
-
-    const manifest = {
-      format: 'mydashboard-cloudinary-manifest-v1',
-      exportedAt: new Date().toISOString(),
-      cloudName: effective.CLOUDINARY_CLOUD_NAME || null,
-      folder: effective.CLOUDINARY_FOLDER || 'mydashboard',
-      summary: {
-        totalMedia: activeMedia.length,
-        cloudinaryAssets: cloudinaryAssets.length,
-        localAssets: Math.max(0, activeMedia.length - cloudinaryAssets.length),
-      },
-      assets: activeMedia.map((m) => ({
-        id: m.id,
-        name: m.name,
-        provider: m.provider || (/^https:\/\/res\.cloudinary\.com\//i.test(m.url || '') ? 'cloudinary' : 'local'),
-        publicId: m.publicId || null,
-        url: m.url,
-        type: m.type,
-        sizeLabel: m.sizeLabel || null,
-        addedAt: m.addedAt,
-      })),
-    };
-
-    return new Response(JSON.stringify(manifest, null, 2), {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Content-Disposition': `attachment; filename="cloudinary-media-manifest-${stamp}.json"`,
-        'Cache-Control': 'no-store',
-      },
     });
   });
 }

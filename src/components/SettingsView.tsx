@@ -20,7 +20,6 @@ import {
   type InvoiceSettings,
 } from '../data/settingsStore';
 import {
-  downloadCloudinaryManifestApi,
   downloadDatabaseBackupApi,
   fetchSettingsApi,
   restoreDatabaseBackupApi,
@@ -123,16 +122,12 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
   const [clearSecretFlag, setClearSecretFlag] = createSignal(false);
   const [showSecret, setShowSecret] = createSignal(false);
   const [cloudFolder, setCloudFolder] = createSignal(appSettings().cloudinary.folder);
-  const [cloudIncludeManifest, setCloudIncludeManifest] = createSignal(
-    appSettings().cloudinary.includeManifestInBackup,
-  );
   const [savingCloudinary, setSavingCloudinary] = createSignal(false);
   const [testingCloudinary, setTestingCloudinary] = createSignal(false);
   const [cloudinaryTestResult, setCloudinaryTestResult] = createSignal<{
     ok: boolean;
     message: string;
   } | null>(null);
-  const [exportingManifest, setExportingManifest] = createSignal(false);
 
   let restoreInputRef: HTMLInputElement | undefined;
 
@@ -167,7 +162,6 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
     setCloudApiSecret('');
     setClearSecretFlag(false);
     setCloudFolder(s.cloudinary.folder);
-    setCloudIncludeManifest(s.cloudinary.includeManifestInBackup);
   };
 
   const refreshSettings = async (silent = false) => {
@@ -366,7 +360,6 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
         apiSecret: cloudApiSecret().trim() || undefined,
         clearApiSecret: clearSecretFlag(),
         folder: cloudFolder().trim() || 'mydashboard',
-        includeManifestInBackup: cloudIncludeManifest(),
       });
       applySettingsPayload(res);
       hydrateFormsFromStore();
@@ -392,20 +385,6 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
       notifyError(err, { title: 'Koneksi Gagal' });
     } finally {
       setTestingCloudinary(false);
-    }
-  };
-
-  const handleExportCloudinaryManifest = async () => {
-    if (exportingManifest()) return;
-    setExportingManifest(true);
-    try {
-      const filename = await downloadCloudinaryManifestApi();
-      notifySuccess(`File "${filename}" berhasil diunduh.`, { title: 'Manifest Diunduh' });
-      void refreshSettings(true);
-    } catch (err) {
-      notifyError(err, { title: 'Unduh Gagal' });
-    } finally {
-      setExportingManifest(false);
     }
   };
 
@@ -1146,239 +1125,165 @@ export const SettingsView: Component<SettingsViewProps> = (props) => {
 
         {/* ================= TAB 3: CLOUDINARY ================= */}
         <Match when={activeTab() === 'cloudinary'}>
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* Form Kredensial */}
-            <form
-              class={`lg:col-span-7 ${cardClass} space-y-4`}
-              onSubmit={(e) => void handleSaveCloudinary(e)}
-              novalidate
-            >
-              <div class="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
-                <h2 class="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                  Kredensial Cloudinary
-                </h2>
-                <div class="flex items-center gap-1.5 shrink-0">
+          <form
+            class={`${cardClass} max-w-3xl space-y-4`}
+            onSubmit={(e) => void handleSaveCloudinary(e)}
+            novalidate
+          >
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
+              <h2 class="text-[14.5px] font-semibold text-[var(--text-primary)]">
+                Kredensial Cloudinary
+              </h2>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span
+                  class={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold ${
+                    settingsRuntime().cloudinaryActive
+                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                      : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+                  }`}
+                >
                   <span
-                    class={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold ${
-                      settingsRuntime().cloudinaryActive
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                        : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+                    class={`w-1.5 h-1.5 rounded-full ${
+                      settingsRuntime().cloudinaryActive ? 'bg-emerald-500' : 'bg-amber-500'
                     }`}
-                  >
-                    <span
-                      class={`w-1.5 h-1.5 rounded-full ${
-                        settingsRuntime().cloudinaryActive ? 'bg-emerald-500' : 'bg-amber-500'
-                      }`}
-                    />
-                    {settingsRuntime().cloudinaryActive ? 'Aktif' : 'Lokal'}
+                  />
+                  {settingsRuntime().cloudinaryActive ? 'Aktif' : 'Lokal'}
+                </span>
+                <Show when={appSettings().cloudinary.configuredViaEnv}>
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300">
+                    .env
                   </span>
-                  <Show when={appSettings().cloudinary.configuredViaEnv}>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-primary)] dark:text-violet-300">
-                      .env
+                </Show>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="form-field">
+                <label for="set-cld-name">Cloud Name</label>
+                <input
+                  id="set-cld-name"
+                  type="text"
+                  class="domain-input font-mono text-[13px]"
+                  placeholder="dxyz123abc"
+                  value={cloudName()}
+                  onInput={(e) => setCloudName(e.currentTarget.value)}
+                />
+              </div>
+              <div class="form-field">
+                <label for="set-cld-folder">Folder</label>
+                <input
+                  id="set-cld-folder"
+                  type="text"
+                  class="domain-input font-mono text-[13px]"
+                  placeholder="mydashboard"
+                  value={cloudFolder()}
+                  onInput={(e) => setCloudFolder(e.currentTarget.value)}
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="form-field">
+                <label for="set-cld-key">API Key</label>
+                <input
+                  id="set-cld-key"
+                  type="text"
+                  class="domain-input font-mono text-[13px]"
+                  placeholder="123456789012345"
+                  value={cloudApiKey()}
+                  onInput={(e) => setCloudApiKey(e.currentTarget.value)}
+                />
+              </div>
+
+              <div class="form-field">
+                <div class="flex items-center justify-between gap-2">
+                  <label for="set-cld-secret">API Secret</label>
+                  <Show when={appSettings().cloudinary.hasApiSecret && !clearSecretFlag()}>
+                    <span class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
+                      {appSettings().cloudinary.apiSecretHint}
                     </span>
                   </Show>
                 </div>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div class="form-field">
-                  <label for="set-cld-name">Cloud Name</label>
+                <div class="relative flex items-center">
                   <input
-                    id="set-cld-name"
-                    type="text"
-                    class="domain-input font-mono text-[13px]"
-                    placeholder="dxyz123abc"
-                    value={cloudName()}
-                    onInput={(e) => setCloudName(e.currentTarget.value)}
+                    id="set-cld-secret"
+                    type={showSecret() ? 'text' : 'password'}
+                    class="domain-input !pr-10 font-mono text-[13px]"
+                    placeholder={
+                      appSettings().cloudinary.hasApiSecret
+                        ? 'Kosongkan jika tetap'
+                        : 'Masukkan API Secret'
+                    }
+                    value={cloudApiSecret()}
+                    onInput={(e) => {
+                      setCloudApiSecret(e.currentTarget.value);
+                      if (e.currentTarget.value.trim()) setClearSecretFlag(false);
+                    }}
                   />
-                </div>
-                <div class="form-field">
-                  <label for="set-cld-folder">Folder</label>
-                  <input
-                    id="set-cld-folder"
-                    type="text"
-                    class="domain-input font-mono text-[13px]"
-                    placeholder="mydashboard"
-                    value={cloudFolder()}
-                    onInput={(e) => setCloudFolder(e.currentTarget.value)}
-                  />
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div class="form-field">
-                  <label for="set-cld-key">API Key</label>
-                  <input
-                    id="set-cld-key"
-                    type="text"
-                    class="domain-input font-mono text-[13px]"
-                    placeholder="123456789012345"
-                    value={cloudApiKey()}
-                    onInput={(e) => setCloudApiKey(e.currentTarget.value)}
-                  />
-                </div>
-
-                <div class="form-field">
-                  <div class="flex items-center justify-between gap-2">
-                    <label for="set-cld-secret">API Secret</label>
-                    <Show when={appSettings().cloudinary.hasApiSecret && !clearSecretFlag()}>
-                      <span class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
-                        {appSettings().cloudinary.apiSecretHint}
-                      </span>
-                    </Show>
-                  </div>
-                  <div class="relative flex items-center">
-                    <input
-                      id="set-cld-secret"
-                      type={showSecret() ? 'text' : 'password'}
-                      class="domain-input !pr-10 font-mono text-[13px]"
-                      placeholder={
-                        appSettings().cloudinary.hasApiSecret
-                          ? 'Kosongkan jika tetap'
-                          : 'Masukkan API Secret'
-                      }
-                      value={cloudApiSecret()}
-                      onInput={(e) => {
-                        setCloudApiSecret(e.currentTarget.value);
-                        if (e.currentTarget.value.trim()) setClearSecretFlag(false);
-                      }}
-                    />
-                    <button
-                      type="button"
-                      class="absolute right-2.5 p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
-                      aria-label={showSecret() ? 'Sembunyikan' : 'Tampilkan'}
-                      onClick={() => setShowSecret((prev) => !prev)}
-                    >
-                      <EyeIcon size={16} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <Show
-                when={
-                  appSettings().cloudinary.hasApiSecret &&
-                  !appSettings().cloudinary.configuredViaEnv
-                }
-              >
-                <button
-                  type="button"
-                  class="text-xs font-medium text-[var(--text-secondary)] hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
-                  onClick={() => setClearSecretFlag((prev) => !prev)}
-                >
-                  {clearSecretFlag()
-                    ? '✓ API Secret akan dihapus saat disimpan'
-                    : 'Hapus API Secret tersimpan'}
-                </button>
-              </Show>
-
-              <div class="flex items-center justify-between gap-4 rounded-[var(--radius-panel)] bg-[var(--surface-subtle)] px-4 py-3">
-                <span class="text-[13px] font-medium text-[var(--text-primary)]">
-                  Sertakan metadata folder di backup
-                </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={cloudIncludeManifest()}
-                  class={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-                    cloudIncludeManifest()
-                      ? 'bg-[var(--brand-primary)]'
-                      : 'bg-gray-300 dark:bg-zinc-700'
-                  }`}
-                  onClick={() => setCloudIncludeManifest((prev) => !prev)}
-                >
-                  <span
-                    class={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                      cloudIncludeManifest() ? 'translate-x-6' : 'translate-x-1'
-                    }`}
-                  />
-                </button>
-              </div>
-
-              <Show when={cloudinaryTestResult()}>
-                {(res) => (
-                  <div
-                    role="status"
-                    class={`rounded-[var(--radius-control)] px-3.5 py-2.5 text-[12.5px] ${
-                      res().ok
-                        ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
-                        : 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300'
-                    }`}
+                  <button
+                    type="button"
+                    class="absolute right-2.5 p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                    aria-label={showSecret() ? 'Sembunyikan' : 'Tampilkan'}
+                    onClick={() => setShowSecret((prev) => !prev)}
                   >
-                    {res().message}
-                  </div>
-                )}
-              </Show>
-
-              <div class="pt-4 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2.5">
-                <button
-                  type="button"
-                  class="subview-back-btn"
-                  disabled={testingCloudinary() || savingCloudinary()}
-                  onClick={() => void handleTestCloudinary()}
-                >
-                  <CloudIcon size={15} />
-                  <span>{testingCloudinary() ? 'Menguji...' : 'Uji Koneksi'}</span>
-                </button>
-                <button
-                  type="submit"
-                  class="btn-primary"
-                  disabled={savingCloudinary()}
-                >
-                  <CheckIcon size={15} />
-                  <span>{savingCloudinary() ? 'Menyimpan...' : 'Simpan'}</span>
-                </button>
-              </div>
-            </form>
-
-            {/* Backup Manifest Media */}
-            <section class={`lg:col-span-5 ${cardClass} space-y-4`}>
-              <div class="pb-3 border-b border-[var(--border-subtle)]">
-                <h2 class="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                  Backup Manifest Media
-                </h2>
-              </div>
-
-              <div class={`${recessedClass} space-y-2.5 text-[12.5px]`}>
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-[var(--text-muted)]">Cloud Name</span>
-                  <span class="font-mono font-semibold text-[var(--text-primary)]">
-                    {appSettings().cloudinary.cloudName || '—'}
-                  </span>
-                </div>
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-[var(--text-muted)]">Folder</span>
-                  <span class="font-mono font-semibold text-[var(--text-primary)]">
-                    /{appSettings().cloudinary.folder || 'mydashboard'}
-                  </span>
-                </div>
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-[var(--text-muted)]">Cloudinary / Lokal</span>
-                  <span class="font-semibold text-[var(--text-primary)] tabular-nums">
-                    {settingsStats().mediaCloudinary} / {settingsStats().mediaLocal}
-                  </span>
-                </div>
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-[var(--text-muted)]">Terakhir backup</span>
-                  <span class="font-medium text-[var(--text-primary)]">
-                    {formatDateTimeId(appSettings().cloudinary.lastBackupAt)}
-                  </span>
+                    <EyeIcon size={16} />
+                  </button>
                 </div>
               </div>
+            </div>
 
+            <Show
+              when={
+                appSettings().cloudinary.hasApiSecret &&
+                !appSettings().cloudinary.configuredViaEnv
+              }
+            >
               <button
                 type="button"
-                class="btn-primary w-full"
-                disabled={exportingManifest()}
-                onClick={() => void handleExportCloudinaryManifest()}
+                class="text-xs font-medium text-[var(--text-secondary)] hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
+                onClick={() => setClearSecretFlag((prev) => !prev)}
               >
-                <DownloadIcon size={15} />
-                <span>
-                  {exportingManifest() ? 'Menyiapkan...' : 'Unduh Manifest (.json)'}
-                </span>
+                {clearSecretFlag()
+                  ? '✓ API Secret akan dihapus saat disimpan'
+                  : 'Hapus API Secret tersimpan'}
               </button>
-            </section>
-          </div>
+            </Show>
+
+            <Show when={cloudinaryTestResult()}>
+              {(res) => (
+                <div
+                  role="status"
+                  class={`rounded-[var(--radius-control)] px-3.5 py-2.5 text-[12.5px] ${
+                    res().ok
+                      ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
+                      : 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300'
+                  }`}
+                >
+                  {res().message}
+                </div>
+              )}
+            </Show>
+
+            <div class="pt-4 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2.5">
+              <button
+                type="button"
+                class="subview-back-btn"
+                disabled={testingCloudinary() || savingCloudinary()}
+                onClick={() => void handleTestCloudinary()}
+              >
+                <CloudIcon size={15} />
+                <span>{testingCloudinary() ? 'Menguji...' : 'Uji Koneksi'}</span>
+              </button>
+              <button
+                type="submit"
+                class="btn-primary"
+                disabled={savingCloudinary()}
+              >
+                <CheckIcon size={15} />
+                <span>{savingCloudinary() ? 'Menyimpan...' : 'Simpan'}</span>
+              </button>
+            </div>
+          </form>
         </Match>
       </Switch>
 
