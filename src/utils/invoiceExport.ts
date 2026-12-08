@@ -66,97 +66,131 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function fallbackCurrentTabPrint(docTitle: string): void {
-  const prevTitle = document.title;
-  let restored = false;
-
-  const restoreTitle = () => {
-    if (restored) return;
-    restored = true;
-    document.title = prevTitle;
-  };
-
-  document.title = docTitle;
-  window.addEventListener('afterprint', restoreTitle, { once: true });
+function resolveAbsoluteUrl(rawUrl: string): string {
+  if (!rawUrl || typeof window === 'undefined') return rawUrl;
   try {
-    window.print();
-  } finally {
-    window.setTimeout(restoreTitle, 1500);
+    return new URL(rawUrl, window.location.href).href;
+  } catch {
+    return rawUrl;
   }
 }
 
-/**
- * Buka lembar invoice A4 di tab baru secara sinkron (menjaga user gesture)
- * lalu otomatis menampilkan dialog cetak bawaan browser setelah CSS, gambar, dan font siap.
- */
-export function printInvoiceElement(
-  paperEl: HTMLElement | undefined,
+function buildInvoicePrintHtml(
   order: OrderItem,
-): void {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-
+  services: ServiceItem[],
+  logoUrl: string,
+  invoiceSettings: InvoiceSettings,
+): string {
   const docTitle = buildInvoiceFilename(order);
-  if (!paperEl) {
-    fallbackCurrentTabPrint(docTitle);
-    return;
+  const lines = getOrderServiceLines(order);
+  const linesSubtotal = lines.reduce(
+    (sum, item) => sum + Math.max(1, item.qty) * item.unitPrice,
+    0,
+  );
+  const adjustment = order.totalAmount - linesSubtotal;
+  const showUnitBreakdown = lines.length > 1 || lines.some((l) => l.qty > 1);
+  const balance = Math.max(0, order.totalAmount - order.paidAmount);
+  const paidPercent =
+    order.totalAmount <= 0
+      ? order.paymentStatus === 'Paid'
+        ? 100
+        : 0
+      : Math.min(100, Math.max(0, Math.round((order.paidAmount / order.totalAmount) * 100)));
+  const statusLabel = paymentStatusLabel(order.paymentStatus);
+  const bankInfo = resolvePaymentInstruction(order.paymentMethod, invoiceSettings);
+  const absLogo = resolveAbsoluteUrl(logoUrl);
+
+  const serviceById = new Map<string, ServiceItem>();
+  for (const svc of services) {
+    serviceById.set(svc.id, svc);
   }
 
-  // Buka tab baru secara sinkron di dalam event klik agar tidak diblokir popup blocker
-  const printWin = window.open('', '_blank');
-  if (!printWin) {
-    fallbackCurrentTabPrint(docTitle);
-    return;
-  }
+  const rowsHtml = lines
+    .map((line) => {
+      const linkedSvc = line.serviceId ? serviceById.get(line.serviceId) : undefined;
+      const categoryLabel = line.category || linkedSvc?.category || 'Produk / Jasa';
+      const deliverables = parseDeliverables(linkedSvc?.deliverables);
+      const qty = Math.max(1, line.qty || 1);
+      const subtotal = qty * line.unitPrice;
 
-  const clonedPaper = paperEl.cloneNode(true) as HTMLElement;
-  clonedPaper.querySelectorAll('img').forEach((img) => {
-    const rawSrc = img.getAttribute('src');
-    if (rawSrc) {
-      try {
-        img.setAttribute('src', new URL(rawSrc, window.location.href).href);
-      } catch {
-        // Biarkan src asli bila sudah data URL
-      }
-    }
-  });
+      const deliverablesHtml =
+        deliverables.length > 0
+          ? `<ul class="deliv-list">${deliverables
+              .map((d) => `<li><span class="dash">&mdash;</span><span>${escapeHtml(d)}</span></li>`)
+              .join('')}</ul>`
+          : '';
 
-  const styleTags = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
-    .map((node) => {
-      if (node.tagName === 'LINK') {
-        const href = node.getAttribute('href');
-        if (!href) return '';
-        try {
-          const absHref = new URL(href, window.location.href).href;
-          return `<link rel="stylesheet" href="${escapeHtml(absHref)}" />`;
-        } catch {
-          return '';
-        }
-      }
-      return `<style>${node.textContent ?? ''}</style>`;
+      const middleCols = showUnitBreakdown
+        ? `<td class="td-center td-num">${qty}</td>
+           <td class="td-right td-muted td-num">${escapeHtml(formatCurrencyId(line.unitPrice))}</td>`
+        : `<td class="td-terms">
+             <div class="term-strong">Maks. ${order.revisionLimit}x revisi</div>
+             <div class="term-muted">${escapeHtml(projectStatusLabel(order.projectStatus))}</div>
+             ${linkedSvc?.estimatedDays ? `<div class="term-muted">Est. ${linkedSvc.estimatedDays} hari kerja</div>` : ''}
+           </td>`;
+
+      return `<tr>
+        <td class="td-desc">
+          <div class="item-cat">${escapeHtml(categoryLabel)}</div>
+          <div class="item-name">${escapeHtml(line.name)}</div>
+          ${line.notes ? `<p class="item-note">${escapeHtml(line.notes)}</p>` : ''}
+          ${!showUnitBreakdown && order.brief ? `<p class="item-brief">${escapeHtml(order.brief)}</p>` : ''}
+          ${deliverablesHtml}
+        </td>
+        ${middleCols}
+        <td class="td-right td-total td-num">${escapeHtml(formatCurrencyId(subtotal))}</td>
+      </tr>`;
     })
-    .join('\n');
+    .join('');
 
-  const html = `<!doctype html>
-<html lang="id" data-theme="light">
+  const multiBriefHtml = showUnitBreakdown
+    ? `<div class="brief-box">
+        <div class="brief-left">
+          <div class="meta-label">Catatan &amp; Ketentuan Proyek</div>
+          <p class="brief-text">${escapeHtml(order.brief || 'Cakupan produk / jasa sesuai rincian item di atas.')}</p>
+        </div>
+        <div class="brief-right">
+          <div class="term-strong">Maks. ${order.revisionLimit}x revisi</div>
+          <div class="term-muted">${escapeHtml(projectStatusLabel(order.projectStatus))}</div>
+        </div>
+      </div>`
+    : '';
+
+  const adjustmentRowsHtml =
+    adjustment !== 0
+      ? `<div class="sum-row">
+           <span>Subtotal Produk / Jasa</span>
+           <span class="sum-val">${escapeHtml(formatCurrencyId(linesSubtotal))}</span>
+         </div>
+         <div class="sum-row">
+           <span>${adjustment < 0 ? 'Diskon Paket' : 'Penyesuaian'}</span>
+           <span class="sum-val ${adjustment < 0 ? 'text-emerald' : ''}">${adjustment < 0 ? '- ' : '+ '}${escapeHtml(formatCurrencyId(Math.abs(adjustment)))}</span>
+         </div>`
+      : '';
+
+  return `<!doctype html>
+<html lang="id">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(docTitle)}</title>
-  ${styleTags}
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     @page { size: A4 portrait; margin: 10mm; }
+    *, *::before, *::after { box-sizing: border-box; }
     html, body {
-      margin: 0 !important;
-      padding: 0 !important;
-      min-height: 100vh !important;
-      height: auto !important;
-      overflow: auto !important;
-      background: #f3f4f8 !important;
-      color: #18181b !important;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
+      margin: 0;
+      padding: 0;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f3f4f8;
+      color: #18181b;
+      -webkit-font-smoothing: antialiased;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
-    .print-tab-bar {
+    .print-bar {
       position: sticky;
       top: 0;
       z-index: 20;
@@ -168,7 +202,7 @@ export function printInvoiceElement(
       background: #ffffff;
       border-bottom: 1px solid #e4e4e7;
     }
-    .print-tab-title {
+    .print-bar-title {
       font-size: 13.5px;
       font-weight: 600;
       color: #18181b;
@@ -176,60 +210,338 @@ export function printInvoiceElement(
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .print-tab-actions {
-      display: flex;
+    .print-bar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .btn {
+      display: inline-flex;
       align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-    .print-tab-wrap {
-      max-width: 820px;
-      margin: 24px auto 40px;
+      justify-content: center;
+      gap: 7px;
+      height: 38px;
       padding: 0 16px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      border: 1px solid transparent;
     }
-    .print-tab-wrap .invoice-paper {
-      width: 100%;
-      background: #ffffff !important;
-      color: #18181b !important;
+    .btn-secondary { background: #ffffff; color: #18181b; border-color: #d4d4d8; }
+    .btn-secondary:hover { background: #f4f4f5; }
+    .btn-primary { background: #673de6; color: #ffffff; }
+    .btn-primary:hover { background: #5b32d6; }
+    .sheet-wrap { max-width: 820px; margin: 24px auto 40px; padding: 0 16px; }
+    .invoice-paper {
+      background: #ffffff;
+      border: 1px solid #e4e4e7;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+      padding: 36px 40px;
+    }
+    .masthead { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 28px; }
+    .brand-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .brand-logo { width: 36px; height: 36px; border-radius: 8px; object-fit: contain; flex-shrink: 0; }
+    .brand-name { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; color: #09090b; line-height: 1.2; }
+    .brand-tagline { font-size: 11.5px; font-weight: 500; color: #71717a; margin-top: 2px; }
+    .brand-meta { font-size: 11.5px; line-height: 1.6; color: #71717a; }
+    .doc-right { text-align: right; flex-shrink: 0; }
+    .doc-title { font-size: 32px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; color: #09090b; margin-bottom: 10px; }
+    .status-stamp {
+      display: inline-flex;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid #d4d4d8;
+      color: #3f3f46;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      padding: 22px 0;
+      border-top: 1px solid #e4e4e7;
+      border-bottom: 1px solid #e4e4e7;
+      margin-bottom: 28px;
+    }
+    .meta-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; color: #a1a1aa; margin-bottom: 4px; }
+    .client-main { font-size: 15px; font-weight: 700; color: #09090b; line-height: 1.35; }
+    .client-sub { font-size: 13px; font-weight: 500; color: #3f3f46; margin-top: 2px; }
+    .client-contact { font-size: 12px; color: #71717a; line-height: 1.55; margin-top: 4px; }
+    .po-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: #f4f4f5;
+      border: 1px solid #e4e4e7;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: #27272a;
+    }
+    .po-badge-label { font-family: inherit; font-weight: 500; color: #71717a; }
+    .ref-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px 20px;
+      border-left: 1px solid #e4e4e7;
+      padding-left: 24px;
+    }
+    .ref-val { font-size: 13px; font-weight: 500; color: #27272a; }
+    .ref-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; color: #09090b; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+    thead tr { border-bottom: 2px solid #09090b; }
+    th {
+      padding: 0 12px 11px 0;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #71717a;
+      text-align: left;
+      white-space: nowrap;
+    }
+    th.th-center { text-align: center; padding: 0 10px 11px; }
+    th.th-right { text-align: right; padding: 0 0 11px 12px; }
+    tbody tr { border-bottom: 1px solid #e4e4e7; break-inside: avoid; page-break-inside: avoid; }
+    td { padding: 15px 12px 15px 0; vertical-align: top; }
+    .td-center { text-align: center; padding: 15px 10px; font-size: 13px; font-weight: 500; color: #3f3f46; }
+    .td-right { text-align: right; padding: 15px 0 15px 12px; white-space: nowrap; }
+    .td-num { font-variant-numeric: tabular-nums; }
+    .td-muted { font-size: 13px; color: #52525b; }
+    .td-total { font-size: 14.5px; font-weight: 700; color: #09090b; }
+    .td-terms { padding: 15px 12px; font-size: 12px; white-space: nowrap; line-height: 1.55; }
+    .term-strong { font-weight: 600; color: #27272a; }
+    .term-muted { color: #71717a; }
+    .item-cat { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: #6d28d9; margin-bottom: 2px; }
+    .item-name { font-size: 14.5px; font-weight: 700; color: #09090b; line-height: 1.35; }
+    .item-note, .item-brief { font-size: 12px; color: #52525b; line-height: 1.55; margin: 6px 0 0; white-space: pre-line; }
+    .deliv-list { display: flex; flex-wrap: wrap; gap: 4px 12px; list-style: none; padding: 0; margin: 8px 0 0; font-size: 11.5px; color: #71717a; }
+    .deliv-list li { display: inline-flex; align-items: center; gap: 4px; }
+    .deliv-list .dash { color: #d4d4d8; }
+    .brief-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      background: #fafafa;
+      border: 1px solid #e4e4e7;
+      margin-bottom: 24px;
+    }
+    .brief-left { flex: 1; min-width: 0; }
+    .brief-text { margin: 4px 0 0; font-size: 12px; line-height: 1.55; color: #3f3f46; white-space: pre-line; }
+    .brief-right { text-align: right; flex-shrink: 0; font-size: 11.5px; line-height: 1.55; }
+    .pay-summary {
+      display: grid;
+      grid-template-columns: 7fr 5fr;
+      gap: 24px;
+      align-items: start;
+      margin: 24px 0 28px;
+    }
+    .pay-box {
+      border-radius: 12px;
+      border: 1px solid #e4e4e7;
+      background: #fafafa;
+      padding: 18px 20px;
+    }
+    .pay-channel { font-size: 12.5px; font-weight: 600; color: #18181b; margin-top: 8px; }
+    .pay-account { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; font-weight: 700; letter-spacing: 0.02em; color: #09090b; margin-top: 3px; }
+    .pay-holder { font-size: 12.5px; color: #52525b; margin-top: 2px; }
+    .pay-notes {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid #e4e4e7;
+      font-size: 11.5px;
+      line-height: 1.55;
+      color: #71717a;
+    }
+    .pay-notes p { margin: 0 0 4px; }
+    .pay-notes p:last-child { margin-bottom: 0; }
+    .pay-notes strong { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #27272a; }
+    .sum-list { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: #52525b; }
+    .sum-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .sum-val { font-weight: 600; color: #18181b; font-variant-numeric: tabular-nums; }
+    .text-emerald { color: #047857 !important; }
+    .sum-pct { font-size: 11px; color: #a1a1aa; }
+    .progress-track { height: 6px; width: 100%; border-radius: 999px; background: #f4f4f5; overflow: hidden; margin: 12px 0; }
+    .progress-fill { height: 100%; border-radius: 999px; background: ${balance === 0 ? '#059669' : '#18181b'}; width: ${paidPercent}%; }
+    .balance-row {
+      padding-top: 12px;
+      border-top: 2px solid #09090b;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+    }
+    .balance-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: #71717a; }
+    .balance-terms { font-size: 11px; color: #a1a1aa; margin-top: 2px; }
+    .balance-val { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: #09090b; font-variant-numeric: tabular-nums; }
+    .inv-footer {
+      padding-top: 22px;
+      border-top: 1px solid #e4e4e7;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 24px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .footer-note { font-size: 12.5px; font-weight: 500; color: #3f3f46; margin: 0 0 4px; max-width: 380px; line-height: 1.5; }
+    .footer-legal { font-size: 11px; color: #a1a1aa; margin: 0; }
+    .signer { text-align: right; flex-shrink: 0; }
+    .signer-svg { width: 110px; height: 32px; color: #27272a; margin-bottom: 4px; }
+    .signer-name { font-size: 12.5px; font-weight: 700; color: #18181b; }
+    .signer-title { font-size: 11px; color: #71717a; margin-top: 2px; }
+    @media (max-width: 640px) {
+      .invoice-paper { padding: 24px 20px; }
+      .masthead, .inv-footer { flex-direction: column; align-items: flex-start; }
+      .doc-right, .signer { text-align: left; }
+      .meta-grid, .pay-summary { grid-template-columns: 1fr; }
+      .ref-grid { border-left: none; padding-left: 0; border-top: 1px solid #e4e4e7; padding-top: 16px; }
     }
     @media print {
-      html, body {
-        background: #ffffff !important;
-        min-height: 0 !important;
-        overflow: visible !important;
-      }
-      .no-print,
-      .print-tab-bar {
-        display: none !important;
-      }
-      .print-tab-wrap {
-        max-width: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
-      }
-      .print-tab-wrap .invoice-paper {
-        border: none !important;
-        border-radius: 0 !important;
-        box-shadow: none !important;
-        overflow: visible !important;
-      }
-      tr, footer {
-        break-inside: avoid;
-        page-break-inside: avoid;
-      }
+      html, body { background: #ffffff !important; }
+      .no-print { display: none !important; }
+      .sheet-wrap { max-width: 100%; margin: 0; padding: 0; }
+      .invoice-paper { border: none; border-radius: 0; box-shadow: none; padding: 0; }
     }
   </style>
 </head>
 <body>
-  <div class="print-tab-bar no-print">
-    <div class="print-tab-title">Cetak Invoice &middot; ${escapeHtml(docTitle)}</div>
-    <div class="print-tab-actions">
-      <button type="button" class="subview-back-btn" onclick="window.close()">Tutup</button>
-      <button type="button" class="btn-primary" onclick="window.print()">Cetak Invoice</button>
+  <div class="print-bar no-print">
+    <div class="print-bar-title">Cetak Invoice &middot; ${escapeHtml(docTitle)}</div>
+    <div class="print-bar-actions">
+      <button type="button" class="btn btn-secondary" onclick="window.close()">Tutup</button>
+      <button type="button" class="btn btn-primary" onclick="window.print()">Cetak Invoice</button>
     </div>
   </div>
-  <main class="print-tab-wrap">
-    ${clonedPaper.outerHTML}
+  <main class="sheet-wrap">
+    <article class="invoice-paper">
+      <header class="masthead">
+        <div>
+          <div class="brand-row">
+            ${absLogo ? `<img src="${escapeHtml(absLogo)}" alt="${escapeHtml(invoiceSettings.studioName)}" class="brand-logo" />` : ''}
+            <div>
+              <div class="brand-name">${escapeHtml(invoiceSettings.studioName)}</div>
+              ${invoiceSettings.studioTagline ? `<div class="brand-tagline">${escapeHtml(invoiceSettings.studioTagline)}</div>` : ''}
+            </div>
+          </div>
+          <div class="brand-meta">
+            ${invoiceSettings.studioAddress ? `<div>${escapeHtml(invoiceSettings.studioAddress)}</div>` : ''}
+            ${invoiceSettings.studioContact ? `<div>${escapeHtml(invoiceSettings.studioContact)}</div>` : ''}
+          </div>
+        </div>
+        <div class="doc-right">
+          <div class="doc-title">INVOICE</div>
+          <span class="status-stamp">${escapeHtml(statusLabel)}</span>
+        </div>
+      </header>
+
+      <section class="meta-grid">
+        <div>
+          <div class="meta-label">Ditagihkan Kepada</div>
+          <div class="client-main">${escapeHtml(order.clientCompany || order.clientName)}</div>
+          ${order.clientCompany ? `<div class="client-sub">Attn. ${escapeHtml(order.clientName)}</div>` : ''}
+          <div class="client-contact">
+            ${order.clientEmail ? `<div>${escapeHtml(order.clientEmail)}</div>` : ''}
+            ${order.clientWhatsapp ? `<div>WA: ${escapeHtml(order.clientWhatsapp)}</div>` : ''}
+          </div>
+          ${order.poNumber ? `<div class="po-badge"><span class="po-badge-label">PO Klien:</span><span>${escapeHtml(order.poNumber)}</span></div>` : ''}
+        </div>
+        <div class="ref-grid">
+          <div>
+            <div class="meta-label">No. Invoice</div>
+            <div class="ref-val ref-mono">${escapeHtml(order.invoiceNumber)}</div>
+          </div>
+          <div>
+            <div class="meta-label">Tanggal Terbit</div>
+            <div class="ref-val">${escapeHtml(formatDateId(order.createdAt))}</div>
+          </div>
+          <div>
+            <div class="meta-label">Target Tenggat</div>
+            <div class="ref-val">${escapeHtml(formatDateId(order.deadline))}</div>
+          </div>
+          <div>
+            <div class="meta-label">Skema Pembayaran</div>
+            <div class="ref-val">${escapeHtml(order.paymentTerms)}</div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <table>
+          <thead>
+            <tr>
+              <th>Produk / Jasa &amp; Ruang Lingkup</th>
+              ${
+                showUnitBreakdown
+                  ? '<th class="th-center">Qty</th><th class="th-right">Tarif</th>'
+                  : '<th>Ketentuan</th>'
+              }
+              <th class="th-right">Investasi</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        ${multiBriefHtml}
+      </section>
+
+      <section class="pay-summary">
+        <div class="pay-box">
+          <div class="meta-label">Instruksi Pembayaran &middot; ${escapeHtml(order.paymentMethod)}</div>
+          <div class="pay-channel">${escapeHtml(bankInfo.channel)}</div>
+          <div class="pay-account">${escapeHtml(bankInfo.account)}</div>
+          <div class="pay-holder">a.n. ${escapeHtml(bankInfo.holder)}</div>
+          <div class="pay-notes">
+            <p>Mohon cantumkan referensi <strong>${escapeHtml(order.invoiceNumber)}</strong> pada berita transfer untuk mempercepat konfirmasi.</p>
+            ${invoiceSettings.transferNote ? `<p>${escapeHtml(invoiceSettings.transferNote)}</p>` : ''}
+          </div>
+        </div>
+
+        <div>
+          <div class="sum-list">
+            ${adjustmentRowsHtml}
+            <div class="sum-row">
+              <span>Total Investasi</span>
+              <span class="sum-val">${escapeHtml(formatCurrencyId(order.totalAmount))}</span>
+            </div>
+            <div class="sum-row">
+              <span>Pembayaran Masuk <span class="sum-pct">(${paidPercent}%)</span></span>
+              <span class="sum-val text-emerald">${order.paidAmount > 0 ? `- ${escapeHtml(formatCurrencyId(order.paidAmount))}` : escapeHtml(formatCurrencyId(0))}</span>
+            </div>
+          </div>
+          <div class="progress-track"><div class="progress-fill"></div></div>
+          <div class="balance-row">
+            <div>
+              <div class="balance-label">${balance === 0 ? 'Status Pelunasan' : 'Sisa Tagihan'}</div>
+              <div class="balance-terms">${escapeHtml(order.paymentTerms)}</div>
+            </div>
+            <div class="balance-val">${escapeHtml(formatCurrencyId(balance))}</div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="inv-footer">
+        <div>
+          ${invoiceSettings.footerNote ? `<p class="footer-note">${escapeHtml(invoiceSettings.footerNote)}</p>` : ''}
+          <p class="footer-legal">Invoice ini diterbitkan secara elektronik dan sah tanpa tanda tangan basah.</p>
+        </div>
+        <div class="signer">
+          <svg viewBox="0 0 140 36" class="signer-svg" fill="none" aria-hidden="true">
+            <path d="M8 26 C 18 8, 28 6, 30 20 C 32 30, 44 12, 54 14 C 60 15, 58 25, 68 22 C 78 19, 86 9, 94 17 C 100 23, 112 18, 132 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <div class="signer-name">${escapeHtml(invoiceSettings.signerName || invoiceSettings.studioName)}</div>
+          ${invoiceSettings.signerTitle ? `<div class="signer-title">${escapeHtml(invoiceSettings.signerTitle)}</div>` : ''}
+        </div>
+      </footer>
+    </article>
   </main>
   <script>
     (function () {
@@ -260,18 +572,36 @@ export function printInvoiceElement(
   </script>
 </body>
 </html>`;
+}
 
+/**
+ * Langsung membuka tab baru berisi lembar invoice A4 siap cetak dan
+ * otomatis memicu dialog cetak bawaan browser (tanpa modal perantara).
+ */
+export function openInvoicePrintTab(
+  order: OrderItem,
+  services: ServiceItem[] = [],
+  logoUrl = '',
+  invoiceSettings: InvoiceSettings = appSettings().invoice,
+): boolean {
+  if (typeof window === 'undefined') return false;
+
+  const printWin = window.open('', '_blank');
+  if (!printWin) return false;
+
+  const html = buildInvoicePrintHtml(order, services, logoUrl, invoiceSettings);
   try {
     printWin.document.open();
     printWin.document.write(html);
     printWin.document.close();
+    return true;
   } catch {
     try {
       printWin.close();
     } catch {
       // ignore
     }
-    fallbackCurrentTabPrint(docTitle);
+    return false;
   }
 }
 

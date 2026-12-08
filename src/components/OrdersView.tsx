@@ -6,6 +6,7 @@ import {
   createSignal,
   type Component,
 } from 'solid-js';
+import rolabLogo from '../assets/logo.svg';
 import {
   formatCurrencyId,
   getOrderServiceLines,
@@ -14,13 +15,16 @@ import {
   type OrderPaymentStatus,
   type OrderProjectStatus,
 } from '../data/dashboardStore';
+import { notifyError, notifySuccess } from '../data/errorStore';
 import { appSettings } from '../data/settingsStore';
+import { downloadInvoicePdf, openInvoicePrintTab } from '../utils/invoiceExport';
 import { ActionMenu } from './ActionMenu';
 import { ConfirmModal } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
 import {
   BillingCardIcon,
   CoinIcon,
+  DownloadIcon,
   EditIcon,
   MessageCircleIcon,
   OrdersIcon,
@@ -29,7 +33,6 @@ import {
   SearchIcon,
   TrashIcon,
 } from './Icons';
-import { InvoiceModal } from './InvoiceModal';
 import { Pagination } from './Pagination';
 import { SelectDropdown } from './SelectDropdown';
 
@@ -109,9 +112,38 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
   const [page, setPage] = createSignal(1);
   const [pageSize, setPageSize] = createSignal(10);
 
-  // Invoice Preview Modal & Delete Confirm
-  const [invoiceOrder, setInvoiceOrder] = createSignal<OrderItem | null>(null);
+  // Delete Confirm state
   const [pendingTrashOrder, setPendingTrashOrder] = createSignal<OrderItem | null>(null);
+
+  const handlePrintInvoice = (order: OrderItem) => {
+    const opened = openInvoicePrintTab(
+      order,
+      props.store.services(),
+      rolabLogo,
+      appSettings().invoice,
+    );
+    if (!opened) {
+      notifyError('Pop-up diblokir browser. Izinkan pop-up untuk membuka tab Cetak Invoice.', {
+        title: 'Gagal Membuka Tab Cetak',
+      });
+    }
+  };
+
+  const handleSaveInvoicePdf = async (order: OrderItem) => {
+    try {
+      const filename = await downloadInvoicePdf(
+        order,
+        props.store.services(),
+        rolabLogo,
+        appSettings().invoice,
+      );
+      notifySuccess(`File "${filename}" berhasil diunduh.`, {
+        title: 'PDF Invoice Tersimpan',
+      });
+    } catch (err) {
+      notifyError(err, { title: 'Gagal Menyimpan PDF' });
+    }
+  };
 
   const counts = createMemo(() => {
     const all = props.store.orders();
@@ -191,7 +223,12 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
       {
         label: 'Cetak Invoice',
         icon: () => <PrinterIcon size={15} />,
-        onClick: () => setInvoiceOrder(order),
+        onClick: () => handlePrintInvoice(order),
+      },
+      {
+        label: 'Simpan PDF',
+        icon: () => <DownloadIcon size={15} />,
+        onClick: () => void handleSaveInvoicePdf(order),
       },
       {
         label: 'Edit pesanan',
@@ -507,7 +544,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
                                 type="button"
                                 class="font-mono font-medium text-[var(--text-secondary)] hover:text-[var(--brand-primary)] hover:underline cursor-pointer transition-colors"
                                 title="Cetak invoice"
-                                onClick={() => setInvoiceOrder(order)}
+                                onClick={() => handlePrintInvoice(order)}
                               >
                                 {order.invoiceNumber}
                               </button>
@@ -644,7 +681,7 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
                             <button
                               type="button"
                               class="font-mono font-medium text-[var(--text-secondary)] hover:text-[var(--brand-primary)] underline-offset-2 hover:underline cursor-pointer"
-                              onClick={() => setInvoiceOrder(order)}
+                              onClick={() => handlePrintInvoice(order)}
                             >
                               {order.invoiceNumber}
                             </button>
@@ -728,13 +765,6 @@ export const OrdersView: Component<OrdersViewProps> = (props) => {
           </Show>
         </section>
       </div>
-
-      {/* MODAL: PRATINJAU & CETAK INVOICE AGENSI KREATIF */}
-      <InvoiceModal
-        order={invoiceOrder()}
-        services={props.store.services()}
-        onClose={() => setInvoiceOrder(null)}
-      />
 
       {/* KONFIRMASI PINDAH KE SAMPAH */}
       <ConfirmModal
