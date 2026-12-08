@@ -613,6 +613,9 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
                               ariaLabel={`Pilih katalog produk / jasa untuk item ${index() + 1}`}
                               value={line.serviceId}
                               options={serviceSelectOptions()}
+                              searchable
+                              searchPlaceholder="Cari produk / jasa atau kategori..."
+                              emptySearchText="Produk / jasa tidak ditemukan."
                               onChange={(val) => handleSelectCatalogForLine(index(), val)}
                             />
                           </div>
