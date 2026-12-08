@@ -11,9 +11,18 @@ import { Portal } from 'solid-js/web';
 import { ChevronDownIcon, CloseIcon, GlobeIcon } from './Icons';
 import { NumberInput } from './NumberInput';
 
-interface ScheduleCalendarPickerProps {
+export interface CalendarPickerProps {
+  id?: string;
   value: string;
   onChange: (formatted: string) => void;
+  /** 'datetime' = "DD MMM YYYY · HH:mm WIB" (default), 'date' = ISO "YYYY-MM-DD" */
+  mode?: 'datetime' | 'date';
+  placeholder?: string;
+  title?: string;
+  subtitle?: string;
+  confirmLabel?: string;
+  clearable?: boolean;
+  ariaLabel?: string;
 }
 
 const MONTHS_FULL = [
@@ -52,12 +61,13 @@ function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-function parseScheduleString(raw: string): {
+function parseDateValue(raw: string): {
   year: number;
   month: number;
   day: number;
   hour: number;
   minute: number;
+  hasValue: boolean;
 } {
   const now = new Date();
   const fallback = {
@@ -66,12 +76,25 @@ function parseScheduleString(raw: string): {
     day: now.getDate(),
     hour: 9,
     minute: 0,
+    hasValue: false,
   };
 
-  if (!raw || !raw.trim()) return fallback;
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return fallback;
+
+  // Match ISO YYYY-MM-DD
+  const iso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (iso) {
+    const year = Number(iso[1]);
+    const month = Number(iso[2]) - 1;
+    const day = Number(iso[3]);
+    if (!Number.isNaN(year) && month >= 0 && month <= 11 && day >= 1 && day <= 31) {
+      return { year, month, day, hour: 9, minute: 0, hasValue: true };
+    }
+  }
 
   // Match e.g. "05 Des 2026 · 09:00" or "30 Nov 2026 · 14:30 WIB"
-  const m = raw.match(/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})(?:\s*[·•-]\s*(\d{1,2}):(\d{2}))?/);
+  const m = trimmed.match(/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})(?:\s*[·•-]\s*(\d{1,2}):(\d{2}))?/);
   if (!m) return fallback;
 
   const day = Math.min(31, Math.max(1, Number(m[1])));
@@ -82,7 +105,7 @@ function parseScheduleString(raw: string): {
   const minute = m[5] !== undefined ? Math.min(59, Math.max(0, Number(m[5]))) : 0;
 
   if (monthIdx === -1 || Number.isNaN(year)) return fallback;
-  return { year, month: monthIdx, day, hour, minute };
+  return { year, month: monthIdx, day, hour, minute, hasValue: true };
 }
 
 function formatScheduleString(d: {
@@ -93,6 +116,16 @@ function formatScheduleString(d: {
   minute: number;
 }): string {
   return `${pad2(d.day)} ${MONTHS_SHORT[d.month]} ${d.year} · ${pad2(d.hour)}:${pad2(d.minute)} WIB`;
+}
+
+function formatIsoDate(d: { year: number; month: number; day: number }): string {
+  return `${d.year}-${pad2(d.month + 1)}-${pad2(d.day)}`;
+}
+
+function formatDisplayDate(raw: string): string {
+  const parsed = parseDateValue(raw);
+  if (!parsed.hasValue) return '';
+  return `${pad2(parsed.day)} ${MONTHS_SHORT[parsed.month]} ${parsed.year}`;
 }
 
 interface CalendarCell {
@@ -142,10 +175,11 @@ function buildMonthGrid(year: number, month: number): CalendarCell[] {
   return cells;
 }
 
-export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (props) => {
+export const CalendarPicker: Component<CalendarPickerProps> = (props) => {
+  const mode = () => props.mode ?? 'datetime';
   const [open, setOpen] = createSignal(false);
 
-  const initial = parseScheduleString(props.value);
+  const initial = parseDateValue(props.value);
   const [viewYear, setViewYear] = createSignal(initial.year);
   const [viewMonth, setViewMonth] = createSignal(initial.month);
   const [selYear, setSelYear] = createSignal(initial.year);
@@ -156,8 +190,10 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
 
   let triggerRef: HTMLButtonElement | undefined;
 
+  const modalTitleId = () => `${props.id ?? 'calendar-picker'}-modal-title`;
+
   const openPicker = () => {
-    const parsed = parseScheduleString(props.value);
+    const parsed = parseDateValue(props.value);
     setViewYear(parsed.year);
     setViewMonth(parsed.month);
     setSelYear(parsed.year);
@@ -200,6 +236,15 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
     }
   };
 
+  const jumpToToday = () => {
+    const now = new Date();
+    setViewYear(now.getFullYear());
+    setViewMonth(now.getMonth());
+    setSelYear(now.getFullYear());
+    setSelMonth(now.getMonth());
+    setSelDay(now.getDate());
+  };
+
   const selectCell = (cell: CalendarCell) => {
     setSelYear(cell.year);
     setSelMonth(cell.month);
@@ -225,6 +270,7 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
   });
 
   const timeError = createMemo(() => {
+    if (mode() === 'date') return '';
     if (hourInvalid() && minuteInvalid()) {
       return 'Jam harus antara 00–23 dan menit antara 00–59.';
     }
@@ -238,6 +284,18 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
   });
 
   const handleConfirm = () => {
+    if (mode() === 'date') {
+      props.onChange(
+        formatIsoDate({
+          year: selYear(),
+          month: selMonth(),
+          day: selDay(),
+        }),
+      );
+      setOpen(false);
+      return;
+    }
+
     if (timeError()) return;
     const finalHour = Number(hourInput());
     const finalMinute = Number(minuteInput());
@@ -255,6 +313,31 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
     setOpen(false);
   };
 
+  const handleClear = () => {
+    props.onChange('');
+    setOpen(false);
+  };
+
+  const triggerDisplay = createMemo(() => {
+    if (!props.value || !props.value.trim()) return '';
+    return mode() === 'date' ? formatDisplayDate(props.value) : props.value;
+  });
+
+  const defaultPlaceholder = () =>
+    props.placeholder ?? (mode() === 'date' ? 'Pilih tanggal' : 'Pilih tanggal & waktu');
+
+  const defaultTitle = () =>
+    props.title ?? (mode() === 'date' ? 'Pilih tanggal' : 'Jadwalkan publikasi');
+
+  const defaultSubtitle = () =>
+    props.subtitle ??
+    (mode() === 'date'
+      ? 'Pilih tanggal yang diinginkan dari kalender.'
+      : 'Pilih tanggal dan waktu artikel ini diterbitkan.');
+
+  const defaultConfirmLabel = () =>
+    props.confirmLabel ?? (mode() === 'date' ? 'Terapkan' : 'Jadwalkan');
+
   const today = new Date();
   const isToday = (cell: CalendarCell) =>
     cell.year === today.getFullYear() &&
@@ -269,9 +352,11 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
   return (
     <>
       <button
+        id={props.id}
         ref={triggerRef}
         type="button"
         class="domain-input !flex items-center justify-between gap-2 text-left cursor-pointer"
+        aria-label={props.ariaLabel}
         aria-haspopup="dialog"
         aria-expanded={open()}
         onClick={() => (open() ? setOpen(false) : openPicker())}
@@ -293,11 +378,13 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
             <path d="M16 2v4M8 2v4M3 10h18" />
           </svg>
           <span
-            class={`truncate text-[13px] font-medium ${
-              props.value ? 'text-[var(--text-primary)]' : 'text-[var(--text-placeholder)]'
+            class={`truncate text-[13px] ${
+              triggerDisplay()
+                ? 'font-medium text-[var(--text-primary)]'
+                : 'font-normal text-[var(--text-placeholder)]'
             }`}
           >
-            {props.value || 'Pilih tanggal & waktu'}
+            {triggerDisplay() || defaultPlaceholder()}
           </span>
         </span>
         <ChevronDownIcon
@@ -312,7 +399,7 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
             class="modal-backdrop"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="schedule-modal-title"
+            aria-labelledby={modalTitleId()}
             onClick={() => setOpen(false)}
           >
             <div
@@ -322,17 +409,17 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
               {/* Header */}
               <div class="modal-header !items-start">
                 <div class="space-y-1">
-                  <h2 id="schedule-modal-title" class="modal-title">
-                    Jadwalkan publikasi
+                  <h2 id={modalTitleId()} class="modal-title">
+                    {defaultTitle()}
                   </h2>
                   <p class="text-[12.5px] text-[var(--text-secondary)]">
-                    Pilih tanggal dan waktu artikel ini diterbitkan.
+                    {defaultSubtitle()}
                   </p>
                 </div>
                 <button
                   type="button"
                   class="modal-close"
-                  aria-label="Tutup kalender jadwal"
+                  aria-label="Tutup kalender"
                   onClick={() => setOpen(false)}
                 >
                   <CloseIcon size={17} />
@@ -346,6 +433,13 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
                     {MONTHS_FULL[viewMonth()]} {viewYear()}
                   </span>
                   <div class="flex items-center gap-1">
+                    <button
+                      type="button"
+                      class="h-7 px-2 rounded-[var(--radius-compact)] text-[11.5px] font-medium text-[var(--text-secondary)] hover:bg-[var(--menu-item-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                      onClick={jumpToToday}
+                    >
+                      Hari ini
+                    </button>
                     <button
                       type="button"
                       class="icon-action-btn"
@@ -427,102 +521,117 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
                   </div>
                 </div>
 
-                {/* Time Selector */}
-                <div class="space-y-2.5">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="text-[13px] font-semibold text-[var(--text-primary)]">Waktu</span>
-                    <span class="text-[11px] text-[var(--text-muted)]">
-                      Format 24 jam (00:00–23:59)
-                    </span>
-                  </div>
-                  <div class="flex items-center gap-2.5 w-full">
-                    <NumberInput
-                      min={0}
-                      max={23}
-                      wrap
-                      padLength={2}
-                      maxLength={2}
-                      ariaLabel="Jam"
-                      ariaInvalid={hourInvalid()}
-                      placeholder="00"
-                      wrapperClass="flex-1 min-w-0"
-                      inputClass={`!h-10 !pl-3.5 text-left text-[14px] font-medium ${
-                        hourInvalid()
-                          ? '!border-red-500 dark:!border-red-400 focus:!shadow-[0_0_0_3px_rgba(239,68,68,0.16)]'
-                          : ''
-                      }`}
-                      value={hourInput()}
-                      onFocus={(e) => e.currentTarget.select()}
-                      onValueChange={setHourInput}
-                      onBlur={() => {
-                        if (!hourInvalid()) {
-                          setHourInput(pad2(Number(hourInput())));
-                        }
-                      }}
-                    />
-                    <span class="text-sm font-semibold text-[var(--text-muted)] shrink-0">:</span>
-                    <NumberInput
-                      min={0}
-                      max={59}
-                      wrap
-                      padLength={2}
-                      maxLength={2}
-                      ariaLabel="Menit"
-                      ariaInvalid={minuteInvalid()}
-                      placeholder="00"
-                      wrapperClass="flex-1 min-w-0"
-                      inputClass={`!h-10 !pl-3.5 text-left text-[14px] font-medium ${
-                        minuteInvalid()
-                          ? '!border-red-500 dark:!border-red-400 focus:!shadow-[0_0_0_3px_rgba(239,68,68,0.16)]'
-                          : ''
-                      }`}
-                      value={minuteInput()}
-                      onFocus={(e) => e.currentTarget.select()}
-                      onValueChange={setMinuteInput}
-                      onBlur={() => {
-                        if (!minuteInvalid()) {
-                          setMinuteInput(pad2(Number(minuteInput())));
-                        }
-                      }}
-                    />
-                    <span class="inline-flex items-center justify-center h-10 px-3.5 rounded-[var(--radius-control)] bg-[var(--surface-subtle)] text-[13px] font-semibold text-[var(--text-secondary)] shrink-0">
-                      WIB
-                    </span>
-                  </div>
+                {/* Time Selector (hanya untuk mode datetime) */}
+                <Show when={mode() === 'datetime'}>
+                  <div class="space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[13px] font-semibold text-[var(--text-primary)]">Waktu</span>
+                      <span class="text-[11px] text-[var(--text-muted)]">
+                        Format 24 jam (00:00–23:59)
+                      </span>
+                    </div>
+                    <div class="flex items-center gap-2.5 w-full">
+                      <NumberInput
+                        min={0}
+                        max={23}
+                        wrap
+                        padLength={2}
+                        maxLength={2}
+                        ariaLabel="Jam"
+                        ariaInvalid={hourInvalid()}
+                        placeholder="00"
+                        wrapperClass="flex-1 min-w-0"
+                        inputClass={`!h-10 !pl-3.5 text-left text-[14px] font-medium ${
+                          hourInvalid()
+                            ? '!border-red-500 dark:!border-red-400 focus:!shadow-[0_0_0_3px_rgba(239,68,68,0.16)]'
+                            : ''
+                        }`}
+                        value={hourInput()}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onValueChange={setHourInput}
+                        onBlur={() => {
+                          if (!hourInvalid()) {
+                            setHourInput(pad2(Number(hourInput())));
+                          }
+                        }}
+                      />
+                      <span class="text-sm font-semibold text-[var(--text-muted)] shrink-0">:</span>
+                      <NumberInput
+                        min={0}
+                        max={59}
+                        wrap
+                        padLength={2}
+                        maxLength={2}
+                        ariaLabel="Menit"
+                        ariaInvalid={minuteInvalid()}
+                        placeholder="00"
+                        wrapperClass="flex-1 min-w-0"
+                        inputClass={`!h-10 !pl-3.5 text-left text-[14px] font-medium ${
+                          minuteInvalid()
+                            ? '!border-red-500 dark:!border-red-400 focus:!shadow-[0_0_0_3px_rgba(239,68,68,0.16)]'
+                            : ''
+                        }`}
+                        value={minuteInput()}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onValueChange={setMinuteInput}
+                        onBlur={() => {
+                          if (!minuteInvalid()) {
+                            setMinuteInput(pad2(Number(minuteInput())));
+                          }
+                        }}
+                      />
+                      <span class="inline-flex items-center justify-center h-10 px-3.5 rounded-[var(--radius-control)] bg-[var(--surface-subtle)] text-[13px] font-semibold text-[var(--text-secondary)] shrink-0">
+                        WIB
+                      </span>
+                    </div>
 
-                  <Show when={timeError()}>
-                    <p
-                      role="alert"
-                      class="text-[12px] font-medium text-red-600 dark:text-red-400 leading-snug"
-                    >
-                      {timeError()}
-                    </p>
-                  </Show>
+                    <Show when={timeError()}>
+                      <p
+                        role="alert"
+                        class="text-[12px] font-medium text-red-600 dark:text-red-400 leading-snug"
+                      >
+                        {timeError()}
+                      </p>
+                    </Show>
 
-                  <div class="flex items-center gap-2 text-xs text-[var(--text-muted)] pt-0.5">
-                    <GlobeIcon size={14} class="shrink-0" />
-                    <span>Asia/Jakarta (GMT+7)</span>
+                    <div class="flex items-center gap-2 text-xs text-[var(--text-muted)] pt-0.5">
+                      <GlobeIcon size={14} class="shrink-0" />
+                      <span>Asia/Jakarta (GMT+7)</span>
+                    </div>
                   </div>
-                </div>
+                </Show>
               </div>
 
               {/* Footer Actions */}
-              <div class="modal-actions">
-                <button
-                  type="button"
-                  class="subview-back-btn"
-                  onClick={() => setOpen(false)}
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  class="btn-primary"
-                  disabled={Boolean(timeError())}
-                  onClick={handleConfirm}
-                >
-                  Jadwalkan
-                </button>
+              <div class="modal-actions !justify-between">
+                <div>
+                  <Show when={props.clearable && triggerDisplay()}>
+                    <button
+                      type="button"
+                      class="h-9 px-2.5 rounded-[var(--radius-control)] text-[12.5px] font-medium text-[var(--text-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors cursor-pointer"
+                      onClick={handleClear}
+                    >
+                      Kosongkan
+                    </button>
+                  </Show>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    class="subview-back-btn"
+                    onClick={() => setOpen(false)}
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-primary"
+                    disabled={Boolean(timeError())}
+                    onClick={handleConfirm}
+                  >
+                    {defaultConfirmLabel()}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -531,3 +640,5 @@ export const ScheduleCalendarPicker: Component<ScheduleCalendarPickerProps> = (p
     </>
   );
 };
+
+export const ScheduleCalendarPicker: Component<CalendarPickerProps> = CalendarPicker;

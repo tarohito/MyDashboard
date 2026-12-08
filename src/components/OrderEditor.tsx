@@ -26,6 +26,7 @@ import { ConfirmModal } from './ConfirmModal';
 import { FieldError } from './FieldError';
 import { DockPanelIcon, PlusIcon, ServicesIcon, TrashIcon } from './Icons';
 import { NumberInput } from './NumberInput';
+import { CalendarPicker } from './ScheduleCalendarPicker';
 import { SelectDropdown } from './SelectDropdown';
 
 export type OrderEditorPayload = Omit<
@@ -1073,12 +1074,16 @@ export const OrderEditor: Component<OrderEditorProps> = (props) => {
 
                 <div class="form-field">
                   <label for="editor-order-deadline">Target Tenggat</label>
-                  <input
+                  <CalendarPicker
                     id="editor-order-deadline"
-                    type="date"
-                    class="domain-input"
+                    mode="date"
                     value={deadline()}
-                    onInput={(e) => setDeadline(e.currentTarget.value)}
+                    onChange={setDeadline}
+                    title="Target tenggat"
+                    subtitle="Tentukan estimasi tanggal selesai pengerjaan pesanan."
+                    placeholder="Pilih tanggal tenggat"
+                    confirmLabel="Simpan tanggal"
+                    clearable
                   />
                 </div>
 
