@@ -18,6 +18,7 @@ import {
   type ServiceItem,
 } from '../data/dashboardStore';
 import { downloadInvoicePdf, printInvoiceElement } from '../utils/invoiceExport';
+import { appSettings, resolvePaymentInstruction } from '../data/settingsStore';
 import { notifyError, notifySuccess } from '../data/errorStore';
 import { CloseIcon, DownloadIcon, PrinterIcon } from './Icons';
 
@@ -53,32 +54,6 @@ function projectStatusLabel(status: OrderProjectStatus): string {
   return 'Menunggu Kickoff';
 }
 
-function paymentInstruction(method: OrderItem['paymentMethod']): {
-  channel: string;
-  account: string;
-  holder: string;
-} {
-  if (method === 'QRIS') {
-    return {
-      channel: 'QRIS Nasional (All E-Wallet & Mobile Banking)',
-      account: 'NMID ID10260048291088',
-      holder: 'Rolab Creative Studio',
-    };
-  }
-  if (method === 'E-Wallet') {
-    return {
-      channel: 'GoPay / OVO / DANA',
-      account: '0812-8800-4412',
-      holder: 'Rolab Creative Studio',
-    };
-  }
-  return {
-    channel: 'Bank Central Asia (BCA)',
-    account: '8830 4129 00',
-    holder: 'PT Rolab Kreatif Nusantara',
-  };
-}
-
 function parseDeliverables(raw?: string): string[] {
   const trimmed = raw?.trim() ?? '';
   if (!trimmed) return [];
@@ -103,6 +78,7 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
     <Show when={props.order}>
       {(orderAccessor) => {
         const ord = () => orderAccessor();
+        const inv = () => appSettings().invoice;
         const lines = createMemo(() => getOrderServiceLines(ord()));
         const linesSubtotal = createMemo(() =>
           lines().reduce((sum, item) => sum + Math.max(1, item.qty) * item.unitPrice, 0),
@@ -118,7 +94,7 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
           return Math.min(100, Math.max(0, Math.round((ord().paidAmount / total) * 100)));
         });
         const statusLabel = createMemo(() => paymentStatusLabel(ord().paymentStatus));
-        const bankInfo = createMemo(() => paymentInstruction(ord().paymentMethod));
+        const bankInfo = createMemo(() => resolvePaymentInstruction(ord().paymentMethod, inv()));
         const serviceById = createMemo(() => {
           const map = new Map<string, ServiceItem>();
           for (const svc of props.services ?? []) {
@@ -147,7 +123,12 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
           if (exportingPdf()) return;
           setExportingPdf(true);
           try {
-            const filename = await downloadInvoicePdf(ord(), props.services ?? [], rolabLogo);
+            const filename = await downloadInvoicePdf(
+              ord(),
+              props.services ?? [],
+              rolabLogo,
+              inv(),
+            );
             notifySuccess(`File "${filename}" berhasil diunduh.`, {
               title: 'PDF Invoice Tersimpan',
             });
@@ -203,24 +184,30 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                         <div class="flex items-center gap-3">
                           <img
                             src={rolabLogo}
-                            alt="Rolab Creative Studio"
+                            alt={inv().studioName}
                             width={36}
                             height={36}
                             class="w-9 h-9 rounded-lg object-contain shrink-0"
                           />
                           <div>
                             <div class="text-[17px] font-bold tracking-[-0.02em] text-zinc-950 leading-tight">
-                              Rolab Creative Studio
+                              {inv().studioName}
                             </div>
-                            <div class="text-[11.5px] font-medium text-zinc-500">
-                              Digital Product · Brand Identity · Web Engineering
-                            </div>
+                            <Show when={inv().studioTagline}>
+                              <div class="text-[11.5px] font-medium text-zinc-500">
+                                {inv().studioTagline}
+                              </div>
+                            </Show>
                           </div>
                         </div>
 
                         <div class="text-[11.5px] leading-relaxed text-zinc-500 space-y-0.5">
-                          <div>Jl. Kemang Raya No. 48, Jakarta Selatan 12730</div>
-                          <div>hello@rolab.studio · rolab.studio · +62 812-8800-4412</div>
+                          <Show when={inv().studioAddress}>
+                            <div>{inv().studioAddress}</div>
+                          </Show>
+                          <Show when={inv().studioContact}>
+                            <div>{inv().studioContact}</div>
+                          </Show>
                         </div>
                       </div>
 
@@ -471,9 +458,9 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                             <strong class="font-mono text-zinc-800">{ord().invoiceNumber}</strong>{' '}
                             pada berita transfer untuk mempercepat konfirmasi.
                           </p>
-                          <p class="m-0">
-                            Hak penggunaan penuh &amp; file sumber final diserahkan setelah pelunasan 100%.
-                          </p>
+                          <Show when={inv().transferNote}>
+                            <p class="m-0">{inv().transferNote}</p>
+                          </Show>
                         </div>
                       </div>
 
@@ -549,9 +536,11 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                     {/* 5. Penutup & Otorisasi Studio */}
                     <footer class="pt-6 border-t border-zinc-200 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
                       <div class="space-y-1 max-w-sm">
-                        <p class="text-[12.5px] font-medium text-zinc-700 m-0">
-                          Terima kasih atas kolaborasi kreatif Anda bersama Rolab Creative Studio.
-                        </p>
+                        <Show when={inv().footerNote}>
+                          <p class="text-[12.5px] font-medium text-zinc-700 m-0">
+                            {inv().footerNote}
+                          </p>
+                        </Show>
                         <p class="text-[11px] text-zinc-400 m-0">
                           Invoice ini diterbitkan secara elektronik dan sah tanpa tanda tangan basah.
                         </p>
@@ -573,11 +562,13 @@ export const InvoiceModal: Component<InvoiceModalProps> = (props) => {
                           />
                         </svg>
                         <div class="text-[12.5px] font-bold text-zinc-900">
-                          Rolab Creative Studio
+                          {inv().signerName || inv().studioName}
                         </div>
-                        <div class="text-[11px] text-zinc-500">
-                          Account &amp; Finance Director
-                        </div>
+                        <Show when={inv().signerTitle}>
+                          <div class="text-[11px] text-zinc-500">
+                            {inv().signerTitle}
+                          </div>
+                        </Show>
                       </div>
                     </footer>
                   </div>

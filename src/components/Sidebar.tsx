@@ -40,6 +40,7 @@ import {
   PostsIcon,
   RefreshIcon,
   ServicesIcon,
+  SettingsIcon,
   TagsIcon,
   TrashIcon,
   UserIcon,
@@ -55,6 +56,7 @@ export type NavSectionId =
   | 'tags'
   | 'gallery'
   | 'users'
+  | 'settings'
   | 'trash'
   | 'account';
 
@@ -89,6 +91,7 @@ const SIDEBAR_ITEMS: Record<SidebarItemId, SidebarItemMeta> = {
   tags: { label: 'Kategori', icon: () => <TagsIcon size={18} /> },
   gallery: { label: 'Galeri', icon: () => <GalleryIcon size={18} /> },
   users: { label: 'Pengguna', icon: () => <UserIcon size={18} /> },
+  settings: { label: 'Pengaturan', icon: () => <SettingsIcon size={18} /> },
   trash: { label: 'Tempat Sampah', icon: () => <TrashIcon size={18} /> },
 };
 
@@ -139,6 +142,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
     }
     if (canManageUsers(props.userRole)) {
       set.add('users');
+      set.add('settings');
     }
     return set;
   });

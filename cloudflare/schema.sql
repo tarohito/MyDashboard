@@ -174,3 +174,10 @@ CREATE TABLE IF NOT EXISTS media (
 
 CREATE INDEX IF NOT EXISTS idx_media_active_added ON media(deleted_at, added_at DESC);
 CREATE INDEX IF NOT EXISTS idx_media_active_type ON media(deleted_at, type, added_at DESC);
+
+-- 7. Application Settings (Invoice profile, Cloudflare D1 backup metadata, Cloudinary config)
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY,
+  value_json TEXT NOT NULL DEFAULT '{}',
+  updated_at_iso TEXT NOT NULL
+);

@@ -1,6 +1,11 @@
 import type { OrderItem, PostItem, ServiceItem, TagItem } from '../data/dashboardStore';
 import type { MediaAsset } from '../data/mediaLibrary';
-import { apiFetchJson, type ApiFetchOptions } from './apiError';
+import type {
+  CloudflareBackupSettings,
+  InvoiceSettings,
+  SettingsResponsePayload,
+} from '../data/settingsStore';
+import { ApiError, apiFetchJson, type ApiFetchOptions } from './apiError';
 
 let activeCsrfToken = '';
 
@@ -37,6 +42,10 @@ interface CloudinarySignatureResponse {
 }
 
 let cachedMediaConfig: MediaUploadConfig | null = null;
+
+export function resetMediaConfigCache(): void {
+  cachedMediaConfig = null;
+}
 
 export async function fetchMediaConfigApi(): Promise<MediaUploadConfig> {
   if (cachedMediaConfig) return cachedMediaConfig;
@@ -377,3 +386,136 @@ export async function deleteTagApi(
     { method: 'DELETE' },
   );
 }
+
+// --- App Settings (Invoice, Cloudflare D1 Backup, Cloudinary) API ---
+export interface UpdateCloudinaryPayload {
+  cloudName: string;
+  apiKey: string;
+  apiSecret?: string;
+  clearApiSecret?: boolean;
+  folder: string;
+  includeManifestInBackup: boolean;
+}
+
+export interface CloudinaryTestResponse {
+  ok: boolean;
+  cloudName: string;
+  folder: string;
+  uploadUrl: string;
+  message: string;
+}
+
+export async function fetchSettingsApi(): Promise<SettingsResponsePayload> {
+  return cmsRequest<SettingsResponsePayload>('/api/settings', { method: 'GET' });
+}
+
+export async function updateInvoiceSettingsApi(
+  payload: InvoiceSettings,
+): Promise<SettingsResponsePayload> {
+  return cmsRequest<SettingsResponsePayload>('/api/settings/invoice', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateCloudflareSettingsApi(
+  payload: Omit<CloudflareBackupSettings, 'lastBackupAt'>,
+): Promise<SettingsResponsePayload> {
+  return cmsRequest<SettingsResponsePayload>('/api/settings/cloudflare', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateCloudinarySettingsApi(
+  payload: UpdateCloudinaryPayload,
+): Promise<SettingsResponsePayload> {
+  const res = await cmsRequest<SettingsResponsePayload>('/api/settings/cloudinary', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  resetMediaConfigCache();
+  return res;
+}
+
+export async function testCloudinarySettingsApi(): Promise<CloudinaryTestResponse> {
+  return cmsRequest<CloudinaryTestResponse>('/api/settings/cloudinary/test', {
+    method: 'POST',
+  });
+}
+
+async function triggerAuthenticatedDownload(
+  url: string,
+  fallbackFilename: string,
+): Promise<string> {
+  const res = await fetch(url, {
+    method: 'GET',
+    credentials: 'include',
+    headers: activeCsrfToken ? { 'x-csrf-token': activeCsrfToken } : undefined,
+  });
+
+  if (!res.ok) {
+    let message = `Gagal mengunduh file (${res.status}).`;
+    try {
+      const json = (await res.json()) as { error?: string };
+      if (json?.error) message = json.error;
+    } catch {
+      // ignore non-json error body
+    }
+    throw new ApiError(message, { status: res.status });
+  }
+
+  const disposition = res.headers.get('content-disposition') || '';
+  const match = disposition.match(/filename="?([^";]+)"?/i);
+  const filename = match?.[1]?.trim() || fallbackFilename;
+
+  const blob = await res.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+  return filename;
+}
+
+export async function downloadDatabaseBackupApi(
+  format: 'json' | 'sql',
+  includeTrash: boolean,
+): Promise<string> {
+  const stamp = new Date().toISOString().slice(0, 10);
+  const ext = format === 'sql' ? 'sql' : 'json';
+  const qs = new URLSearchParams({
+    format,
+    includeTrash: includeTrash ? '1' : '0',
+  });
+  return triggerAuthenticatedDownload(
+    `/api/settings/backup/export?${qs.toString()}`,
+    `mydashboard-backup-${stamp}.${ext}`,
+  );
+}
+
+export async function restoreDatabaseBackupApi(
+  rawJsonText: string,
+): Promise<SettingsResponsePayload & { ok: boolean }> {
+  return cmsRequest<SettingsResponsePayload & { ok: boolean }>('/api/settings/backup/restore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: rawJsonText,
+    timeoutMs: 30000,
+  });
+}
+
+export async function downloadCloudinaryManifestApi(): Promise<string> {
+  const stamp = new Date().toISOString().slice(0, 10);
+  return triggerAuthenticatedDownload(
+    '/api/settings/cloudinary/backup',
+    `cloudinary-media-manifest-${stamp}.json`,
+  );
+}
+

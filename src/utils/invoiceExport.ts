@@ -6,6 +6,11 @@ import {
   type OrderProjectStatus,
   type ServiceItem,
 } from '../data/dashboardStore';
+import {
+  appSettings,
+  resolvePaymentInstruction,
+  type InvoiceSettings,
+} from '../data/settingsStore';
 
 function formatDateId(value: string): string {
   if (!value) return '—';
@@ -31,32 +36,6 @@ function projectStatusLabel(status: OrderProjectStatus): string {
   if (status === 'Completed') return 'Proyek Selesai';
   if (status === 'Cancelled') return 'Dibatalkan';
   return 'Menunggu Kickoff';
-}
-
-function paymentInstruction(method: OrderItem['paymentMethod']): {
-  channel: string;
-  account: string;
-  holder: string;
-} {
-  if (method === 'QRIS') {
-    return {
-      channel: 'QRIS Nasional (All E-Wallet & Mobile Banking)',
-      account: 'NMID ID10260048291088',
-      holder: 'Rolab Creative Studio',
-    };
-  }
-  if (method === 'E-Wallet') {
-    return {
-      channel: 'GoPay / OVO / DANA',
-      account: '0812-8800-4412',
-      holder: 'Rolab Creative Studio',
-    };
-  }
-  return {
-    channel: 'Bank Central Asia (BCA)',
-    account: '8830 4129 00',
-    holder: 'PT Rolab Kreatif Nusantara',
-  };
 }
 
 function parseDeliverables(raw?: string): string[] {
@@ -306,6 +285,7 @@ export async function downloadInvoicePdf(
   order: OrderItem,
   services: ServiceItem[] = [],
   logoUrl = '',
+  invoiceSettings: InvoiceSettings = appSettings().invoice,
 ): Promise<string> {
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({
@@ -344,7 +324,7 @@ export async function downloadInvoicePdf(
         : 0
       : Math.min(100, Math.max(0, Math.round((order.paidAmount / order.totalAmount) * 100)));
   const statusLabel = paymentStatusLabel(order.paymentStatus);
-  const bankInfo = paymentInstruction(order.paymentMethod);
+  const bankInfo = resolvePaymentInstruction(order.paymentMethod, invoiceSettings);
 
   const serviceById = new Map<string, ServiceItem>();
   for (const svc of services) {
@@ -362,16 +342,22 @@ export async function downloadInvoicePdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13.5);
   doc.setTextColor(9, 9, 11);
-  doc.text('Rolab Creative Studio', brandTextX, y + 3.5);
+  doc.text(invoiceSettings.studioName || 'Rolab Creative Studio', brandTextX, y + 3.5);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(113, 113, 122);
-  doc.text('Digital Product · Brand Identity · Web Engineering', brandTextX, y + 8);
+  if (invoiceSettings.studioTagline) {
+    doc.text(invoiceSettings.studioTagline, brandTextX, y + 8);
+  }
 
   doc.setFontSize(8);
-  doc.text('Jl. Kemang Raya No. 48, Jakarta Selatan 12730', marginX, y + 14.5);
-  doc.text('hello@rolab.studio · rolab.studio · +62 812-8800-4412', marginX, y + 18.8);
+  if (invoiceSettings.studioAddress) {
+    doc.text(invoiceSettings.studioAddress, marginX, y + 14.5);
+  }
+  if (invoiceSettings.studioContact) {
+    doc.text(invoiceSettings.studioContact, marginX, y + 18.8);
+  }
 
   // Kanan: Judul INVOICE & Stempel Monokrom
   doc.setFont('helvetica', 'bold');
@@ -727,10 +713,10 @@ export async function downloadInvoicePdf(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(113, 113, 122);
-  const transferNote = doc.splitTextToSize(
-    `Cantumkan referensi ${order.invoiceNumber} pada berita transfer. Hak penggunaan penuh & file sumber diserahkan setelah pelunasan 100%.`,
-    payBoxW - 9,
-  ) as string[];
+  const transferText = invoiceSettings.transferNote
+    ? `Cantumkan referensi ${order.invoiceNumber} pada berita transfer. ${invoiceSettings.transferNote}`
+    : `Cantumkan referensi ${order.invoiceNumber} pada berita transfer untuk mempercepat konfirmasi.`;
+  const transferNote = doc.splitTextToSize(transferText, payBoxW - 9) as string[];
   doc.text(transferNote, marginX + 4.5, payStartY + 30);
 
   // Kanan: Ringkasan Finansial
@@ -818,10 +804,10 @@ export async function downloadInvoicePdf(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(63, 63, 70);
-  const thanksLines = doc.splitTextToSize(
-    'Terima kasih atas kolaborasi kreatif Anda bersama Rolab Creative Studio.',
-    contentW * 0.56,
-  ) as string[];
+  const thanksText =
+    invoiceSettings.footerNote ||
+    `Terima kasih atas kolaborasi kreatif Anda bersama ${invoiceSettings.studioName || 'kami'}.`;
+  const thanksLines = doc.splitTextToSize(thanksText, contentW * 0.56) as string[];
   doc.text(thanksLines, marginX, y);
 
   doc.setFontSize(7.5);
@@ -836,12 +822,19 @@ export async function downloadInvoicePdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
   doc.setTextColor(24, 24, 27);
-  doc.text('Rolab Creative Studio', pageW - marginX, y + 3, { align: 'right' });
+  doc.text(
+    invoiceSettings.signerName || invoiceSettings.studioName || 'Rolab Creative Studio',
+    pageW - marginX,
+    y + 3,
+    { align: 'right' },
+  );
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(113, 113, 122);
-  doc.text('Account & Finance Director', pageW - marginX, y + 7.5, { align: 'right' });
+  if (invoiceSettings.signerTitle) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(113, 113, 122);
+    doc.text(invoiceSettings.signerTitle, pageW - marginX, y + 7.5, { align: 'right' });
+  }
 
   const filename = `${buildInvoiceFilename(order)}.pdf`;
   doc.save(filename);

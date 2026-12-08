@@ -7,6 +7,7 @@ import {
   createMemo,
   createSignal,
   onCleanup,
+  onMount,
   type Component,
   type JSX,
 } from 'solid-js';
@@ -19,6 +20,8 @@ import {
   type PostStatus,
   type TagItem,
 } from '../data/dashboardStore';
+import { syncMediaLibrary } from '../data/mediaLibrary';
+import { applySettingsPayload } from '../data/settingsStore';
 import {
   CheckIcon,
   CloseIcon,
@@ -48,6 +51,7 @@ import { Pagination } from './Pagination';
 import { PostEditor, type PostEditorPayload } from './PostEditor';
 import { SelectDropdown } from './SelectDropdown';
 import { ServicesView } from './ServicesView';
+import { SettingsView } from './SettingsView';
 import type { NavSectionId, PostsSubId } from './Sidebar';
 import { TrashView } from './TrashView';
 import { UsersView } from './UsersView';
@@ -58,7 +62,7 @@ import {
   canManageUsers,
   type AuthUser,
 } from '../services/authClient';
-import { fetchPostByIdApi } from '../services/cmsClient';
+import { fetchPostByIdApi, fetchSettingsApi } from '../services/cmsClient';
 import {
   focusFirstInvalidField,
   validateRequiredText,
@@ -89,6 +93,7 @@ const NAV_TITLES: Record<NavSectionId, string> = {
   tags: 'Kategori',
   gallery: 'Galeri',
   users: 'Pengguna',
+  settings: 'Pengaturan',
   trash: 'Tempat Sampah',
   account: 'Informasi Akun',
 };
@@ -102,6 +107,7 @@ const NAV_SUBTITLES: Record<NavSectionId, string> = {
   tags: 'Organisasi topik konten dan pengelompokan artikel publikasi.',
   gallery: 'Kelola seluruh gambar dan aset media yang digunakan pada publikasi Anda.',
   users: 'Kelola akun tim, peran akses (Pemilik, Admin, Editor, Penulis), dan sesi aktif.',
+  settings: 'Atur identitas & rekening invoice, backup/restore database Cloudflare D1, serta integrasi Cloudinary.',
   trash: 'Pulihkan postingan, pesanan, produk / jasa, kategori, atau gambar yang dipindahkan ke sampah.',
   account: 'Kelola informasi pribadi, keamanan, dan preferensi akun Anda.',
 };
@@ -224,6 +230,14 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
   };
 
   let postDetailAbort: AbortController | null = null;
+  onMount(() => {
+    void fetchSettingsApi()
+      .then((payload) => applySettingsPayload(payload))
+      .catch(() => {
+        // Keep defaults if settings endpoint is temporarily unavailable
+      });
+  });
+
   onCleanup(() => {
     postDetailAbort?.abort();
   });
@@ -1748,7 +1762,33 @@ export const DashboardContent: Component<DashboardContentProps> = (props) => {
           <GalleryView userRole={props.currentUser.role} />
         </Match>
 
-        {/* 9. TEMPAT SAMPAH */}
+        {/* 9. PENGATURAN */}
+        <Match when={props.activeNav === 'settings'}>
+          <Show
+            when={canManageUsers(props.currentUser.role)}
+            fallback={
+              <section class={cardSurfaceClass}>
+                <p class="text-sm text-[var(--text-secondary)]">
+                  Hanya Pemilik atau Admin yang memiliki izin untuk mengakses halaman pengaturan sistem.
+                </p>
+              </section>
+            }
+          >
+            <SettingsView
+              onRestored={async () => {
+                await Promise.all([
+                  props.store.syncPostsFromServer(),
+                  props.store.syncOrdersFromServer(),
+                  props.store.syncServicesFromServer(),
+                  props.store.syncTagsFromServer(),
+                  syncMediaLibrary(),
+                ]);
+              }}
+            />
+          </Show>
+        </Match>
+
+        {/* 10. TEMPAT SAMPAH */}
         <Match when={props.activeNav === 'trash'}>
           <TrashView
             onPostRestored={() => void props.store.syncPostsFromServer()}

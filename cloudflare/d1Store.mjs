@@ -340,5 +340,46 @@ export function createD1CmsRepository(db) {
         .bind(id)
         .run();
     },
+
+    async getSetting(key, fallback = null) {
+      const row = await db
+        .prepare(`SELECT value_json FROM app_settings WHERE key = ? LIMIT 1`)
+        .bind(key)
+        .first();
+      return row ? safeParseJson(row.value_json, fallback) : fallback;
+    },
+
+    async setSetting(key, value) {
+      const now = new Date().toISOString();
+      await db
+        .prepare(
+          `INSERT INTO app_settings (key, value_json, updated_at_iso)
+           VALUES (?, ?, ?)
+           ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at_iso = excluded.updated_at_iso`,
+        )
+        .bind(key, JSON.stringify(value ?? {}), now)
+        .run();
+      return { key, updatedAtIso: now };
+    },
+
+    async exportAllTables() {
+      const [posts, services, orders, tags, media, settings] = await db.batch([
+        db.prepare(`SELECT * FROM posts ORDER BY updated_at_iso DESC`),
+        db.prepare(`SELECT * FROM services ORDER BY updated_at_iso DESC`),
+        db.prepare(`SELECT * FROM orders ORDER BY updated_at_iso DESC`),
+        db.prepare(`SELECT * FROM tags ORDER BY name ASC`),
+        db.prepare(`SELECT * FROM media ORDER BY added_at DESC`),
+        db.prepare(`SELECT * FROM app_settings ORDER BY key ASC`),
+      ]);
+      return {
+        exportedAt: new Date().toISOString(),
+        posts: posts.results || [],
+        services: services.results || [],
+        orders: orders.results || [],
+        tags: tags.results || [],
+        media: media.results || [],
+        appSettings: settings.results || [],
+      };
+    },
   };
 }

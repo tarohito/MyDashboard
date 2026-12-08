@@ -14,6 +14,7 @@ import {
   type OrderPaymentStatus,
   type OrderProjectStatus,
 } from '../data/dashboardStore';
+import { appSettings } from '../data/settingsStore';
 import { ActionMenu } from './ActionMenu';
 import { ConfirmModal } from './ConfirmModal';
 import { EmptyState } from './EmptyState';
@@ -85,6 +86,7 @@ function formatDeadline(isoDate: string): string {
 function buildWhatsappUrl(order: OrderItem): string {
   const digits = order.clientWhatsapp.replace(/\D+/g, '');
   if (!digits) return '';
+  const studio = appSettings().invoice.studioName || 'Rolab Creative Studio';
   const remaining = Math.max(0, order.totalAmount - order.paidAmount);
   const lines = getOrderServiceLines(order);
   const serviceSummary =
@@ -96,7 +98,7 @@ function buildWhatsappUrl(order: OrderItem): string {
     remaining > 0
       ? ` Sisa tagihan saat ini ${formatCurrencyId(remaining)}.`
       : ' Pembayaran telah lunas, terima kasih.';
-  const text = `Halo ${order.clientName}, kami dari Rolab Studio ingin menginformasikan progres pesanan ${order.invoiceNumber}${poPart} untuk produk / jasa ${serviceSummary} (Status: ${projectStatusLabel(order.projectStatus)}).${balancePart}`;
+  const text = `Halo ${order.clientName}, kami dari ${studio} ingin menginformasikan progres pesanan ${order.invoiceNumber}${poPart} untuk produk / jasa ${serviceSummary} (Status: ${projectStatusLabel(order.projectStatus)}).${balancePart}`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 

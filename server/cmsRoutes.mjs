@@ -120,6 +120,65 @@ function cloneSeed(list) {
   return JSON.parse(JSON.stringify(list));
 }
 
+const DEFAULT_APP_SETTINGS = {
+  invoice: {
+    studioName: 'Rolab Creative Studio',
+    studioTagline: 'Digital Product · Brand Identity · Web Engineering',
+    studioAddress: 'Jl. Kemang Raya No. 48, Jakarta Selatan 12730',
+    studioContact: 'hello@rolab.studio · rolab.studio · +62 812-8800-4412',
+    invoicePrefix: 'INV',
+    bankChannel: 'Bank Central Asia (BCA)',
+    bankAccount: '8830 4129 00',
+    bankHolder: 'PT Rolab Kreatif Nusantara',
+    qrisChannel: 'QRIS Nasional (All E-Wallet & Mobile Banking)',
+    qrisAccount: 'NMID ID10260048291088',
+    qrisHolder: 'Rolab Creative Studio',
+    ewalletChannel: 'GoPay / OVO / DANA',
+    ewalletAccount: '0812-8800-4412',
+    ewalletHolder: 'Rolab Creative Studio',
+    transferNote:
+      'Hak penggunaan penuh & file sumber final diserahkan setelah pelunasan 100%.',
+    footerNote:
+      'Terima kasih atas kolaborasi kreatif Anda bersama Rolab Creative Studio.',
+    signerName: 'Rolab Creative Studio',
+    signerTitle: 'Account & Finance Director',
+  },
+  cloudflare: {
+    accountId: '',
+    databaseName: 'mydashboard-db',
+    databaseId: '',
+    includeTrashInBackup: true,
+    backupNote: 'Backup rutin sebelum migrasi skema atau rilis produksi.',
+    lastBackupAt: null,
+  },
+  cloudinary: {
+    cloudName: '',
+    apiKey: '',
+    apiSecret: '',
+    folder: 'mydashboard',
+    includeManifestInBackup: true,
+    lastBackupAt: null,
+  },
+};
+
+function mergeAppSettings(raw) {
+  const s = raw && typeof raw === 'object' ? raw : {};
+  return {
+    invoice: {
+      ...DEFAULT_APP_SETTINGS.invoice,
+      ...(s.invoice && typeof s.invoice === 'object' ? s.invoice : {}),
+    },
+    cloudflare: {
+      ...DEFAULT_APP_SETTINGS.cloudflare,
+      ...(s.cloudflare && typeof s.cloudflare === 'object' ? s.cloudflare : {}),
+    },
+    cloudinary: {
+      ...DEFAULT_APP_SETTINGS.cloudinary,
+      ...(s.cloudinary && typeof s.cloudinary === 'object' ? s.cloudinary : {}),
+    },
+  };
+}
+
 export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, normalizeRole }) {
   const cmsDbPath = path.join(dataDir, 'cms-db.json');
   const uploadsDir = path.join(dataDir, 'uploads');
@@ -141,6 +200,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
             orders: Array.isArray(parsed.orders) ? parsed.orders : cloneSeed(DEFAULT_ORDERS),
             media: Array.isArray(parsed.media) ? parsed.media : cloneSeed(DEFAULT_MEDIA_ASSETS),
             tags: Array.isArray(parsed.tags) ? parsed.tags : cloneSeed(DEFAULT_TAGS),
+            settings: mergeAppSettings(parsed.settings),
           };
         }
       } catch {
@@ -154,12 +214,23 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       orders: cloneSeed(DEFAULT_ORDERS),
       media: cloneSeed(DEFAULT_MEDIA_ASSETS),
       tags: cloneSeed(DEFAULT_TAGS),
+      settings: mergeAppSettings(null),
     };
     fs.writeFileSync(cmsDbPath, JSON.stringify(initial, null, 2));
     return initial;
   }
 
   const cmsDb = loadCmsDb();
+
+  function getEffectiveCloudinaryEnv() {
+    const saved = cmsDb.settings?.cloudinary || {};
+    return {
+      CLOUDINARY_CLOUD_NAME: saved.cloudName || process.env.CLOUDINARY_CLOUD_NAME || '',
+      CLOUDINARY_API_KEY: saved.apiKey || process.env.CLOUDINARY_API_KEY || '',
+      CLOUDINARY_API_SECRET: saved.apiSecret || process.env.CLOUDINARY_API_SECRET || '',
+      CLOUDINARY_FOLDER: saved.folder || process.env.CLOUDINARY_FOLDER || 'mydashboard',
+    };
+  }
 
   function saveCmsDb() {
     const tmp = `${cmsDbPath}.tmp`;
@@ -291,7 +362,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
 
   // --- MEDIA LIBRARY, CLOUDINARY DIRECT SIGNED UPLOAD & LOCAL FALLBACK ---
   app.get('/api/media/config', requireAuth, (c) => {
-    const cloud = getCloudinaryConfig(process.env);
+    const cloud = getCloudinaryConfig(getEffectiveCloudinaryEnv());
     return c.json({
       provider: cloud ? 'cloudinary' : 'local',
       cloudName: cloud?.cloudName ?? null,
@@ -300,7 +371,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
   });
 
   app.post('/api/media/signature', requireAuth, requireCsrf, async (c) => {
-    const cloud = getCloudinaryConfig(process.env);
+    const cloud = getCloudinaryConfig(getEffectiveCloudinaryEnv());
     if (!cloud) {
       return c.json(
         { error: 'Cloudinary belum dikonfigurasi di server. Gunakan unggahan standar.' },
@@ -791,7 +862,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     }
 
     if (target.publicId) {
-      await destroyCloudinaryAsset(target.publicId, process.env).catch((err) => {
+      await destroyCloudinaryAsset(target.publicId, getEffectiveCloudinaryEnv()).catch((err) => {
         console.warn('[cloudinary-destroy-warn]', err?.message || err);
       });
     }
@@ -933,11 +1004,12 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
     }
 
     const trashedMedia = cmsDb.media.filter((m) => Boolean(m.deletedAt));
+    const effectiveCloud = getEffectiveCloudinaryEnv();
     await Promise.all(
       trashedMedia
         .filter((m) => Boolean(m.publicId))
         .map((m) =>
-          destroyCloudinaryAsset(m.publicId, process.env).catch((err) => {
+          destroyCloudinaryAsset(m.publicId, effectiveCloud).catch((err) => {
             console.warn('[cloudinary-destroy-warn]', err?.message || err);
           }),
         ),
@@ -1113,8 +1185,14 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
 
   function generateNextInvoiceNumber() {
     const year = new Date().getFullYear();
+    const rawPrefix = String(cmsDb.settings?.invoice?.invoicePrefix || 'INV')
+      .toUpperCase()
+      .replace(/[^A-Z0-9-]/g, '')
+      .slice(0, 12);
+    const prefix = rawPrefix || 'INV';
+    const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     let maxSeq = 0;
-    const pattern = new RegExp(`^INV-${year}-(\\d+)$`, 'i');
+    const pattern = new RegExp(`^${escapedPrefix}-${year}-(\\d+)$`, 'i');
     for (const o of cmsDb.orders) {
       const m = String(o.invoiceNumber || '').match(pattern);
       if (m) {
@@ -1122,7 +1200,7 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
         if (n > maxSeq) maxSeq = n;
       }
     }
-    return `INV-${year}-${String(maxSeq + 1).padStart(3, '0')}`;
+    return `${prefix}-${year}-${String(maxSeq + 1).padStart(3, '0')}`;
   }
 
   function sanitizeWhatsapp(raw) {
@@ -1809,6 +1887,555 @@ export function registerCmsRoutes(app, { dataDir, requireAuth, requireCsrf, norm
       headers: {
         'Content-Type': 'text/plain; charset=utf-8',
         'Cache-Control': PUBLIC_EDGE_CACHE,
+      },
+    });
+  });
+
+  // --- APP SETTINGS (INVOICE, CLOUDFLARE D1 BACKUP, CLOUDINARY) ---
+  function buildSettingsPayload() {
+    const settings = mergeAppSettings(cmsDb.settings);
+    const effectiveCloud = getEffectiveCloudinaryEnv();
+    const envHasCloud = Boolean(
+      process.env.CLOUDINARY_CLOUD_NAME &&
+        process.env.CLOUDINARY_API_KEY &&
+        process.env.CLOUDINARY_API_SECRET,
+    );
+    const rawSecret = String(effectiveCloud.CLOUDINARY_API_SECRET || '');
+    const apiSecretHint = rawSecret
+      ? rawSecret.length > 4
+        ? `••••••••${rawSecret.slice(-4)}`
+        : '••••'
+      : '';
+
+    const activePosts = cmsDb.posts.filter((p) => !p.deletedAt);
+    const activeServices = cmsDb.services.filter((s) => !s.deletedAt);
+    const activeOrders = cmsDb.orders.filter((o) => !o.deletedAt);
+    const activeTags = cmsDb.tags.filter((t) => !t.deletedAt);
+    const activeMedia = cmsDb.media.filter((m) => !m.deletedAt);
+    const trashTotal =
+      cmsDb.posts.filter((p) => p.deletedAt).length +
+      cmsDb.services.filter((s) => s.deletedAt).length +
+      cmsDb.orders.filter((o) => o.deletedAt).length +
+      cmsDb.tags.filter((t) => t.deletedAt).length +
+      cmsDb.media.filter((m) => m.deletedAt).length;
+
+    const mediaCloudinary = activeMedia.filter(
+      (m) => m.provider === 'cloudinary' || /^https:\/\/res\.cloudinary\.com\//i.test(m.url || ''),
+    ).length;
+
+    return {
+      settings: {
+        invoice: settings.invoice,
+        cloudflare: settings.cloudflare,
+        cloudinary: {
+          cloudName: settings.cloudinary.cloudName || effectiveCloud.CLOUDINARY_CLOUD_NAME || '',
+          apiKey: settings.cloudinary.apiKey || effectiveCloud.CLOUDINARY_API_KEY || '',
+          folder: settings.cloudinary.folder || effectiveCloud.CLOUDINARY_FOLDER || 'mydashboard',
+          hasApiSecret: Boolean(rawSecret),
+          apiSecretHint,
+          configuredViaEnv: envHasCloud && !settings.cloudinary.apiSecret,
+          includeManifestInBackup: settings.cloudinary.includeManifestInBackup !== false,
+          lastBackupAt: settings.cloudinary.lastBackupAt || null,
+        },
+      },
+      stats: {
+        posts: activePosts.length,
+        services: activeServices.length,
+        orders: activeOrders.length,
+        tags: activeTags.length,
+        mediaTotal: activeMedia.length,
+        mediaCloudinary,
+        mediaLocal: Math.max(0, activeMedia.length - mediaCloudinary),
+        trashTotal,
+      },
+      runtime: {
+        mode: 'node-local',
+        cloudinaryActive: Boolean(getCloudinaryConfig(effectiveCloud)),
+      },
+    };
+  }
+
+  function sqlValue(val) {
+    if (val === null || val === undefined) return 'NULL';
+    if (typeof val === 'number') return Number.isFinite(val) ? String(val) : '0';
+    if (typeof val === 'boolean') return val ? '1' : '0';
+    return `'${String(val).replace(/'/g, "''")}'`;
+  }
+
+  function buildCloudflareD1SqlDump(includeTrash) {
+    const nowIso = new Date().toISOString();
+    const dbName = cmsDb.settings?.cloudflare?.databaseName || 'mydashboard-db';
+    const posts = includeTrash ? cmsDb.posts : cmsDb.posts.filter((p) => !p.deletedAt);
+    const services = includeTrash ? cmsDb.services : cmsDb.services.filter((s) => !s.deletedAt);
+    const orders = includeTrash ? cmsDb.orders : cmsDb.orders.filter((o) => !o.deletedAt);
+    const tags = includeTrash ? cmsDb.tags : cmsDb.tags.filter((t) => !t.deletedAt);
+    const media = includeTrash ? cmsDb.media : cmsDb.media.filter((m) => !m.deletedAt);
+
+    const out = [
+      `-- MyDashboard Cloudflare D1 SQL Backup`,
+      `-- Database: ${dbName}`,
+      `-- Exported At: ${nowIso}`,
+      `-- Apply: wrangler d1 execute ${dbName} --remote --file=./mydashboard-d1-backup.sql`,
+      '',
+      'PRAGMA foreign_keys = OFF;',
+      '',
+    ];
+
+    for (const t of tags) {
+      out.push(
+        `INSERT OR REPLACE INTO tags (id, name, slug, description, color, deleted_at) VALUES (${[
+          t.id,
+          t.name,
+          t.slug,
+          t.description || '',
+          t.color || '#6366f1',
+          t.deletedAt || null,
+        ]
+          .map(sqlValue)
+          .join(', ')});`,
+      );
+    }
+    if (tags.length) out.push('');
+
+    for (const s of services) {
+      out.push(
+        `INSERT OR REPLACE INTO services (id, name, category, price, estimated_days, revision_limit, deliverables, description, active, updated_at, updated_at_iso, deleted_at) VALUES (${[
+          s.id,
+          s.name,
+          s.category,
+          Number(s.price || 0),
+          Number(s.estimatedDays || 7),
+          Number(s.revisionLimit ?? 2),
+          s.deliverables || '',
+          s.description || '',
+          s.active === false ? 0 : 1,
+          s.updatedAt || formatDateId(),
+          s.updatedAtIso || nowIso,
+          s.deletedAt || null,
+        ]
+          .map(sqlValue)
+          .join(', ')});`,
+      );
+    }
+    if (services.length) out.push('');
+
+    for (const o of orders) {
+      out.push(
+        `INSERT OR REPLACE INTO orders (id, invoice_number, po_number, client_name, client_company, client_email, client_whatsapp, service_id, service_name, items_json, brief, total_amount, paid_amount, payment_status, payment_terms, payment_method, project_status, revision_used, revision_limit, preview_url, deadline, created_at, updated_at, updated_at_iso, deleted_at) VALUES (${[
+          o.id,
+          o.invoiceNumber,
+          o.poNumber || '',
+          o.clientName,
+          o.clientCompany || '',
+          o.clientEmail || '',
+          o.clientWhatsapp || '',
+          o.serviceId || null,
+          o.serviceName,
+          JSON.stringify(Array.isArray(o.items) ? o.items : []),
+          o.brief || '',
+          Number(o.totalAmount || 0),
+          Number(o.paidAmount || 0),
+          o.paymentStatus || 'Unpaid',
+          o.paymentTerms || 'DP 50%',
+          o.paymentMethod || 'Transfer Bank',
+          o.projectStatus || 'Pending',
+          Number(o.revisionUsed || 0),
+          Number(o.revisionLimit ?? 2),
+          o.previewUrl || '',
+          o.deadline || '',
+          o.createdAt || formatDateId(),
+          o.updatedAt || formatDateId(),
+          o.updatedAtIso || nowIso,
+          o.deletedAt || null,
+        ]
+          .map(sqlValue)
+          .join(', ')});`,
+      );
+    }
+    if (orders.length) out.push('');
+
+    for (const p of posts) {
+      out.push(
+        `INSERT OR REPLACE INTO posts (id, title, slug, excerpt, content, featured_image, featured_image_alt, tag, status, author, author_id, views, scheduled_at, seo_json, updated_at, updated_at_iso, deleted_at) VALUES (${[
+          p.id,
+          p.title,
+          p.slug || slugify(p.title) || p.id,
+          p.excerpt || '',
+          p.content || '',
+          p.featuredImage || null,
+          p.featuredImageAlt || null,
+          p.tag || 'Engineering',
+          p.status || 'Draft',
+          p.author || 'Admin',
+          p.authorId || null,
+          Number(p.views || 0),
+          p.scheduledAt || null,
+          JSON.stringify(p.seo || {}),
+          p.updatedAt || formatDateId(),
+          p.updatedAtIso || nowIso,
+          p.deletedAt || null,
+        ]
+          .map(sqlValue)
+          .join(', ')});`,
+      );
+    }
+    if (posts.length) out.push('');
+
+    for (const m of media) {
+      out.push(
+        `INSERT OR REPLACE INTO media (id, name, url, public_id, provider, type, size_label, added_at, deleted_at) VALUES (${[
+          m.id,
+          m.name,
+          m.url,
+          m.publicId || null,
+          m.provider || 'local',
+          m.type || 'JPEG',
+          m.sizeLabel || null,
+          Number(m.addedAt || Date.now()),
+          m.deletedAt || null,
+        ]
+          .map(sqlValue)
+          .join(', ')});`,
+      );
+    }
+    if (media.length) out.push('');
+
+    // Simpan konfigurasi invoice & metadata cloudflare (tanpa menyertakan API secret mentah di file SQL)
+    const safeSettingsSnapshot = {
+      invoice: cmsDb.settings?.invoice || DEFAULT_APP_SETTINGS.invoice,
+      cloudflare: cmsDb.settings?.cloudflare || DEFAULT_APP_SETTINGS.cloudflare,
+      cloudinary: {
+        cloudName: cmsDb.settings?.cloudinary?.cloudName || '',
+        folder: cmsDb.settings?.cloudinary?.folder || 'mydashboard',
+        includeManifestInBackup: cmsDb.settings?.cloudinary?.includeManifestInBackup !== false,
+      },
+    };
+    out.push(
+      `INSERT OR REPLACE INTO app_settings (key, value_json, updated_at_iso) VALUES (${sqlValue('workspace')}, ${sqlValue(JSON.stringify(safeSettingsSnapshot))}, ${sqlValue(nowIso)});`,
+    );
+    out.push('');
+    out.push('PRAGMA foreign_keys = ON;');
+    out.push('');
+    return out.join('\n');
+  }
+
+  app.get('/api/settings', requireAuth, (c) => {
+    return c.json(buildSettingsPayload());
+  });
+
+  app.patch('/api/settings/invoice', requireAuth, requireCsrf, async (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin'].includes(role)) {
+      return c.json({ error: 'Hanya Pemilik atau Admin yang dapat mengubah pengaturan invoice.' }, 403);
+    }
+    const parsed = await readLargeJson(c);
+    if (parsed.error) return c.json({ error: parsed.error }, parsed.errorStatus);
+    const body = parsed.data;
+
+    const studioName = String(body.studioName ?? cmsDb.settings.invoice.studioName).trim().slice(0, 120);
+    if (studioName.length < 2) {
+      return c.json({ error: 'Nama studio / usaha minimal 2 karakter.' }, 400);
+    }
+
+    const rawPrefix = String(body.invoicePrefix ?? cmsDb.settings.invoice.invoicePrefix)
+      .toUpperCase()
+      .replace(/[^A-Z0-9-]/g, '')
+      .slice(0, 12);
+
+    cmsDb.settings = mergeAppSettings(cmsDb.settings);
+    cmsDb.settings.invoice = {
+      studioName,
+      studioTagline: String(body.studioTagline ?? cmsDb.settings.invoice.studioTagline).trim().slice(0, 160),
+      studioAddress: String(body.studioAddress ?? cmsDb.settings.invoice.studioAddress).trim().slice(0, 220),
+      studioContact: String(body.studioContact ?? cmsDb.settings.invoice.studioContact).trim().slice(0, 220),
+      invoicePrefix: rawPrefix || 'INV',
+      bankChannel: String(body.bankChannel ?? cmsDb.settings.invoice.bankChannel).trim().slice(0, 120),
+      bankAccount: String(body.bankAccount ?? cmsDb.settings.invoice.bankAccount).trim().slice(0, 80),
+      bankHolder: String(body.bankHolder ?? cmsDb.settings.invoice.bankHolder).trim().slice(0, 120),
+      qrisChannel: String(body.qrisChannel ?? cmsDb.settings.invoice.qrisChannel).trim().slice(0, 120),
+      qrisAccount: String(body.qrisAccount ?? cmsDb.settings.invoice.qrisAccount).trim().slice(0, 80),
+      qrisHolder: String(body.qrisHolder ?? cmsDb.settings.invoice.qrisHolder).trim().slice(0, 120),
+      ewalletChannel: String(body.ewalletChannel ?? cmsDb.settings.invoice.ewalletChannel).trim().slice(0, 120),
+      ewalletAccount: String(body.ewalletAccount ?? cmsDb.settings.invoice.ewalletAccount).trim().slice(0, 80),
+      ewalletHolder: String(body.ewalletHolder ?? cmsDb.settings.invoice.ewalletHolder).trim().slice(0, 120),
+      transferNote: String(body.transferNote ?? cmsDb.settings.invoice.transferNote).trim().slice(0, 320),
+      footerNote: String(body.footerNote ?? cmsDb.settings.invoice.footerNote).trim().slice(0, 320),
+      signerName: String(body.signerName ?? cmsDb.settings.invoice.signerName).trim().slice(0, 120),
+      signerTitle: String(body.signerTitle ?? cmsDb.settings.invoice.signerTitle).trim().slice(0, 120),
+    };
+    saveCmsDb();
+    return c.json(buildSettingsPayload());
+  });
+
+  app.patch('/api/settings/cloudflare', requireAuth, requireCsrf, async (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin'].includes(role)) {
+      return c.json({ error: 'Hanya Pemilik atau Admin yang dapat mengubah pengaturan Cloudflare D1.' }, 403);
+    }
+    const parsed = await readLargeJson(c);
+    if (parsed.error) return c.json({ error: parsed.error }, parsed.errorStatus);
+    const body = parsed.data;
+
+    const dbName = String(body.databaseName ?? cmsDb.settings.cloudflare.databaseName)
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 64);
+
+    cmsDb.settings = mergeAppSettings(cmsDb.settings);
+    cmsDb.settings.cloudflare = {
+      ...cmsDb.settings.cloudflare,
+      accountId: String(body.accountId ?? cmsDb.settings.cloudflare.accountId).trim().slice(0, 64),
+      databaseName: dbName || 'mydashboard-db',
+      databaseId: String(body.databaseId ?? cmsDb.settings.cloudflare.databaseId).trim().slice(0, 64),
+      includeTrashInBackup:
+        typeof body.includeTrashInBackup === 'boolean'
+          ? body.includeTrashInBackup
+          : cmsDb.settings.cloudflare.includeTrashInBackup,
+      backupNote: String(body.backupNote ?? cmsDb.settings.cloudflare.backupNote).trim().slice(0, 260),
+    };
+    saveCmsDb();
+    return c.json(buildSettingsPayload());
+  });
+
+  app.patch('/api/settings/cloudinary', requireAuth, requireCsrf, async (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin'].includes(role)) {
+      return c.json({ error: 'Hanya Pemilik atau Admin yang dapat mengubah pengaturan Cloudinary.' }, 403);
+    }
+    const parsed = await readLargeJson(c);
+    if (parsed.error) return c.json({ error: parsed.error }, parsed.errorStatus);
+    const body = parsed.data;
+
+    cmsDb.settings = mergeAppSettings(cmsDb.settings);
+    const nextFolder = String(body.folder ?? cmsDb.settings.cloudinary.folder)
+      .trim()
+      .replace(/[^a-zA-Z0-9/_-]/g, '')
+      .replace(/^\/+|\/+$/g, '')
+      .slice(0, 80);
+
+    const nextSecret =
+      body.clearApiSecret === true
+        ? ''
+        : typeof body.apiSecret === 'string' && body.apiSecret.trim().length > 0
+          ? body.apiSecret.trim().slice(0, 160)
+          : cmsDb.settings.cloudinary.apiSecret;
+
+    cmsDb.settings.cloudinary = {
+      ...cmsDb.settings.cloudinary,
+      cloudName: String(body.cloudName ?? cmsDb.settings.cloudinary.cloudName).trim().slice(0, 80),
+      apiKey: String(body.apiKey ?? cmsDb.settings.cloudinary.apiKey).trim().slice(0, 120),
+      apiSecret: nextSecret,
+      folder: nextFolder || 'mydashboard',
+      includeManifestInBackup:
+        typeof body.includeManifestInBackup === 'boolean'
+          ? body.includeManifestInBackup
+          : cmsDb.settings.cloudinary.includeManifestInBackup,
+    };
+    saveCmsDb();
+    return c.json(buildSettingsPayload());
+  });
+
+  app.post('/api/settings/cloudinary/test', requireAuth, requireCsrf, async (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin'].includes(role)) {
+      return c.json({ error: 'Hanya Pemilik atau Admin yang dapat menguji koneksi Cloudinary.' }, 403);
+    }
+    const config = getCloudinaryConfig(getEffectiveCloudinaryEnv());
+    if (!config) {
+      return c.json(
+        {
+          error:
+            'Kredensial Cloudinary belum lengkap. Isi Cloud Name, API Key, dan API Secret terlebih dahulu.',
+        },
+        400,
+      );
+    }
+    const signed = await createCloudinaryUploadSignature(config);
+    return c.json({
+      ok: true,
+      cloudName: signed.cloudName,
+      folder: signed.folder,
+      uploadUrl: signed.uploadUrl,
+      message: `Konfigurasi Cloudinary (${signed.cloudName}) valid dan siap menandatangani unggahan ke folder "${signed.folder}".`,
+    });
+  });
+
+  app.get('/api/settings/backup/export', requireAuth, (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin'].includes(role)) {
+      return c.json({ error: 'Hanya Pemilik atau Admin yang dapat mengekspor backup database.' }, 403);
+    }
+
+    const format = String(c.req.query('format') || 'json').toLowerCase();
+    const includeTrash =
+      c.req.query('includeTrash') !== undefined
+        ? c.req.query('includeTrash') === '1'
+        : cmsDb.settings?.cloudflare?.includeTrashInBackup !== false;
+    const stamp = new Date().toISOString().slice(0, 10);
+    const dbName = cmsDb.settings?.cloudflare?.databaseName || 'mydashboard-db';
+
+    cmsDb.settings = mergeAppSettings(cmsDb.settings);
+    cmsDb.settings.cloudflare.lastBackupAt = new Date().toISOString();
+    saveCmsDb();
+
+    if (format === 'sql') {
+      const sqlContent = buildCloudflareD1SqlDump(includeTrash);
+      return new Response(sqlContent, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/sql; charset=utf-8',
+          'Content-Disposition': `attachment; filename="${dbName}-d1-backup-${stamp}.sql"`,
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+
+    const payload = {
+      format: 'mydashboard-backup-v1',
+      exportedAt: new Date().toISOString(),
+      cloudflareDatabaseName: dbName,
+      includeTrash,
+      posts: includeTrash ? cmsDb.posts : cmsDb.posts.filter((p) => !p.deletedAt),
+      services: includeTrash ? cmsDb.services : cmsDb.services.filter((s) => !s.deletedAt),
+      orders: includeTrash ? cmsDb.orders : cmsDb.orders.filter((o) => !o.deletedAt),
+      tags: includeTrash ? cmsDb.tags : cmsDb.tags.filter((t) => !t.deletedAt),
+      media: includeTrash ? cmsDb.media : cmsDb.media.filter((m) => !m.deletedAt),
+      settings: {
+        invoice: cmsDb.settings.invoice,
+        cloudflare: cmsDb.settings.cloudflare,
+        cloudinary: {
+          cloudName: cmsDb.settings.cloudinary.cloudName,
+          folder: cmsDb.settings.cloudinary.folder,
+          includeManifestInBackup: cmsDb.settings.cloudinary.includeManifestInBackup,
+        },
+      },
+    };
+
+    return new Response(JSON.stringify(payload, null, 2), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${dbName}-backup-${stamp}.json"`,
+        'Cache-Control': 'no-store',
+      },
+    });
+  });
+
+  app.post('/api/settings/backup/restore', requireAuth, requireCsrf, async (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin'].includes(role)) {
+      return c.json({ error: 'Hanya Pemilik atau Admin yang dapat memulihkan backup database.' }, 403);
+    }
+
+    const rawText = await c.req.text();
+    if (!rawText.trim()) {
+      return c.json({ error: 'File backup kosong.' }, 400);
+    }
+    if (Buffer.byteLength(rawText, 'utf8') > 10 * 1024 * 1024) {
+      return c.json({ error: 'Ukuran file backup terlalu besar (maksimal 10 MB).' }, 413);
+    }
+
+    let backup;
+    try {
+      backup = JSON.parse(rawText);
+    } catch {
+      return c.json({ error: 'Format file backup JSON tidak valid.' }, 400);
+    }
+
+    if (
+      !backup ||
+      typeof backup !== 'object' ||
+      !Array.isArray(backup.posts) ||
+      !Array.isArray(backup.services) ||
+      !Array.isArray(backup.orders) ||
+      !Array.isArray(backup.tags) ||
+      !Array.isArray(backup.media)
+    ) {
+      return c.json(
+        {
+          error:
+            'Struktur backup tidak dikenali. Pastikan file berasal dari ekspor Backup JSON MyDashboard.',
+        },
+        400,
+      );
+    }
+
+    cmsDb.posts = backup.posts;
+    cmsDb.services = backup.services;
+    cmsDb.orders = backup.orders;
+    cmsDb.tags = backup.tags;
+    cmsDb.media = backup.media;
+    if (backup.settings && typeof backup.settings === 'object') {
+      const currentSecret = cmsDb.settings?.cloudinary?.apiSecret || '';
+      const currentApiKey = cmsDb.settings?.cloudinary?.apiKey || '';
+      cmsDb.settings = mergeAppSettings(backup.settings);
+      if (!cmsDb.settings.cloudinary.apiSecret) {
+        cmsDb.settings.cloudinary.apiSecret = currentSecret;
+      }
+      if (!cmsDb.settings.cloudinary.apiKey) {
+        cmsDb.settings.cloudinary.apiKey = currentApiKey;
+      }
+    }
+    saveCmsDb();
+
+    return c.json({
+      ok: true,
+      ...buildSettingsPayload(),
+    });
+  });
+
+  app.get('/api/settings/cloudinary/backup', requireAuth, (c) => {
+    const { auth } = c.var;
+    const role = normalizeRole(auth.user.role);
+    if (!['Owner', 'Admin'].includes(role)) {
+      return c.json({ error: 'Hanya Pemilik atau Admin yang dapat mengekspor manifest Cloudinary.' }, 403);
+    }
+
+    const effective = getEffectiveCloudinaryEnv();
+    const stamp = new Date().toISOString().slice(0, 10);
+    const activeMedia = cmsDb.media.filter((m) => !m.deletedAt);
+    const cloudinaryAssets = activeMedia.filter(
+      (m) => m.provider === 'cloudinary' || /^https:\/\/res\.cloudinary\.com\//i.test(m.url || ''),
+    );
+
+    cmsDb.settings = mergeAppSettings(cmsDb.settings);
+    cmsDb.settings.cloudinary.lastBackupAt = new Date().toISOString();
+    saveCmsDb();
+
+    const manifest = {
+      format: 'mydashboard-cloudinary-manifest-v1',
+      exportedAt: new Date().toISOString(),
+      cloudName: effective.CLOUDINARY_CLOUD_NAME || null,
+      folder: effective.CLOUDINARY_FOLDER || 'mydashboard',
+      summary: {
+        totalMedia: activeMedia.length,
+        cloudinaryAssets: cloudinaryAssets.length,
+        localAssets: Math.max(0, activeMedia.length - cloudinaryAssets.length),
+      },
+      assets: activeMedia.map((m) => ({
+        id: m.id,
+        name: m.name,
+        provider: m.provider || (/^https:\/\/res\.cloudinary\.com\//i.test(m.url || '') ? 'cloudinary' : 'local'),
+        publicId: m.publicId || null,
+        url: m.url,
+        type: m.type,
+        sizeLabel: m.sizeLabel || null,
+        addedAt: m.addedAt,
+      })),
+    };
+
+    return new Response(JSON.stringify(manifest, null, 2), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': `attachment; filename="cloudinary-media-manifest-${stamp}.json"`,
+        'Cache-Control': 'no-store',
       },
     });
   });

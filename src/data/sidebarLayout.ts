@@ -7,6 +7,7 @@ export type SidebarItemId =
   | 'tags'
   | 'gallery'
   | 'users'
+  | 'settings'
   | 'trash';
 
 export interface SidebarNode {
@@ -31,6 +32,7 @@ export const ALL_SIDEBAR_ITEM_IDS: readonly SidebarItemId[] = [
   'tags',
   'gallery',
   'users',
+  'settings',
   'trash',
 ] as const;
 
@@ -43,6 +45,7 @@ export const DEFAULT_SIDEBAR_LAYOUT: readonly SidebarNode[] = [
   { id: 'orders', children: ['services'] },
   { id: 'gallery', children: [] },
   { id: 'users', children: [] },
+  { id: 'settings', children: [] },
   { id: 'trash', children: [] },
 ];
 
